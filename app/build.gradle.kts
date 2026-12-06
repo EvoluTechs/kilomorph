@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.evolutechs.kilomorph"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.evolutechs.kilomorph"
