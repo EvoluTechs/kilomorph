@@ -122,7 +122,7 @@ fun OnboardingScreen(state: AppState) {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
                 } else {
-                    PrimaryButton("Découvrir en mode démo") { state.setStrava(StravaStatus.DEMO) }
+                    PrimaryButton("Découvrir en mode démo") { state.updateStrava(StravaStatus.DEMO) }
                     Text(
                         "La connexion Strava sera activée dès que l’appli développeur Strava sera créée.",
                         style = MaterialTheme.typography.bodySmall,
@@ -132,7 +132,7 @@ fun OnboardingScreen(state: AppState) {
                 }
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) {
-                        if (Strava.configured) state.setStrava(StravaStatus.DEMO) else state.onboardingStep = 0
+                        if (Strava.configured) state.updateStrava(StravaStatus.DEMO) else state.onboardingStep = 0
                     },
                     contentAlignment = Alignment.Center,
                 ) {

@@ -36,7 +36,7 @@ class AppState(context: Context) {
         prefs.edit().putString("species", s.id).apply()
     }
 
-    fun setStrava(status: StravaStatus) {
+    fun updateStrava(status: StravaStatus) {
         strava = status
         prefs.edit().putString("strava", status.name).apply()
     }
@@ -62,7 +62,7 @@ class AppState(context: Context) {
                 // L'échange du code contre un jeton se fera côté serveur (le secret
                 // client ne doit jamais être dans l'app). On garde le code en attendant.
                 prefs.edit().putString("strava_code", code).apply()
-                setStrava(StravaStatus.AUTHORIZED)
+                updateStrava(StravaStatus.AUTHORIZED)
             }
         }
     }
