@@ -4,7 +4,7 @@ Application Android de défis de course : chaque km couru (via Strava) fait évo
 
 ## Ce que contient la v1 (version de test)
 - 4 compagnons 3D originaux (Braise, Sylve, Galet, Brise), 7 stades chacun, rendus en temps réel
-  (three.js embarqué dans l'app, `app/src/main/assets/companion/`).
+  (modèles 3D pré-calculés en vues tournantes, `app/src/main/assets/frames/`).
 - Fond nature lac et montagne animé, plans en parallaxe pendant les changements d'écran.
 - Écrans : accueil en 2 étapes (choix du compagnon, connexion Strava), Accueil, Défis,
   Compagnon (évolution), Boutique et Passe de saison, Profil.
@@ -12,7 +12,7 @@ Application Android de défis de course : chaque km couru (via Strava) fait évo
 
 ## Stack
 - Kotlin + Jetpack Compose (Material 3), minSdk 26
-- 3D : three.js r159 dans une WebView transparente (pas de réseau)
+- 3D : modèles three.js (r159) pré-calculés en 36 vues par créature (`tools/companion-render`), affichés en rotation dans Compose
 - Strava : OAuth mobile (`kilomorph://kilomorph.app/strava`), voir [docs/STRAVA_SETUP.md](docs/STRAVA_SETUP.md)
 - Backend : Supabase, à venir (échange de jeton Strava, webhooks, XP)
 

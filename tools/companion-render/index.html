@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script src="three.min.js"></script>
+<script src="creatures.js"></script>
+<script>
+(function () {
+  var T = window.THREE;
+  var cv = document.getElementById('cv');
+  var parts = (location.hash || '#braise,4,1,1').slice(1).split(',');
+  var state = {
+    sp: parts[0] || 'braise',
+    st: Number(parts[1] || 4),
+    spin: parts[2] !== '0',
+    island: parts[3] !== '0',
+    angle: parts[4] ? Number(parts[4]) : 0.35
+  };
+  var renderer, scene, cam, root, creature, dragVel = 0, last = 0;
+
+  try {
+    renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, premultipliedAlpha: true });
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  } catch (e) { return; }
+
+  function resize() {
+    var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    renderer.setSize(w, h, false);
+    if (cam) { cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  }
+
+  function setup() {
+    var sp = ['braise', 'sylve', 'galet', 'brise'].indexOf(state.sp) >= 0 ? state.sp : 'braise';
+    var st = Math.max(1, Math.min(7, state.st || 1));
+    scene = new T.Scene();
+    scene.add(new T.HemisphereLight(0xD6ECFF, 0x34503A, 1.5));
+    var sun = new T.DirectionalLight(0xFFE2BC, 2.3); sun.position.set(3, 5, 4); scene.add(sun);
+    var rim = new T.DirectionalLight(0x8FD3FF, 0.9); rim.position.set(-4, 2.5, -3); scene.add(rim);
+    root = new T.Group(); scene.add(root);
+    var res = build(T, sp, st);
+    root.add(res.group);
+    root.rotation.y = state.angle; root.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(res.group);
+    var size = box.getSize(new T.Vector3()), center = box.getCenter(new T.Vector3());
+    if (state.island) root.add(decor(T, sp, Math.max(0.85, Math.max(size.x, size.z) * 0.44)));
+    cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
+    var rad = Math.max(size.length() / 2, 0.9);
+    var dist = rad / Math.sin(15 * Math.PI / 180) * 0.74 * (1 + (7 - st) * 0.04) * (st === 1 ? 1.15 : 1) * (state.island ? 1 : 0.9) * 1.12;
+    var dir = new T.Vector3(0.12, 0.38, 1).normalize();
+    var look = new T.Vector3(0, center.y * 0.92, 0);
+    cam.position.copy(look).addScaledVector(dir, dist);
+    cam.lookAt(look);
+    creature = res.group;
+    resize();
+    renderer.render(scene, cam);
+  }
+
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    if (ts - last < 33) return;
+    last = ts;
+    if (!scene) return;
+    var moving = state.spin || Math.abs(dragVel) > 0.0005;
+    if (!moving) return;
+    if (state.spin) root.rotation.y += 0.012;
+    root.rotation.y += dragVel; dragVel *= 0.9;
+    if (state.spin) creature.position.y = Math.sin(ts / 600) * (state.sp === 'brise' ? 0.06 : 0.012);
+    renderer.render(scene, cam);
+  }
+
+  window.km = {
+    set: function (sp, st) { state.sp = sp; state.st = st; setup(); },
+    turn: function (a) { if (root) { root.rotation.y = a; renderer.render(scene, cam); } },
+    drag: function (dx) { dragVel = Math.max(-0.3, Math.min(0.3, dx * 0.01)); if (!state.spin && root) { root.rotation.y += dx * 0.01; renderer.render(scene, cam); } }
+  };
+  window.addEventListener('resize', function () { resize(); if (scene) renderer.render(scene, cam); });
+  setup();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
