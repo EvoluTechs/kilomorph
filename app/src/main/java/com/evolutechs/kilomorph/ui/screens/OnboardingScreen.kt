@@ -1,0 +1,162 @@
+package com.evolutechs.kilomorph.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Species
+import com.evolutechs.kilomorph.data.Strava
+import com.evolutechs.kilomorph.data.StravaStatus
+import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.Icons
+import com.evolutechs.kilomorph.ui.components.PrimaryButton
+import com.evolutechs.kilomorph.ui.theme.Km
+
+/** Accueil en 2 étapes : choix du compagnon, puis connexion Strava (ou démo). */
+@Composable
+fun OnboardingScreen(state: AppState) {
+    val ctx = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 24.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Text(
+            buildAnnotatedString {
+                append("kilo")
+                withStyle(SpanStyle(color = Km.Lime)) { append("morph") }
+            },
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize * 0.9f),
+        )
+
+        if (state.onboardingStep == 0 || state.species == null) {
+            Spacer(Modifier.height(150.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Étape 1 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                Text("Choisis ton compagnon", style = MaterialTheme.typography.headlineLarge)
+                Text("Il éclora puis grandira à chaque kilomètre que tu cours. Tous progressent au même rythme.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
+            }
+            Species.entries.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { sp ->
+                        val sel = state.species == sp
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(2.dp, if (sel) Km.Lime else Color.Transparent, RoundedCornerShape(18.dp))
+                                .background(if (sel) Km.Selected else Km.Card)
+                                .selectable(selected = sel, role = Role.RadioButton) { state.chooseSpecies(sp) }
+                                .padding(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Companion3D(sp, 2, 110.dp, onTap = { state.chooseSpecies(sp) })
+                            Text(sp.label, style = MaterialTheme.typography.titleMedium)
+                            Text(sp.element, style = MaterialTheme.typography.labelMedium.copy(color = sp.accent))
+                        }
+                    }
+                }
+            }
+            PrimaryButton(if (state.species == null) "Choisis un compagnon" else "Continuer avec ${state.species!!.label}") {
+                if (state.species != null) state.onboardingStep = 1
+            }
+        } else {
+            val sp = state.species!!
+            Row(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalArrangement = Arrangement.Center) {
+                Companion3D(sp, 1, 150.dp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Étape 2 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                Text("Ton œuf attend tes kilomètres", style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    "Relie ton compte Strava : chaque sortie terminée fait éclore puis grandir ${sp.label}.",
+                    style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted),
+                )
+            }
+            Info(null, "100", "XP par km de course, 50 par km de marche ou de rando")
+            Info(Icons.Lock, null, "Lecture seule de tes activités. Rien n’est publié sur Strava.")
+            Info(Icons.Target, null, "Les saisies manuelles ne comptent pas : seules les sorties enregistrées font grandir.")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (Strava.configured) {
+                    PrimaryButton("Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    }
+                } else {
+                    PrimaryButton("Découvrir en mode démo") { state.setStrava(StravaStatus.DEMO) }
+                    Text(
+                        "La connexion Strava sera activée dès que l’appli développeur Strava sera créée.",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) {
+                        if (Strava.configured) state.setStrava(StravaStatus.DEMO) else state.onboardingStep = 0
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (Strava.configured) "Plus tard (mode démo)" else "Changer de compagnon", style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Info(icon: ImageVector?, badge: String?, text: String) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Card).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = Km.Lime, modifier = Modifier.size(34.dp))
+        } else {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Km.LimeDark), contentAlignment = Alignment.Center) {
+                Text(badge ?: "", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+            }
+        }
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+    }
+}

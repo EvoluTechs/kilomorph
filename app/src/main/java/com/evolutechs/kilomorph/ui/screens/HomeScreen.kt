@@ -1,0 +1,156 @@
+package com.evolutechs.kilomorph.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.unit.dp
+import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Demo
+import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.Progression
+import com.evolutechs.kilomorph.data.StravaStatus
+import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.Icons
+import com.evolutechs.kilomorph.ui.components.KmCard
+import com.evolutechs.kilomorph.ui.components.Pill
+import com.evolutechs.kilomorph.ui.components.ProgressBar
+import com.evolutechs.kilomorph.ui.components.ShardBadge
+import com.evolutechs.kilomorph.ui.components.shadowed
+import com.evolutechs.kilomorph.ui.theme.Km
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+@Composable
+fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
+    val species = state.species ?: return
+    var talking by remember { mutableStateOf(false) }
+    val level = state.level
+    val stage = state.stage
+    val nextKm = Progression.kmForLevel(level + 1)
+    val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
+        .replaceFirstChar { it.titlecase(Locale.FRENCH) }
+
+    ScreenColumn {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(today, style = MaterialTheme.typography.bodySmall.copy(color = Km.Text).merge(shadowed))
+                Text("Salut !", style = MaterialTheme.typography.headlineMedium.merge(shadowed))
+            }
+            ShardBadge(Fmt.int(Demo.shards), onClick = { goTo(3) })
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Pill("${species.element} · ${Progression.stageNames[stage - 1]}", species.accent)
+                Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
+            }
+            Companion3D(species, stage, 210.dp, onTap = { talking = !talking })
+            AnimatedVisibility(talking, enter = fadeIn(), exit = fadeOut()) {
+                Text(
+                    "Encore ${Fmt.km(nextKm - state.totalKm)} et je passe niveau ${level + 1} !",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Km.Bg, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Km.Text).padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+            KmCard(Modifier.fillMaxWidth(), color = Km.Glass, radius = 16.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text(species.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Text(
+                        buildAnnotatedString {
+                            append("Niveau ")
+                            withStyle(SpanStyle(color = Km.Text, fontWeight = FontWeight.Bold)) { append("$level") }
+                            append(" / ${Progression.MAX_LEVEL}")
+                        },
+                        style = MaterialTheme.typography.bodyMedium.copy(color = Km.Muted),
+                    )
+                }
+                ProgressBar(Progression.levelProgress(state.totalKm), "Progression vers le niveau ${level + 1}", height = 10.dp)
+                Row(Modifier.fillMaxWidth()) {
+                    Text("${Fmt.km(state.totalKm)} au total", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    Text("Niveau ${level + 1} à ${Fmt.km(nextKm)}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Cette semaine", Fmt.km(Demo.weekKm), Modifier.weight(1f))
+            Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
+            Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
+        }
+
+        val act = Demo.lastActivity
+        KmCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A1D0E)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Strava, contentDescription = null, tint = Km.Strava, modifier = Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("${act.title} · ${Fmt.km(act.km)}", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (state.strava == StravaStatus.DEMO) "Exemple de sortie (mode démo)" else "Synchronisée depuis Strava ${act.whenLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text("+${Fmt.int(act.xp)} XP", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+            }
+        }
+
+        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Duel avec Malik · jusqu’à dimanche", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Toi 23,4 km", style = MaterialTheme.typography.labelMedium)
+                ProgressBar(0.54f, "Duel : 54 % pour toi", Modifier.weight(1f), track = Km.Line2)
+                Text("19,8 km Malik", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (state.strava == StravaStatus.DEMO) {
+            Text(
+                "Données de démonstration : relie Strava dans Profil pour utiliser tes vraies sorties.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.clickable(role = Role.Button) { goTo(4) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Km.Card).padding(12.dp)) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize))
+    }
+}
