@@ -10,6 +10,11 @@ import com.evolutechs.kilomorph.BuildConfig
 
 enum class StravaStatus { NONE, DEMO, AUTHORIZED }
 
+/** Une course à rejouer en balade 3D : distance, XP gagnés, total de km avant la course. */
+data class WalkRun(val km: Double, val xp: Int, val kmBefore: Double)
+
+const val DEMO_RUN_KM = 10.0
+
 /** État de l'app, sauvegardé dans les préférences du téléphone. */
 class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("kilomorph", Context.MODE_PRIVATE)
@@ -27,7 +32,34 @@ class AppState(context: Context) {
     val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE
 
     // Progression : données de démo en attendant le serveur et l'import Strava.
-    val totalKm: Double get() = Demo.totalKm
+    /** Km ajoutés par le bouton « Détection +10 km » du mode démo. */
+    var demoExtraKm by mutableStateOf(prefs.getFloat("demo_extra_km", 0f).toDouble())
+        private set
+    val totalKm: Double get() = Demo.totalKm + demoExtraKm
+    val weekKm: Double get() = Demo.weekKm + demoExtraKm
+    val lastActivity: Activity
+        get() = if (demoExtraKm > 0) Activity("Course détectée (démo)", DEMO_RUN_KM, "Run", "à l’instant") else Demo.lastActivity
+
+    /** Balade 3D à afficher (après l'appui sur la notification d'une nouvelle course). */
+    var walk by mutableStateOf<WalkRun?>(null)
+
+    /**
+     * Mode démo : simule une nouvelle course de 10 km détectée sur Strava.
+     * Ajoute les km, puis envoie la notification ; si le téléphone bloque les
+     * notifications, ouvre directement la balade.
+     */
+    fun detectDemoRun(context: Context) {
+        val sp = species ?: return
+        val before = totalKm
+        demoExtraKm += DEMO_RUN_KM
+        prefs.edit().putFloat("demo_extra_km", demoExtraKm.toFloat()).apply()
+        val xp = Activity("", DEMO_RUN_KM, "Run", "").xp
+        if (!RunNotifier.notifyRun(context, sp, DEMO_RUN_KM, xp)) walk = WalkRun(DEMO_RUN_KM, xp, before)
+    }
+
+    fun closeWalk() {
+        walk = null
+    }
     val level: Int get() = Progression.levelForKm(totalKm)
     val stage: Int get() = Progression.stageForLevel(level)
 
@@ -50,11 +82,20 @@ class AppState(context: Context) {
         species = null
         strava = StravaStatus.NONE
         onboardingStep = 0
+        demoExtraKm = 0.0
+        walk = null
         prefs.edit().clear().apply()
     }
 
     /** Retour de l'autorisation Strava (kilomorph://kilomorph.app/strava?code=...). */
     fun handleIntent(intent: Intent?) {
+        if (intent?.hasExtra(RunNotifier.EXTRA_WALK_KM) == true) {
+            val km = intent.getDoubleExtra(RunNotifier.EXTRA_WALK_KM, DEMO_RUN_KM)
+            val xp = intent.getIntExtra(RunNotifier.EXTRA_WALK_XP, 0)
+            intent.removeExtra(RunNotifier.EXTRA_WALK_KM)
+            walk = WalkRun(km, xp, (totalKm - km).coerceAtLeast(0.0))
+            return
+        }
         val data = intent?.data ?: return
         if (data.scheme == "kilomorph" && data.path == "/strava") {
             val code = data.getQueryParameter("code")

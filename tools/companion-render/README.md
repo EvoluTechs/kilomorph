@@ -8,3 +8,13 @@
 
 Convertir ensuite les PNG en WebP (qualité 80) dans `app/src/main/assets/frames/`,
 nommés `<espece>_<stade>_<vue>.webp`.
+
+## Modèles 3D temps réel (format KMM2)
+
+Depuis la version 0.3, l'app affiche les compagnons en vraie 3D (OpenGL ES, `app/.../gl/`).
+`export.js` convertit les créatures et le paysage de la balade (`trail.js`) en fichiers binaires :
+
+    node export-models.js "$PWD/index.html" ../../app/src/main/assets/models
+
+Une vue fixe par créature reste dans `assets/frames/<espèce>_<stade>.webp` (vignettes de la
+boutique, et secours si OpenGL n'est pas disponible) : `render-frames.js` avec N = 1.

@@ -15,13 +15,24 @@ android {
         applicationId = "com.evolutechs.kilomorph"
         minSdk = 26 // Health Connect et SceneView
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // Identifiant public de l'appli développeur Strava (vide = mode démo).
         val stravaClientId = (project.findProperty("STRAVA_CLIENT_ID") as String?)
             ?: System.getenv("STRAVA_CLIENT_ID") ?: ""
         buildConfigField("String", "STRAVA_CLIENT_ID", "\"$stravaClientId\"")
+    }
+
+    // Clé de signature des versions de test, fixe pour pouvoir installer
+    // chaque nouvel APK par-dessus l'ancien. Ce n'est PAS la clé de publication Play.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("test-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {

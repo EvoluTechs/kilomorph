@@ -27,6 +27,7 @@ import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
@@ -83,6 +84,11 @@ fun ProfileScreen(state: AppState) {
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlineButton("Passer en mode ${if (state.performanceMode) "Découverte" else "Performance"}") { state.togglePerformance() }
+        }
+
+        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+            Text("Nouvelle course", style = MaterialTheme.typography.titleMedium)
+            DemoRunButton(state, Modifier.fillMaxWidth())
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

@@ -1,0 +1,228 @@
+package com.evolutechs.kilomorph.gl
+
+import android.opengl.Matrix
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private const val DEG = (180.0 / PI).toFloat()
+
+/**
+ * Compagnon sur son île, qui tourne lentement sur lui-même.
+ * [drag] ajoute une rotation au doigt, avec un peu d'inertie.
+ */
+class CompanionScene(
+    private val model: KmmModel,
+    private val floating: Boolean,
+    private val spin: Boolean,
+) : GlScene {
+    private lateinit var program: GlProgram
+    private lateinit var mesh: GlMesh
+    private val proj = FloatArray(16)
+    private val view = FloatArray(16)
+    private val m = FloatArray(16)
+    private var angle = 0.35f
+    private var velocity = 0f
+    private var last = 0L
+    private var start = 0L
+    private val lock = Any()
+    private var pendingDrag = 0f
+
+    /** Rotation demandée au doigt, en radians (appelé depuis le fil principal). */
+    fun drag(radians: Float) = synchronized(lock) { pendingDrag += radians }
+
+    override fun onCreated(program: GlProgram) {
+        this.program = program
+        mesh = GlMesh(model)
+    }
+
+    override fun onDraw(timeNanos: Long, width: Int, height: Int) {
+        if (start == 0L) { start = timeNanos; last = timeNanos }
+        val dt = ((timeNanos - last) / 1e9f).coerceIn(0f, 0.1f)
+        last = timeNanos
+        val t = (timeNanos - start) / 1e9f
+        val d = synchronized(lock) { pendingDrag.also { pendingDrag = 0f } }
+        if (d != 0f) velocity = if (dt > 0f) d / dt * 0.35f else velocity
+        angle += d
+        if (d == 0f) angle += velocity * dt
+        velocity *= exp(-dt * 3.5f)
+        if (spin) angle += dt * (2f * PI.toFloat() / 17f)
+
+        program.begin(width, height)
+        Matrix.perspectiveM(proj, 0, 30f, width.toFloat() / max(1, height), 0.1f, 100f)
+        val l = sqrt(0.12f * 0.12f + 0.38f * 0.38f + 1f)
+        val dist = model.dist
+        Matrix.setLookAtM(
+            view, 0,
+            0.12f / l * dist, model.lookY + 0.38f / l * dist, 1f / l * dist,
+            0f, model.lookY, 0f,
+            0f, 1f, 0f,
+        )
+        program.camera(proj, view)
+        program.fog(0f, 0f, 0f)
+        mesh.bind()
+        val bob = if (spin) sin(t * 1000f / 600f) * (if (floating) 0.06f else 0.012f) else 0f
+        place(bob)
+        mesh.draw(0, model.creatureCount)
+        place(0f)
+        mesh.draw(model.decorStart, model.decorCount)
+        mesh.draw(model.shadowStart, model.shadowCount)
+    }
+
+    private fun place(y: Float) {
+        Matrix.setIdentityM(m, 0)
+        Matrix.translateM(m, 0, 0f, y, 0f)
+        Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
+        program.model(m)
+    }
+}
+
+/**
+ * Balade : le compagnon avance sur le chemin, dans le paysage naturel.
+ * [progress] (0 à 1) est piloté par l'écran ; à l'arrivée, la caméra tourne
+ * doucement pour montrer le compagnon de face.
+ */
+class TrailScene(
+    private val trail: KmmModel,
+    private val walker: KmmModel,
+    private val floating: Boolean,
+    private val egg: Boolean,
+) : GlScene {
+    @Volatile var progress = 0f
+
+    private lateinit var program: GlProgram
+    private lateinit var trailMesh: GlMesh
+    private lateinit var walkerMesh: GlMesh
+    private val proj = FloatArray(16)
+    private val view = FloatArray(16)
+    private val m = FloatArray(16)
+    private val lens: FloatArray
+    private val walkLength: Float
+    private var start = 0L
+    private var last = 0L
+    private var finishedAt = -1f
+    private var orbit = 0f
+    private val eye = FloatArray(3)
+    private val look = FloatArray(3)
+    private var camReady = false
+
+    init {
+        val p = trail.path
+        val n = p.size / 3
+        lens = FloatArray(n)
+        for (i in 1 until n) {
+            lens[i] = lens[i - 1] + sqrt(sq(p[i * 3] - p[i * 3 - 3]) + sq(p[i * 3 + 1] - p[i * 3 - 2]) + sq(p[i * 3 + 2] - p[i * 3 - 1]))
+        }
+        // Le dernier fanion (arrivée) est aux 10/10,5 du chemin.
+        walkLength = if (n > 0) lens[n - 1] * 10f / 10.5f else 0f
+    }
+
+    override fun onCreated(program: GlProgram) {
+        this.program = program
+        trailMesh = GlMesh(trail)
+        walkerMesh = GlMesh(walker)
+    }
+
+    override fun onDraw(timeNanos: Long, width: Int, height: Int) {
+        if (start == 0L) { start = timeNanos; last = timeNanos }
+        val t = (timeNanos - start) / 1e9f
+        val dt = ((timeNanos - last) / 1e9f).coerceIn(0f, 0.1f)
+        last = timeNanos
+        val prog = progress.coerceIn(0f, 1f)
+        val walking = prog < 1f
+        if (!walking && finishedAt < 0f) finishedAt = t
+        if (walking) finishedAt = -1f
+        val orbitTarget = if (walking) 0f else 1f
+        orbit += (orbitTarget - orbit) * min(1f, dt * 1.2f)
+
+        val s = prog * walkLength
+        val p = at(s)
+        val ahead = at(s + 2.5f)
+        val behind = at(s - 1f)
+        var tx = ahead[0] - behind[0]
+        var tz = ahead[2] - behind[2]
+        val tl = max(1e-4f, hypot(tx, tz))
+        tx /= tl; tz /= tl
+
+        // Pas : petits rebonds et dandinement ; l'œuf sautille, Brise flotte.
+        val stepHz = if (walking) 1.7f else 0.5f
+        val bob = when {
+            floating -> 0.35f + sin(t * 2.4f) * 0.08f
+            egg -> if (walking) abs(sin(t * PI.toFloat() * stepHz)) * 0.35f else 0f
+            walking -> abs(sin(t * PI.toFloat() * stepHz)) * 0.07f
+            else -> sin(t * 1.6f) * 0.015f
+        }
+        val roll = if (walking && !floating) sin(t * PI.toFloat() * stepHz) * 0.07f else 0f
+        val scale = 1.4f / max(walker.height, 0.7f)
+
+        // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
+        val back = 5.2f
+        val side = 2.4f
+        val ox = -tx * back - tz * side
+        val oz = -tz * back + tx * side
+        val a = orbit * 2.6f
+        val ca = cos(a)
+        val sa = sin(a)
+        val ex = p[0] + ox * ca - oz * sa
+        val ez = p[2] + ox * sa + oz * ca
+        val ey = p[1] + 2.6f - orbit * 1.1f
+        val lx = p[0] + tx * 3f * (1f - orbit)
+        val ly = p[1] + 0.9f
+        val lz = p[2] + tz * 3f * (1f - orbit)
+        if (!camReady) {
+            eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = lx; look[1] = ly; look[2] = lz
+            camReady = true
+        } else {
+            val k = min(1f, dt * 6f)
+            eye[0] += (ex - eye[0]) * k; eye[1] += (ey - eye[1]) * k; eye[2] += (ez - eye[2]) * k
+            look[0] += (lx - look[0]) * k; look[1] += (ly - look[1]) * k; look[2] += (lz - look[2]) * k
+        }
+
+        program.begin(width, height)
+        Matrix.perspectiveM(proj, 0, 50f, width.toFloat() / max(1, height), 0.3f, 600f)
+        Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0f, 1f, 0f)
+        program.camera(proj, view)
+        program.fog(20f, 260f, 0.72f, 0.83f, 0.906f, 0.933f)
+
+        trailMesh.bind()
+        Matrix.setIdentityM(m, 0)
+        program.model(m)
+        trailMesh.draw(0, trail.count)
+
+        walkerMesh.bind()
+        val yaw = atan2(-tz, tx)
+        Matrix.setIdentityM(m, 0)
+        Matrix.translateM(m, 0, p[0], p[1] + 0.12f + bob, p[2])
+        Matrix.rotateM(m, 0, yaw * DEG, 0f, 1f, 0f)
+        Matrix.rotateM(m, 0, roll * DEG, 1f, 0f, 0f)
+        Matrix.scaleM(m, 0, scale, scale, scale)
+        program.model(m)
+        walkerMesh.draw(0, walker.creatureCount)
+        // Ombre posée au sol, sans le rebond.
+        Matrix.setIdentityM(m, 0)
+        Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])
+        Matrix.scaleM(m, 0, scale, scale, scale)
+        program.model(m)
+        walkerMesh.draw(walker.shadowStart, walker.shadowCount)
+    }
+
+    private fun at(dist: Float): FloatArray {
+        val p = trail.path
+        val n = lens.size
+        if (n == 0) return floatArrayOf(0f, 0f, 0f)
+        val d = dist.coerceIn(0f, lens[n - 1])
+        var i = 1
+        while (i < n - 1 && lens[i] < d) i++
+        val f = if (lens[i] > lens[i - 1]) ((d - lens[i - 1]) / (lens[i] - lens[i - 1])).coerceIn(0f, 1f) else 0f
+        return FloatArray(3) { k -> p[(i - 1) * 3 + k] + (p[i * 3 + k] - p[(i - 1) * 3 + k]) * f }
+    }
+
+    private fun sq(v: Float) = v * v
+}

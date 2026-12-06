@@ -39,6 +39,7 @@ import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.Pill
@@ -103,12 +104,12 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Cette semaine", Fmt.km(Demo.weekKm), Modifier.weight(1f))
+            Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
             Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
             Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
         }
 
-        val act = Demo.lastActivity
+        val act = state.lastActivity
         KmCard(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A1D0E)), contentAlignment = Alignment.Center) {
@@ -136,6 +137,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Text("19,8 km Malik", style = MaterialTheme.typography.bodySmall)
             }
         }
+        DemoRunButton(state, Modifier.fillMaxWidth())
         if (state.strava == StravaStatus.DEMO) {
             Text(
                 "Données de démonstration : relie Strava dans Profil pour utiliser tes vraies sorties.",

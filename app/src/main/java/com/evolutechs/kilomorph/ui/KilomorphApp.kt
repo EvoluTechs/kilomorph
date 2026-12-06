@@ -1,6 +1,7 @@
 package com.evolutechs.kilomorph.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -31,7 +32,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Species
+import com.evolutechs.kilomorph.data.WalkRun
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.Landscape
 import com.evolutechs.kilomorph.ui.components.Moment
@@ -51,6 +59,7 @@ import com.evolutechs.kilomorph.ui.screens.HomeScreen
 import com.evolutechs.kilomorph.ui.screens.OnboardingScreen
 import com.evolutechs.kilomorph.ui.screens.ProfileScreen
 import com.evolutechs.kilomorph.ui.screens.ShopScreen
+import com.evolutechs.kilomorph.ui.screens.WalkScreen
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -69,6 +78,21 @@ private val glide = CubicBezierEasing(0.22f, 0.8f, 0.2f, 1f)
 
 @Composable
 fun KilomorphApp(state: AppState) {
+    Box(Modifier.fillMaxSize()) {
+        AppContent(state)
+        // Balade 3D, ouverte par la notification d'une nouvelle course.
+        val run = state.walk
+        val species = state.species
+        var shown by remember { mutableStateOf<Pair<Species, WalkRun>?>(null) }
+        if (run != null && species != null) shown = species to run
+        AnimatedVisibility(run != null && species != null, enter = fadeIn(tween(500)), exit = fadeOut(tween(400))) {
+            shown?.let { (sp, r) -> key(r) { WalkScreen(sp, r, onClose = { state.closeWalk() }) } }
+        }
+    }
+}
+
+@Composable
+private fun AppContent(state: AppState) {
     AnimatedContent(
         targetState = state.onboarded,
         transitionSpec = { fadeIn(tween(600)) togetherWith fadeOut(tween(400)) },

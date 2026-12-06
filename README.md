@@ -3,7 +3,7 @@
 Application Android de défis de course : chaque km couru (via Strava) fait évoluer un compagnon 3D.
 
 ## Ce que contient la v1 (version de test)
-- 4 compagnons 3D originaux (Braise, Sylve, Galet, Brise), 7 stades chacun, rendus en temps réel
+- 4 compagnons 3D originaux (Braise, Sylve, Galet, Brise), 7 stades chacun, rendus en 3D
   (modèles 3D pré-calculés en vues tournantes, `app/src/main/assets/frames/`).
 - Fond nature lac et montagne animé, plans en parallaxe pendant les changements d'écran.
 - Écrans : accueil en 2 étapes (choix du compagnon, connexion Strava), Accueil, Défis,
