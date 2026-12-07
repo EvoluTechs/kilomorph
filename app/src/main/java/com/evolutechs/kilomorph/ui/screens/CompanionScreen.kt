@@ -48,7 +48,7 @@ fun CompanionScreen(state: AppState) {
         ScreenHeader("Compagnon", subtitle = "${species.label} · niveau ${state.level}")
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Companion3D(species, 170.dp, mood = moodFor(gauges))
+            Companion3D(species, 170.dp, mood = moodFor(gauges), look = state.look)
             Column(
                 Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Km.Glass).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

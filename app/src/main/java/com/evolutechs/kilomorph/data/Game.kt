@@ -164,19 +164,10 @@ object Demo {
     data class Tier(val n: Int, val free: String, val premium: String)
 
     val tiers = listOf(
-        Tier(8, "20 éclats", "Bonnet"),
-        Tier(9, "—", "Traînée"),
-        Tier(10, "Cape", "Émote"),
-        Tier(11, "—", "Aura bleue"),
-        Tier(12, "—", "Masque"),
-    )
-
-    data class ShopItem(val species: Species, val name: String, val price: Int)
-
-    val shop = listOf(
-        ShopItem(Species.DRAGONNET, "Écharpe", 120),
-        ShopItem(Species.RATON, "Bonnet", 250),
-        ShopItem(Species.ROBOT, "Lunettes", 90),
-        ShopItem(Species.FANTOME, "Bandeau", 60),
+        Tier(8, "20 éclats", "Bonnet de Noël"),
+        Tier(9, "—", "Île volcan"),
+        Tier(10, "50 éclats", "Aura arc-en-ciel"),
+        Tier(11, "—", "100 éclats"),
+        Tier(12, "—", "Couronne de givre"),
     )
 }

@@ -44,6 +44,51 @@ class AppState(context: Context) {
         private set
     val demoExtraKm: Double get() = demoRuns.sumOf { it.km }
 
+    // Cosmétiques : éclats (mode démo), objets achetés, objets portés par emplacement.
+    var shards by mutableStateOf(prefs.getInt("shards", Cosmetics.DEMO_SHARDS))
+        private set
+    var owned by mutableStateOf(prefs.getStringSet("owned", emptySet())!!.toSet())
+        private set
+    var equipped by mutableStateOf(
+        CosmeticSlot.entries.mapNotNull { sl -> prefs.getString("eq_" + sl.name, null)?.let { sl to it } }.toMap(),
+    )
+        private set
+
+    /** Apparence portée, transmise aux scènes 3D. */
+    val look: com.evolutechs.kilomorph.gl.Look
+        get() = lookWith(null)
+
+    /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
+    fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
+        val e = if (trying != null) equipped + (trying.slot to trying.id) else equipped
+        return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.AURA], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE])
+    }
+
+    /** Les objets du Passe sont débloqués d'office en mode démo (palier atteint). */
+    fun owns(c: Cosmetic): Boolean = c.pass || c.id in owned
+
+    /** Achète avec les éclats ; renvoie false s'il n'y en a pas assez. */
+    fun buy(c: Cosmetic): Boolean {
+        if (owns(c)) return true
+        if (shards < c.price) return false
+        shards -= c.price
+        owned = owned + c.id
+        prefs.edit().putInt("shards", shards).putStringSet("owned", owned).apply()
+        equip(c)
+        return true
+    }
+
+    fun equip(c: Cosmetic) {
+        if (!owns(c)) return
+        equipped = equipped + (c.slot to c.id)
+        prefs.edit().putString("eq_" + c.slot.name, c.id).apply()
+    }
+
+    fun unequip(slot: CosmeticSlot) {
+        equipped = equipped - slot
+        prefs.edit().remove("eq_" + slot.name).apply()
+    }
+
     /** Jauges de forme (km, D+, allure), recalculées à partir des courses. */
     val gauges: Gauges get() = GaugeRules.current(demoRuns)
     val totalKm: Double get() = Demo.totalKm + demoExtraKm
@@ -148,6 +193,9 @@ class AppState(context: Context) {
         demoRuns = emptyList()
         walk = null
         newBadges = emptyList()
+        shards = Cosmetics.DEMO_SHARDS
+        owned = emptySet()
+        equipped = emptyMap()
         prefs.edit().clear().apply()
     }
 

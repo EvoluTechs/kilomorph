@@ -87,7 +87,7 @@ fun KilomorphApp(state: AppState) {
         if (run != null && species != null) shown = species to run
         AnimatedVisibility(run != null && species != null, enter = fadeIn(tween(500)), exit = fadeOut(tween(400))) {
             shown?.let { (sp, r) ->
-                key(r) { WalkScreen(sp, r, state.newBadges, state.performanceMode, onClose = { state.closeWalk(); state.clearNewBadges() }) }
+                key(r) { WalkScreen(sp, r, state.newBadges, state.performanceMode, state.look, onClose = { state.closeWalk(); state.clearNewBadges() }) }
             }
         }
     }
@@ -139,7 +139,7 @@ private fun MainScaffold(state: AppState) {
                         0 -> HomeScreen(state, goTo)
                         1 -> ChallengesScreen(state, goTo)
                         2 -> CompanionScreen(state)
-                        3 -> ShopScreen()
+                        3 -> ShopScreen(state)
                         else -> ProfileScreen(state)
                     }
                 }

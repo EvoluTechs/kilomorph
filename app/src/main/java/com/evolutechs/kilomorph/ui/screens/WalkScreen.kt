@@ -69,6 +69,7 @@ import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.WalkRun
 import com.evolutechs.kilomorph.gl.GlView
 import com.evolutechs.kilomorph.gl.KmmModel
+import com.evolutechs.kilomorph.gl.Look
 import com.evolutechs.kilomorph.gl.Models
 import com.evolutechs.kilomorph.gl.TrailScene
 import com.evolutechs.kilomorph.ui.components.BadgeMedal
@@ -105,7 +106,7 @@ private val walkEasing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
  * changé (XP et niveau, jauges de forme, défis, badges).
  */
 @Composable
-fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boolean, onClose: () -> Unit) {
+fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boolean, look: Look, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
     val recap = remember(run, perf) { RunRecap(run, perf) }
@@ -119,7 +120,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         if (value == null) Gl3D.failed = true
     }
     var replay by remember { mutableIntStateOf(0) }
-    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker) } }
+    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker, species.id, look) } }
     // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
     var p by remember(replay) { mutableFloatStateOf(0f) }
     LaunchedEffect(scene, replay, use3D) {

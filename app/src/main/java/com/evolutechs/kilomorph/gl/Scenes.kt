@@ -22,7 +22,11 @@ private const val DEG = (180.0 / PI).toFloat()
 class CompanionScene(
     private val model: KmmModel,
     seed: Int,
+    speciesId: String = "",
 ) : GlScene {
+    /** Cosmétiques portés (changés depuis l'interface, appliqués à l'image suivante). */
+    @Volatile var look = Look()
+    private val hats = HatSlot(model, speciesId)
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
     private val skeleton = Skeleton(model)
@@ -115,12 +119,18 @@ class CompanionScene(
         program.model(m)
         program.bones(skeleton.rows)
         mesh.draw(0, model.creatureCount)
-        // Île et ombre, immobiles.
+        val lk = look
+        hats.draw(lk.hat)
+        // Île (avec son thème) et ombre, immobiles.
+        mesh.bind()
         program.bones(skeleton.identityRows)
         Matrix.setIdentityM(m, 0)
         Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
         program.model(m)
+        program.tint(Accessories.island(lk.island))
         mesh.draw(model.decorStart, model.decorCount)
+        program.tint(1f, 1f, 1f, 0f, 0f)
+        drawAura(program, mesh, model, m, lk.aura, t)
         mesh.draw(model.shadowStart, model.shadowCount)
     }
 }
@@ -133,6 +143,8 @@ class CompanionScene(
 class TrailScene(
     private val trail: KmmModel,
     private val walker: KmmModel,
+    speciesId: String = "",
+    private val look: Look = Look(),
     private val durationSec: Float = 11f,
     private val delaySec: Float = 0.6f,
 ) : GlScene {
@@ -142,6 +154,7 @@ class TrailScene(
     private val easing = androidx.compose.animation.core.CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
     private val skeleton = Skeleton(walker)
     private val life = Life(skeleton, walker.height, walker.eyeR, 11).also { it.mood = Expression.JOIE }
+    private val hats = HatSlot(walker, speciesId)
     private var phase = 0f
     private var lastS = 0f
     private var celebrated = false
@@ -199,7 +212,7 @@ class TrailScene(
         } else if (!celebrated) {
             celebrated = true
             life.mood = Expression.JOIE
-            life.celebrate()
+            life.celebrate(Accessories.emote(look.emote))
         }
         val orbitTarget = if (walking) 0f else 1f
         orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
@@ -223,7 +236,13 @@ class TrailScene(
         lastS = s
         val speed = if (dt > 0f) ds / dt else 0f
         // Un demi-cycle de pas = la distance d'appui d'un pied : les pieds ne glissent pas.
-        phase += ds / scale * PI.toFloat() / life.stride
+        // Le compagnon file bien plus vite qu'il ne marcherait (une course entière en 11 s) :
+        // sans plafond, ses pattes feraient 30 à 60 pas par seconde et sembleraient bugger.
+        // On plafonne la cadence ; l'excédent de vitesse passe en allure de course.
+        val want = ds / scale * PI.toFloat() / life.stride
+        val cap = life.maxCadence * 2f * PI.toFloat() * dt
+        phase += min(want, cap)
+        life.run = if (cap > 0f) ((want / cap - 1f) / 1.5f).coerceIn(0f, 1f) else 0f
         life.update(t, dt, if (walking && t > delaySec && speed > 0.05f) 1f else 0f, phase)
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
@@ -276,12 +295,15 @@ class TrailScene(
         program.model(m)
         program.bones(skeleton.rows)
         mesh.draw(0, model.creatureCount)
+        hats.draw(look.hat)
+        mesh.bind()
         program.bones(skeleton.identityRows)
         // Ombre posée au sol, sans le rebond.
         Matrix.setIdentityM(m, 0)
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])
         Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
+        drawAura(program, mesh, model, m, look.aura, t)
         mesh.draw(model.shadowStart, model.shadowCount)
     }
 
@@ -297,4 +319,41 @@ class TrailScene(
     }
 
     private fun sq(v: Float) = v * v
+}
+
+/**
+ * Chapeau porté par le compagnon : maillage construit à la demande (sur le fil OpenGL),
+ * lié à l'os de la tête, dessiné avec les mêmes matrices que le compagnon.
+ */
+private class HatSlot(private val model: KmmModel, private val speciesId: String) {
+    private val head = (0 until model.boneCount).firstOrNull { model.boneRole[it] == Role.HEAD } ?: 0
+    private var built: String? = null
+    private var mesh: GlMesh? = null
+    private var count = 0
+
+    fun draw(id: String?) {
+        if (id != built) {
+            mesh?.release()
+            mesh = null
+            built = id
+            Accessories.hat(id, Accessories.anchor(speciesId), head)?.let { mesh = GlMesh(it); count = it.count }
+        }
+        val m = mesh ?: return
+        m.bind()
+        m.draw(0, count)
+    }
+}
+
+/** Aura colorée au sol, sous l'ombre, qui pulse doucement (modèle courant déjà lié). */
+private fun drawAura(program: GlProgram, mesh: GlMesh, model: KmmModel, base: FloatArray, id: String?, t: Float) {
+    val c = Accessories.aura(id, t) ?: return
+    val m = FloatArray(16)
+    val k = 1.45f + 0.06f * sin(t * 2.6f)
+    Matrix.translateM(m.also { base.copyInto(it) }, 0, 0f, -0.003f, 0f)
+    Matrix.scaleM(m, 0, k, 1f, k)
+    program.model(m)
+    program.shadow(c[0], c[1], c[2], c[3])
+    mesh.draw(model.shadowStart, model.shadowCount)
+    program.shadow(0f, 0f, 0f, 0.28f)
+    program.model(base)
 }

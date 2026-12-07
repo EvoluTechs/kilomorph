@@ -206,6 +206,9 @@ class GlProgram {
     val uFog: Int
     val uFogCol: Int
     val uBones: Int
+    val uTint: Int
+    val uSnow: Int
+    val uShadow: Int
 
     init {
         val vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX)
@@ -228,6 +231,9 @@ class GlProgram {
         uFog = GLES20.glGetUniformLocation(id, "uFog")
         uFogCol = GLES20.glGetUniformLocation(id, "uFogCol")
         uBones = GLES20.glGetUniformLocation(id, "uBones")
+        uTint = GLES20.glGetUniformLocation(id, "uTint")
+        uSnow = GLES20.glGetUniformLocation(id, "uSnow")
+        uShadow = GLES20.glGetUniformLocation(id, "uShadow")
         GLES20.glUseProgram(id)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(id, "uTex"), 0)
     }
@@ -245,7 +251,20 @@ class GlProgram {
         GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         GLES20.glUseProgram(id)
+        tint(1f, 1f, 1f, 0f, 0f)
+        shadow(0f, 0f, 0f, 0.28f)
     }
+
+    /** Teinte des sommets sans texture (thème de l'île) : couleur multipliée, part, neige. */
+    fun tint(r: Float, g: Float, b: Float, amount: Float, snow: Float) {
+        GLES20.glUniform4f(uTint, r, g, b, amount)
+        GLES20.glUniform1f(uSnow, snow)
+    }
+
+    fun tint(v: FloatArray) = tint(v[0], v[1], v[2], v[3], v[4])
+
+    /** Couleur (prémultipliée) des sommets d'ombre : ombre noire, ou aura colorée. */
+    fun shadow(r: Float, g: Float, b: Float, a: Float) = GLES20.glUniform4f(uShadow, r, g, b, a)
 
     fun camera(proj: FloatArray, view: FloatArray) {
         GLES20.glUniformMatrix4fv(uProj, 1, false, proj, 0)
@@ -313,16 +332,23 @@ precision mediump float;
 uniform vec4 uFog;
 uniform vec3 uFogCol;
 uniform sampler2D uTex;
+uniform vec4 uTint;
+uniform float uSnow;
+uniform vec4 uShadow;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vDist;
 varying vec2 vUV;
 void main() {
   bool tex = vUV.x < 0.99999;
-  if (!tex && vCol.a > 0.999) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.28); return; }
+  if (!tex && vCol.a > 0.999) { gl_FragColor = uShadow; return; }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   vec3 alb = pow(tex ? texture2D(uTex, vUV).rgb : vCol.rgb, vec3(2.2));
+  if (!tex) {
+    alb = mix(alb, alb * uTint.rgb, uTint.a);
+    alb = mix(alb, vec3(0.86, 0.9, 0.97), uSnow * smoothstep(0.35, 0.8, n.y));
+  }
   float em = tex ? 0.0 : vCol.a;
   vec3 hemi = mix(vec3(0.0343, 0.0802, 0.0423), vec3(0.6724, 0.8388, 1.0), n.y * 0.5 + 0.5) * 0.4775;
   vec3 sunDir = vec3(0.4243, 0.7071, 0.5657);
@@ -385,6 +411,11 @@ class GlMesh(val model: KmmModel) {
             GLES20.glDisableVertexAttribArray(4)
             GLES20.glVertexAttrib2f(4, 1f, 1f) // pas de texture
         }
+    }
+
+    fun release() {
+        GLES20.glDeleteBuffers(1, intArrayOf(vbo), 0)
+        if (tex != 0) GLES20.glDeleteTextures(1, intArrayOf(tex), 0)
     }
 
     fun draw(first: Int, count: Int) {

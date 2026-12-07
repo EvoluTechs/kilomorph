@@ -35,6 +35,7 @@ import com.evolutechs.kilomorph.gl.CompanionScene
 import com.evolutechs.kilomorph.gl.Expression
 import com.evolutechs.kilomorph.gl.GlView
 import com.evolutechs.kilomorph.gl.KmmModel
+import com.evolutechs.kilomorph.gl.Look
 import com.evolutechs.kilomorph.gl.Models
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,6 +76,7 @@ fun Companion3D(
     modifier: Modifier = Modifier,
     spin: Boolean = true,
     mood: Expression = Expression.NEUTRE,
+    look: Look = Look(),
     onTap: (() -> Unit)? = null,
 ) {
     val label = "${species.label} : ${species.description}"
@@ -87,8 +89,9 @@ fun Companion3D(
             if (value == null) Gl3D.failed = true
         }
     }
-    val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + 3) } }
+    val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + 3, speciesId = species.id) } }
     LaunchedEffect(scene, mood) { scene?.mood = mood }
+    LaunchedEffect(scene, look) { scene?.look = look }
 
     Box(modifier.size(size).semantics { contentDescription = label }) {
         if (use3D) {

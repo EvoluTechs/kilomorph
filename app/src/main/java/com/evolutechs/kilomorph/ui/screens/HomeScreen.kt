@@ -71,7 +71,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Text(today, style = MaterialTheme.typography.bodySmall.copy(color = Km.Text).merge(shadowed))
                 Text("Salut !", style = MaterialTheme.typography.headlineMedium.merge(shadowed))
             }
-            ShardBadge(Fmt.int(Demo.shards), onClick = { goTo(3) })
+            ShardBadge(Fmt.int(state.shards), onClick = { goTo(3) })
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -79,7 +79,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Pill("${species.element} · forme ${gauges.average} %", species.accent)
                 Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
             }
-            Companion3D(species, 210.dp, mood = moodFor(gauges), onTap = { talking = !talking })
+            Companion3D(species, 210.dp, mood = moodFor(gauges), look = state.look, onTap = { talking = !talking })
             AnimatedVisibility(talking, enter = fadeIn(), exit = fadeOut()) {
                 Text(
                     when {
