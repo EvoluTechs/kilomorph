@@ -144,7 +144,7 @@ class TrailScene(
     private val trail: KmmModel,
     private val walker: KmmModel,
     speciesId: String = "",
-    private val look: Look = Look(),
+    private val style: Look = Look(),
     private val durationSec: Float = 11f,
     private val delaySec: Float = 0.6f,
 ) : GlScene {
@@ -212,7 +212,7 @@ class TrailScene(
         } else if (!celebrated) {
             celebrated = true
             life.mood = Expression.JOIE
-            life.celebrate(Accessories.emote(look.emote))
+            life.celebrate(Accessories.emote(style.emote))
         }
         val orbitTarget = if (walking) 0f else 1f
         orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
@@ -295,7 +295,7 @@ class TrailScene(
         program.model(m)
         program.bones(skeleton.rows)
         mesh.draw(0, model.creatureCount)
-        hats.draw(look.hat)
+        hats.draw(style.hat)
         mesh.bind()
         program.bones(skeleton.identityRows)
         // Ombre posée au sol, sans le rebond.
@@ -303,7 +303,7 @@ class TrailScene(
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])
         Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
-        drawAura(program, mesh, model, m, look.aura, t)
+        drawAura(program, mesh, model, m, style.aura, t)
         mesh.draw(model.shadowStart, model.shadowCount)
     }
 
