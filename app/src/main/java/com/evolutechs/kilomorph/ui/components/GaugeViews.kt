@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -62,12 +63,12 @@ val GaugeKind.short: String
  */
 @Composable
 fun VerticalGauges(gauges: Gauges, height: Dp, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
         GaugeKind.entries.forEach { k ->
             val value = gauges[k]
             val shown by animateFloatAsState(value / 100f, tween(1100, easing = FastOutSlowInEasing), label = k.name)
             Column(
-                Modifier.semantics(mergeDescendants = true) { contentDescription = "${k.label} : $value %" },
+                Modifier.widthIn(min = 40.dp).semantics(mergeDescendants = true) { contentDescription = "${k.label} : $value %" },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -81,7 +82,7 @@ fun VerticalGauges(gauges: Gauges, height: Dp, modifier: Modifier = Modifier) {
                 ) {
                     Box(Modifier.fillMaxWidth().fillMaxHeight(shown.coerceIn(0f, 1f)).clip(RoundedCornerShape(9.dp)).background(k.color))
                 }
-                Text(k.short, style = MaterialTheme.typography.labelSmall.copy(color = Km.Text))
+                Text(k.short, style = MaterialTheme.typography.labelSmall.copy(color = Km.Text), maxLines = 1, softWrap = false)
             }
         }
     }

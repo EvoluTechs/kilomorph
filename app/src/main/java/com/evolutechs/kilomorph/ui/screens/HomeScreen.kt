@@ -84,7 +84,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
             // Le compagnon en grand, ses trois jauges de forme juste à sa droite.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val side = minOf(300.dp, maxWidth - 112.dp)
+                val side = minOf(300.dp, maxWidth - 150.dp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Companion3D(species, side, mood = moodFor(gauges), look = state.look, onTap = { talking = !talking })
                     Spacer(Modifier.weight(1f))
