@@ -15,7 +15,7 @@
 (function () {
   var T = window.THREE;
   var ROLE = { ROOT: 0, SPINE: 1, CHEST: 2, NECK: 3, HEAD: 4, MOUTH: 5, EYE_L: 6, EYE_R: 7, PUPIL_L: 8, PUPIL_R: 9,
-    BROW_L: 10, BROW_R: 11, TAIL: 12, LEG_UP: 13, LEG_LOW: 14, WING_L: 15, WING_R: 16, SEG: 17 };
+    BROW_L: 10, BROW_R: 11, TAIL: 12, LEG_UP: 13, LEG_LOW: 14, WING_L: 15, WING_R: 16, SEG: 17, FOOT: 18 };
   window.KM_ROLE = ROLE;
 
   // ---------- Squelette ----------
@@ -43,11 +43,13 @@
         prev = bone(prev, ROLE.TAIL, i, along(tl, i / nT));
         S.tail.push(prev);
       }
-      S.legUp = []; S.legLow = [];
+      S.legUp = []; S.legLow = []; S.foot = [];
       rig.legs.forEach(function (lg, k) {
         var up = bone(lg.front ? S.chest : S.root, ROLE.LEG_UP, k, lg.hip);
         S.legUp.push(up);
-        S.legLow.push(bone(up, ROLE.LEG_LOW, k, lg.hip.clone().lerp(lg.foot, 0.55)));
+        var low = bone(up, ROLE.LEG_LOW, k, lg.knee);
+        S.legLow.push(low);
+        S.foot.push(bone(low, ROLE.FOOT, k, lg.foot));
       });
       S.wingL = bone(S.chest, ROLE.WING_L, 0, pv[7]);
       S.wingR = bone(S.chest, ROLE.WING_R, 0, pv[8]);
@@ -100,7 +102,7 @@
   function smooth(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
   // Os et poids d'un sommet selon la partie du corps.
-  function skin(rig, K, part, v) {
+  function skin(rig, K, part, v, sub) {
     var S = K.S;
     function one(b) { return [b, b, 1]; }
     function two(a, b, wb) { wb = Math.max(0, Math.min(1, wb)); return [a, b, 1 - wb]; }
@@ -133,10 +135,11 @@
       if (u > 0.7) return two(S.neck, S.head, (u - 0.7) / 0.3);
       return one(S.neck);
     }
-    if (part >= 3 && part <= 6) { // patte : cuisse ou épaule, puis genou
-      var lg = rig.legs[part - 3];
-      var w = param([lg.hip, lg.foot], v);
-      return two(S.legUp[part - 3], S.legLow[part - 3], smooth((w - 0.42) / 0.26));
+    if (part >= 3 && part <= 6) { // patte : segments rigides, rotules centrées sur les pivots
+      var k = part - 3;
+      if (sub === 1) return one(S.foot[k]);
+      if (sub === 2) return one(S.legLow[k]);
+      return one(S.legUp[k]);
     }
     if (part === 2) return S.tail.length > 1 ? chain(S.tail, param(rig.tail, v)) : one(S.tail[0]);
     // Corps : bassin, milieu du dos, poitrail.
@@ -175,7 +178,7 @@
           r *= vc.r; gg *= vc.g; b *= vc.b;
         }
         var sk = [0, 0, 1];
-        if (rig) { v.set(pos.getX(i), pos.getY(i), pos.getZ(i)); sk = skin(rig, K, part, v); }
+        if (rig) { v.set(pos.getX(i), pos.getY(i), pos.getZ(i)); sk = skin(rig, K, part, v, o.userData.sub || 0); }
         out.push([pos.getX(i), pos.getY(i), pos.getZ(i), nor.getX(i), nor.getY(i), nor.getZ(i), r, gg, b, em, sk[0], sk[1], sk[2]]);
       }
     });

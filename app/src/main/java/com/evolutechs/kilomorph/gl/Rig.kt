@@ -2,6 +2,10 @@ package com.evolutechs.kilomorph.gl
 
 import android.opengl.Matrix
 import kotlin.math.PI
+import kotlin.math.acos
+import kotlin.math.atan2
+import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -34,7 +38,7 @@ object Role {
     const val ROOT = 0; const val SPINE = 1; const val CHEST = 2; const val NECK = 3; const val HEAD = 4
     const val MOUTH = 5; const val EYE_L = 6; const val EYE_R = 7; const val PUPIL_L = 8; const val PUPIL_R = 9
     const val BROW_L = 10; const val BROW_R = 11; const val TAIL = 12; const val LEG_UP = 13; const val LEG_LOW = 14
-    const val WING_L = 15; const val WING_R = 16; const val SEG = 17
+    const val WING_L = 15; const val WING_R = 16; const val SEG = 17; const val FOOT = 18
 }
 
 private const val DEG = (180.0 / PI).toFloat()
@@ -49,14 +53,15 @@ const val MAX_BONES = 30
 class Skeleton(model: KmmModel) {
     val kind = model.kind
     val count = model.boneCount
-    private val parent = model.boneParent
+    val parent = model.boneParent
     val role = model.boneRole
     val rank = model.boneRank
-    private val pivot = model.bonePivot
+    val pivot = model.bonePivot
     val yaw = FloatArray(count); val pitch = FloatArray(count); val roll = FloatArray(count)
     val sx = FloatArray(count); val sy = FloatArray(count); val sz = FloatArray(count)
     val tx = FloatArray(count); val ty = FloatArray(count); val tz = FloatArray(count)
-    private val world = FloatArray(max(1, count) * 16)
+    /** Matrices monde (16 flottants par os), valables après [compute]. */
+    val world = FloatArray(max(1, count) * 16)
     private val loc = FloatArray(16)
     /** Os envoyés au shader : 3 lignes (vec4) par os. */
     val rows = FloatArray(MAX_BONES * 12)
@@ -89,6 +94,129 @@ class Skeleton(model: KmmModel) {
                 rows[o + r * 4 + 2] = world[i * 16 + 8 + r]
                 rows[o + r * 4 + 3] = world[i * 16 + 12 + r]
             }
+        }
+    }
+}
+
+private fun wrap(a: Float): Float {
+    var x = a
+    while (x > PI) x -= (2 * PI).toFloat()
+    while (x < -PI) x += (2 * PI).toFloat()
+    return x
+}
+
+private fun smoothstep(x: Float): Float { val c = x.coerceIn(0f, 1f); return c * c * (3f - 2f * c) }
+
+/**
+ * Pattes pilotées par cinématique inverse (deux os + pied) : on choisit où poser
+ * chaque pied, les angles de la cuisse et de la jambe s'en déduisent. Pendant l'appui
+ * le pied reste fixe au sol (il recule exactement de ce que le corps avance), pendant
+ * le pas il se lève en arc, se déroule au décollage et se pose à plat. Genou vers
+ * l'avant pour les pattes avant, jarret vers l'arrière pour les pattes arrière.
+ */
+private class Legs(private val sk: Skeleton) {
+    val n: Int
+    private val up = IntArray(4); private val low = IntArray(4); private val foot = IntArray(4)
+    private val front = BooleanArray(4)
+    private val l1 = FloatArray(4); private val l2 = FloatArray(4)
+    private val rest0 = FloatArray(4); private val rest1 = FloatArray(4)
+    val legLen: Float
+    private val inv = FloatArray(16)
+    private val v = FloatArray(4)
+    private val r = FloatArray(4)
+
+    init {
+        var c = 0
+        for (k in 0 until 4) {
+            val u = find(Role.LEG_UP, k); val l = find(Role.LEG_LOW, k); val f = find(Role.FOOT, k)
+            if (u < 0 || l < 0 || f < 0) continue
+            up[c] = u; low[c] = l; foot[c] = f; front[c] = k < 2
+            val p = sk.pivot
+            val hx = p[u * 3]; val hy = p[u * 3 + 1]; val kx = p[l * 3]; val ky = p[l * 3 + 1]; val ax = p[f * 3]; val ay = p[f * 3 + 1]
+            l1[c] = hypot(kx - hx, ky - hy); l2[c] = hypot(ax - kx, ay - ky)
+            rest0[c] = atan2(ky - hy, kx - hx); rest1[c] = atan2(ay - ky, ax - kx)
+            c++
+        }
+        n = c
+        legLen = if (c == 0) 0f else (0 until c).map { l1[it] + l2[it] }.average().toFloat()
+    }
+
+    private fun find(role: Int, rank: Int): Int {
+        for (i in 0 until sk.count) if (sk.role[i] == role && sk.rank[i] == rank) return i
+        return -1
+    }
+
+    /** Avancée du corps (unités du modèle) pendant l'appui d'un pied. */
+    val stride: Float get() = (legLen * 0.9f).coerceIn(0.12f, 0.6f)
+
+    /**
+     * Pose les pattes. [phase] : cycle de pas (radians) ; [walk] : 0 à 1 ;
+     * [air] : 0 à 1 pendant un saut, [airLift] : hauteur du saut (unités du modèle) ;
+     * [rear] : 0 à 1 quand il se cabre (pattes avant repliées contre le poitrail).
+     */
+    fun solve(t: Float, phase: Float, walk: Float, strideScale: Float, air: Float, airLift: Float, rear: Float) {
+        val p = sk.pivot
+        val w = sk.world
+        val twoPi = (2 * PI).toFloat()
+        for (k in 0 until n) {
+            val iu = up[k]; val il = low[k]; val iff = foot[k]
+            val par = sk.parent[iu]
+            val hx = p[iu * 3]; val hy = p[iu * 3 + 1]
+            val ax = p[iff * 3]; val ay = p[iff * 3 + 1]; val az = p[iff * 3 + 2]
+            val ll = l1[k] + l2[k]
+            // Cycle de pas : appui (pied fixe au sol) puis pas (pied levé en arc).
+            val rank = sk.rank[iu]
+            val off = if (rank == 0 || rank == 3) 0f else PI.toFloat()
+            var u = (phase + off) / twoPi
+            u -= floor(u)
+            val stride = this.stride * strideScale
+            val lh = 0.32f * ll
+            var fx: Float; var lift: Float; var fang: Float
+            if (u < 0.5f) {
+                val st = u / 0.5f
+                fx = stride * (0.5f - st)
+                val roll = smoothstep((st - 0.7f) / 0.3f) // le talon se lève, les orteils restent posés
+                lift = 0.12f * lh * roll
+                fang = -0.6f * roll
+            } else {
+                val sw = (u - 0.5f) / 0.5f
+                val arc = sin(sw * PI.toFloat())
+                fx = stride * (-0.5f + smoothstep(sw))
+                lift = lh * arc + 0.12f * lh * (1f - sw) * (1f - smoothstep(sw * 3f))
+                fang = -(0.6f + 0.35f * arc) * (1f - smoothstep(sw * 1.25f)) + 0.12f * arc * sw
+            }
+            fx *= walk; lift *= walk; fang *= walk
+            // Saut : pieds qui quittent le sol, pattes repliées sous le corps.
+            var tx = ax + fx + air * 0.12f * ll * (if (front[k]) 1f else -1f)
+            var ty = ay + lift + air * airLift
+            var tz = az
+            fang -= air * 0.5f
+            // Cabré : pattes avant ramenées contre le poitrail, qui pédalent.
+            if (front[k] && rear > 0.001f) {
+                v[0] = ax + 0.3f * ll; v[1] = ay + 0.55f * ll + sin(t * 9f + rank * PI.toFloat()) * 0.08f * ll; v[2] = az; v[3] = 1f
+                Matrix.multiplyMV(r, 0, w, par * 16, v, 0)
+                tx += (r[0] - tx) * rear; ty += (r[1] - ty) * rear; tz += (r[2] - tz) * rear
+                fang += (-1.1f - fang) * rear
+            }
+            // Cible ramenée dans le repère de repos du parent (bassin ou poitrail).
+            Matrix.invertM(inv, 0, w, par * 16)
+            v[0] = tx; v[1] = ty; v[2] = tz; v[3] = 1f
+            Matrix.multiplyMV(r, 0, inv, 0, v, 0)
+            val dx = r[0] - hx; val dy = r[1] - hy
+            val a = l1[k]; val b = l2[k]
+            val d = hypot(dx, dy).coerceIn(max(abs(a - b) + 1e-3f, 0.3f * ll), 0.995f * ll)
+            val phi = atan2(dy, dx)
+            val alpha = acos(((a * a + d * d - b * b) / (2f * a * d)).coerceIn(-1f, 1f))
+            val thU = phi + (if (front[k]) alpha else -alpha)
+            val kx = hx + a * cos(thU); val ky = hy + a * sin(thU)
+            val thL = atan2(hy + d * sin(phi) - ky, hx + d * cos(phi) - kx)
+            val pu = wrap(thU - rest0[k])
+            val pl = wrap(thL - rest1[k] - pu)
+            sk.pitch[iu] = pu
+            sk.pitch[il] = pl
+            // Pied : angle voulu par rapport au sol, moins l'inclinaison du corps et de la patte.
+            val body = atan2(w[par * 16 + 1], w[par * 16])
+            sk.pitch[iff] = wrap(fang - body - pu - pl)
         }
     }
 }
@@ -127,6 +255,11 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
     private var flapPhase = 0f; private var flapRate = 1.3f
     private var wavePhase = 0f
     private var lastDt = 1f / 60f
+    private val legs = Legs(sk)
+    /** Longueur du pas (1 = sans glisser sur un chemin ; plus court pour piétiner sur place). */
+    var strideScale = 1f
+    /** Distance (unités du modèle) parcourue par le corps pendant un demi-cycle de pas. */
+    val stride: Float get() = if (legs.n > 0) legs.stride else 0.571f
     // Célébration de victoire : se cabre en criant, ailes grandes ouvertes, puis sauts de joie.
     private var celebT = -1f
     private var rear = 0f
@@ -262,7 +395,11 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                 Role.ROOT -> {
                     sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + rear * 0.1f) * height
                     sk.roll[i] = sin(phase) * 0.03f * walkAmt + sin(t * 0.5f) * 0.012f * still
-                    if (sk.kind == 1) sk.pitch[i] = rear * 0.38f + air * 0.1f * cheer
+                    if (sk.kind == 1) {
+                        sk.pitch[i] = rear * 0.38f + air * 0.1f * cheer
+                        // Légèrement accroupi : genoux et jarrets restent souples.
+                        sk.ty[i] -= legs.legLen * (0.07f + 0.03f * walkAmt) * (1f - air)
+                    }
                     if (sk.kind == 0) egg(i, t, phase)
                 }
                 Role.SPINE -> {
@@ -293,16 +430,6 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                     sk.pitch[i] = sin(t * 0.9f - k * 0.5f) * 0.03f - 0.06f * tiredAmt * grow + 0.04f * happyAmt +
                         0.1f * cheer - 0.12f * rear
                 }
-                Role.LEG_UP -> {
-                    val off = if (k == 0 || k == 3) 0f else PI.toFloat()
-                    val front = k < 2
-                    sk.pitch[i] = sin(phase + off) * 0.42f * walkAmt + air * (if (front) 0.35f else -0.3f) +
-                        rear * (if (front) 0.75f else -0.38f) + (if (front) sin(t * 9f + k * PI.toFloat()) * 0.18f * rear else 0f)
-                }
-                Role.LEG_LOW -> {
-                    val off = if (k == 0 || k == 3) 0f else PI.toFloat()
-                    sk.pitch[i] = -max(0f, cos(phase + off)) * 0.8f * walkAmt - air * 0.6f - (if (k < 2) 0.7f else 0f) * rear
-                }
                 Role.WING_L -> sk.roll[i] = flap
                 Role.WING_R -> sk.roll[i] = -flap
                 Role.SEG -> {
@@ -323,6 +450,10 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
             }
         }
         sk.compute()
+        if (legs.n > 0) {
+            legs.solve(t, phase, walkAmt, strideScale, air, hopHeight * height * 0.85f + 0.15f * legs.legLen, rear)
+            sk.compute()
+        }
     }
 
     /** L'œuf : se dandine, tremble parfois, sautille pour avancer. */

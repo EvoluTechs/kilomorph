@@ -26,7 +26,7 @@ class CompanionScene(
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
     private val skeleton = Skeleton(model)
-    private val life = Life(skeleton, model.height, model.eyeR, seed)
+    private val life = Life(skeleton, model.height, model.eyeR, seed).also { it.strideScale = 0.35f }
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val m = FloatArray(16)
@@ -261,9 +261,9 @@ class TrailScene(
         val ds = abs(s - lastS)
         lastS = s
         val speed = if (dt > 0f) ds / dt else 0f
-        val walk = (speed / 1.2f).coerceIn(0f, 1f)
-        phase += ds / scale * 5.5f
-        life.update(t, dt, if (walking && t > delaySec) max(walk, 0.15f) else 0f, phase)
+        // Un demi-cycle de pas = la distance d'appui d'un pied : les pieds ne glissent pas.
+        phase += ds / scale * PI.toFloat() / life.stride
+        life.update(t, dt, if (walking && t > delaySec && speed > 0.05f) 1f else 0f, phase)
         val bob = if (currentFloating) 0.35f + sin(t * 2.4f) * 0.08f else 0f
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.

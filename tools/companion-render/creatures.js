@@ -18,6 +18,8 @@ function build(T, sp, st) {
   // Parties animables (index de « bone » par sommet, voir export.js) :
   // 0 corps, 1 tête, 2 queue, 3-6 pattes, 7-8 ailes, 9-10 yeux, 11-12 pupilles, 13 bouche, 14-15 sourcils.
   var PART = 0;
+  // Sous-partie d'une patte : 0 cuisse ou bras, 1 pied (cheville, patte, griffes), 2 jambe (genou compris).
+  var SUB = 0;
   var rig = { kind: st <= 1 ? 0 : (sp === 'brise' ? 2 : 1), pivots: [], eyeR: 0.1, headR: 0.3 };
   for (var pi = 0; pi < 16; pi++) rig.pivots.push(new T.Vector3());
   // Anatomie pour le squelette articulé (voir export.js) : 16 = cou.
@@ -25,7 +27,7 @@ function build(T, sp, st) {
   function V(x, y, z) { return new T.Vector3(x, y, z); }
   function add(geo, col, pos, scl, em, parent) {
     var m = new T.Mesh(geo, M(col, em));
-    m.userData.part = PART;
+    m.userData.part = PART; m.userData.sub = SUB;
     if (pos) m.position.copy(pos);
     if (scl) m.scale.set(scl[0], scl[1], scl[2]);
     (parent || body).add(m); return m;
@@ -37,7 +39,7 @@ function build(T, sp, st) {
     var geo = opt.cone ? new T.ConeGeometry(r1, len, opt.s || 5) : new T.CylinderGeometry(r2, r1, len, opt.s || 6, opt.hs || 1);
     if (opt.flat) geo.scale(1, 1, opt.flat);
     var m = new T.Mesh(geo, M(col, opt.em));
-    m.userData.part = PART;
+    m.userData.part = PART; m.userData.sub = SUB;
     m.position.copy(a).addScaledVector(dir, 0.5);
     m.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
     if (opt.twist) m.rotateY(opt.twist);
@@ -182,11 +184,25 @@ function build(T, sp, st) {
   }
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q, li) {
     var x = q[0] * o.bl * 0.55, z = q[1] * o.br * 0.55;
-    PART = 3 + li; rig.pivots[PART].set(x, by - o.br * 0.2, z);
-    seg(V(x, by - o.br * 0.2, z), V(x + 0.02, o.lr * 0.6, z), o.lr * 1.15, o.lr, q[1] > 0 ? c.B : c.D, { hs: 6 });
-    rig.legs.push({ hip: V(x, by - o.br * 0.2, z), foot: V(x + 0.02, o.lr * 0.6, z), front: q[0] > 0 });
+    // Patte articulée : cuisse (ou bras), genou en rotule, jambe, cheville, pied et griffes.
+    // Chaque segment est rigide et chaque articulation est une boule centrée sur son pivot :
+    // la patte plie sans pincer la peau.
+    var front = q[0] > 0, col = q[1] > 0 ? c.B : c.D;
+    var hip = V(x, by - o.br * 0.2, z), ank = V(x + 0.02, o.lr * 0.6, z);
+    var knee = hip.clone().lerp(ank, 0.5);
+    PART = 3 + li; rig.pivots[PART].copy(hip);
+    SUB = 0;
+    seg(hip, knee, o.lr * (front ? 1.3 : 1.6), o.lr * 1.0, col, { s: 8, hs: 2 });
+    if (!front) add(ico(o.lr * 1.3, 1), col, hip.clone().lerp(knee, 0.22), [1.15, 1.05, 0.9]); // cuisse arrière plus galbée
+    SUB = 2;
+    add(ico(o.lr * 1.04, 1), col, knee);
+    seg(knee, ank, o.lr * 0.98, o.lr * 0.82, col, { s: 8, hs: 2 });
+    SUB = 1;
+    add(ico(o.lr * 0.86, 1), col, ank);
     add(ico(o.lr * 1.25, 0), c.D, V(x + o.lr * 0.4, o.lr * 0.55, z), [1.4, 0.6, 1.1]);
     if (sp !== 'sylve') for (var cl2 = -1; cl2 <= 1; cl2++) seg(V(x + o.lr * 1.2, o.lr * 0.35, z + cl2 * o.lr * 0.55), V(x + o.lr * 2.0, o.lr * 0.12, z + cl2 * o.lr * 0.7), o.lr * 0.22, 0, 0xEFE6D2, { cone: true, s: 4 });
+    SUB = 0;
+    rig.legs.push({ hip: hip, knee: knee, foot: ank, front: front });
   });
   PART = 0;
   var ns = V(o.bl * 0.75, by + o.br * 0.25, 0);
