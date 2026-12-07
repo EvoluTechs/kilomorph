@@ -5,6 +5,9 @@ on:
     branches: ["emu/**"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -36,3 +39,11 @@ jobs:
         with:
           name: emu-out
           path: emu-out/
+      - name: Publier les captures (Release « emu-shots »)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd emu-out && zip -q ../emu-out.zip * && cd ..
+          gh release delete emu-shots --yes --cleanup-tag || true
+          gh release create emu-shots emu-out.zip --target "$GITHUB_SHA" --prerelease --title "Captures émulateur" --notes "Captures de la balade de fin de course (CI)."
