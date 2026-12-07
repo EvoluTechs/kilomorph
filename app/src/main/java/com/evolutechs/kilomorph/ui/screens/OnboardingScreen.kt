@@ -45,6 +45,7 @@ import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.gl.Expression
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.CompanionStill
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.theme.Km
@@ -75,10 +76,10 @@ fun OnboardingScreen(state: AppState) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape 1 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("Choisis ton compagnon", style = MaterialTheme.typography.headlineLarge)
-                Text("Il éclora puis grandira à chaque kilomètre que tu cours. Tous progressent au même rythme.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
+                Text("Sa forme suit tes courses : distance, dénivelé et allure. Tu pourras en changer plus tard.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
             }
-            Species.entries.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Species.entries.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { sp ->
                         val sel = state.species == sp
                         Column(
@@ -91,11 +92,12 @@ fun OnboardingScreen(state: AppState) {
                                 .padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Companion3D(sp, 2, 110.dp, mood = if (sel) Expression.JOIE else Expression.NEUTRE, onTap = { state.chooseSpecies(sp) })
-                            Text(sp.label, style = MaterialTheme.typography.titleMedium)
+                            CompanionStill(sp, bob = sel, modifier = Modifier.size(84.dp))
+                            Text(sp.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                             Text(sp.element, style = MaterialTheme.typography.labelMedium.copy(color = sp.accent))
                         }
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             PrimaryButton(if (state.species == null) "Choisis un compagnon" else "Continuer avec ${state.species!!.label}") {
@@ -104,19 +106,19 @@ fun OnboardingScreen(state: AppState) {
         } else {
             val sp = state.species!!
             Row(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalArrangement = Arrangement.Center) {
-                Companion3D(sp, 1, 150.dp)
+                Companion3D(sp, 150.dp, mood = Expression.JOIE)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape 2 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
-                Text("Ton œuf attend tes kilomètres", style = MaterialTheme.typography.headlineLarge)
+                Text("${sp.label} attend tes kilomètres", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    "Relie ton compte Strava : chaque sortie terminée fait éclore puis grandir ${sp.label}.",
+                    "Relie ton compte Strava : chaque sortie terminée fait bouger ses jauges de forme (km, dénivelé, allure).",
                     style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted),
                 )
             }
             Info(null, "100", "XP par km de course, 50 par km de marche ou de rando")
             Info(Icons.Lock, null, "Lecture seule de tes activités. Rien n’est publié sur Strava.")
-            Info(Icons.Target, null, "Les saisies manuelles ne comptent pas : seules les sorties enregistrées font grandir.")
+            Info(Icons.Target, null, "Les saisies manuelles ne comptent pas : seules les sorties enregistrées font progresser.")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (Strava.configured) {
                     PrimaryButton("Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {

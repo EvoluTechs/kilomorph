@@ -262,7 +262,12 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
     /** Longueur du pas (1 = sans glisser sur un chemin ; plus court pour piétiner sur place). */
     var strideScale = 1f
     /** Distance (unités du modèle) parcourue par le corps pendant un demi-cycle de pas. */
-    val stride: Float get() = if (legs.n > 0) legs.stride else 0.571f
+    val stride: Float get() = when {
+        legs.n > 0 -> legs.stride
+        sk.kind == 5 -> 0.2f * height
+        sk.kind == 4 -> 0.6f * height
+        else -> 0.571f
+    }
     // Célébration de victoire : se cabre en criant, ailes grandes ouvertes, puis sauts de joie.
     private var celebT = -1f
     private var rear = 0f
@@ -409,6 +414,20 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                         sk.ty[i] -= legs.legLen * (0.07f + 0.03f * walkAmt) * (1f - air)
                     }
                     if (sk.kind == 0) egg(i, t, phase)
+                    if (sk.kind == 4) {
+                        // Flottant : plane au-dessus du sol, penché vers l'avant quand il file.
+                        sk.ty[i] += (0.06f + 0.025f * sin(t * 1.7f) + 0.03f * walkAmt) * height
+                        sk.pitch[i] = -0.13f * walkAmt + 0.22f * rear + sin(t * 1.3f) * 0.03f * still
+                        sk.roll[i] = sin(t * 1.1f) * 0.04f * still + sin(phase) * 0.05f * walkAmt
+                        sk.yaw[i] = sin(t * 0.7f) * 0.08f * still
+                    }
+                    if (sk.kind == 5) {
+                        // Dandineur : bascule d'un pied sur l'autre, petit rebond à chaque pas.
+                        sk.roll[i] = sin(phase) * 0.12f * walkAmt + sin(t * 0.9f) * 0.03f * still
+                        sk.ty[i] += abs(sin(phase)) * 0.035f * height * walkAmt
+                        sk.pitch[i] = -0.05f * walkAmt + 0.1f * rear
+                        sk.yaw[i] = sin(phase) * 0.06f * walkAmt
+                    }
                 }
                 Role.SPINE -> {
                     sk.yaw[i] = sin(phase) * 0.05f * walkAmt + sin(t * 0.4f) * 0.02f * still
@@ -437,32 +456,49 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                         sin(phase - k * 0.8f) * (0.12f + 0.06f * k) * walkAmt
                     sk.pitch[i] = sin(t * 0.9f - k * 0.5f) * 0.03f - 0.06f * tiredAmt * grow + 0.04f * happyAmt +
                         0.1f * cheer - 0.12f * rear
+                    if (sk.kind == 4) {
+                        // Traîne de fumée ou queue : ondule et file vers l'arrière.
+                        sk.roll[i] = sin(wavePhase - k * 0.9f) * (0.07f + 0.05f * k) * (1f + walkAmt)
+                        sk.pitch[i] += -0.14f * walkAmt
+                    }
                 }
                 // Bras (bipède) : balancier opposé aux jambes, coude souple ; bras levés pour
                 // fêter. La main gauche tient une lanterne qui reste pendue à la verticale.
+                // Rang pair = gauche, impair = droite ; rang / 2 : 0 bras libre, 1 lanterne, 2 tient un objet.
                 Role.ARM_UP -> {
-                    val r = k.coerceIn(0, 1)
-                    val amp = if (r == 0) 0.14f else 0.5f
-                    armP[r] = (if (r == 0) -1f else 1f) * cos(phase) * amp * walkAmt + sin(t * 1.1f + r * 2f) * 0.05f * still +
-                        sin(t * 7f + r * PI.toFloat()) * 0.2f * cheer * (1f - rear)
-                    armR[r] = (if (r == 0) 1f else -1f) * (rear * (if (r == 0) 0.9f else 1.9f) + 0.25f * cheer + 0.06f * excited) +
-                        sin(t * 8f + r) * 0.2f * rear
+                    val r = k % 2; val style = k / 2
+                    val sign = if (r == 0) -1f else 1f
+                    val amp = when { sk.kind == 4 -> 0.15f; style == 0 -> 0.5f; else -> 0.13f }
+                    val raise = when (style) { 1 -> 0.9f; 2 -> 0.45f; else -> 1.9f }
+                    armP[r] = sign * cos(phase) * amp * walkAmt + sin(t * 1.1f + r * 2f) * 0.05f * still +
+                        sin(t * 7f + r * PI.toFloat()) * 0.2f * cheer * (1f - rear) * (if (style == 2) 0.3f else 1f) -
+                        (if (sk.kind == 4) 0.3f * walkAmt else 0f)
+                    armR[r] = -sign * (rear * raise + 0.25f * cheer + 0.06f * excited) + sin(t * 8f + r) * 0.2f * rear * (if (style == 2) 0.3f else 1f)
+                    if (sk.kind == 4) armR[r] += -sign * (0.1f + sin(t * 1.4f + r) * 0.06f) * still
                     sk.pitch[i] = armP[r]; sk.roll[i] = armR[r]
                 }
                 Role.ARM_LOW -> {
-                    val r = k.coerceIn(0, 1)
-                    foreP[r] = (0.1f + 0.25f * max(0f, (if (r == 0) -1f else 1f) * cos(phase))) * walkAmt * (if (r == 0) 0.4f else 1f) +
-                        rear * 0.35f + 0.15f * tiredAmt
+                    val r = k % 2; val style = k / 2
+                    foreP[r] = (0.1f + 0.25f * max(0f, (if (r == 0) -1f else 1f) * cos(phase))) * walkAmt * (if (style == 0) 1f else 0.4f) +
+                        rear * (if (style == 2) 0.1f else 0.35f) + 0.15f * tiredAmt
                     sk.pitch[i] = foreP[r]
                 }
+                Role.FOOT -> if (sk.kind == 5) {
+                    // Pied d'un dandineur : se lève et avance à tour de rôle.
+                    val s = sin(phase + (k % 2) * PI.toFloat())
+                    val lift = max(0f, s)
+                    sk.ty[i] = lift * 0.05f * height * walkAmt + air * 0.02f * height
+                    sk.tx[i] = cos(phase + (k % 2) * PI.toFloat()) * 0.03f * height * walkAmt
+                    sk.pitch[i] = lift * 0.35f * walkAmt
+                }
                 Role.HAND -> {
-                    val r = k.coerceIn(0, 1)
-                    if (r == 0) {
-                        lanternVel += (-(armP[0] + foreP[0]) - lanternP) * 40f * dt - lanternVel * 4f * dt
+                    val r = k % 2; val style = k / 2
+                    if (style == 1) {
+                        lanternVel += (-(armP[r] + foreP[r]) - lanternP) * 40f * dt - lanternVel * 4f * dt
                         lanternP += lanternVel * dt
                         sk.pitch[i] = lanternP
-                        sk.roll[i] = -armR[0] * 0.9f
-                    } else {
+                        sk.roll[i] = -armR[r] * 0.9f
+                    } else if (style == 0) {
                         sk.pitch[i] = 0.2f * walkAmt + 0.3f * rear
                     }
                 }

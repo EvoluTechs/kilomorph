@@ -6,95 +6,43 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Les quatre compagnons de départ (game design v1). */
+/**
+ * Les compagnons : modèles 3D importés (GLB Pixabay, licence Pixabay : usage commercial
+ * et modifications autorisés), riggés et animés par tools/glb-import. Pas d'évolution :
+ * chaque compagnon garde la même apparence, sa forme suit les trois jauges.
+ */
 enum class Species(
     val id: String,
     val label: String,
     val element: String,
     val accent: Color,
-    val descriptions: List<String>,
+    val description: String,
 ) {
-    BRAISE(
-        "braise", "Braise", "Feu", Color(0xFFFFB08F),
-        listOf(
-            "Un œuf tiède aux couleurs du feu. Il bouge à chaque sortie.",
-            "Une salamandre pataude, grosse tête et gros yeux.",
-            "Premières épines et petits moignons d’ailes.",
-            "Cou allongé, cornes, ailes repliées. Sa branche se dessine.",
-            "Ailes déployées : il prend son envol.",
-            "Veines de lave sur le poitrail, une vraie carrure de dragon.",
-            "Yeux de braise et étincelles en orbite.",
-        ),
-    ),
-    SYLVE(
-        "sylve", "Sylve", "Forêt", Color(0xFF9FE3B0),
-        listOf(
-            "Un œuf moussu d’où pointe une jeune pousse.",
-            "Un faon de mousse aux grands yeux, encore titubant.",
-            "Une collerette de feuilles et des oreilles qui se dressent.",
-            "Premiers bois couverts de feuilles. Sa branche se dessine.",
-            "Ses bois fleurissent : il porte la forêt sur sa tête.",
-            "Une ramure majestueuse, des baies au bout des bois.",
-            "Grand cerf-arbre, sa ramure brille dans la nuit.",
-        ),
-    ),
-    GALET(
-        "galet", "Galet", "Pierre", Color(0xFFC9D3E3),
-        listOf(
-            "Un galet tiède, veiné de cristal.",
-            "Un petit caillou sur pattes, têtu et curieux.",
-            "Un premier cristal pousse sur sa carapace.",
-            "Corne de pierre et queue en massue. Sa branche se dessine.",
-            "Une carapace massive hérissée de cristaux.",
-            "Une forêt de cristaux luisants sur le dos.",
-            "Golem de montagne, éclats de cristal en orbite.",
-        ),
-    ),
-    BRISE(
-        "brise", "Brise", "Vent", Color(0xFF9ED8F5),
-        listOf(
-            "Un œuf léger comme un nuage, une plume au sommet.",
-            "Un oisillon de nuage qui flotte déjà.",
-            "De petites ailes de plumes, un corps qui s’étire.",
-            "Corps ailé, aigrette au vent. Sa branche se dessine.",
-            "Grandes ailes déployées : il chevauche les vents.",
-            "Plumes dorées et longues moustaches d’orage.",
-            "Phénix des tempêtes, éclats de lumière en orbite.",
-        ),
-    ),
-    /** Compagnon de test : modèle 3D importé (GLB Pixabay, licence Pixabay), rigué par tools/glb-import. */
-    CITROUILLE(
-        "citrouille", "Citrouille", "Test", Color(0xFFFFB066),
-        listOf(
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
-        ),
-    );
+    CITROUILLE("citrouille", "Citrouille", "Halloween", Color(0xFFFFB066), "Un petit bonhomme citrouille, sa lanterne à la main."),
+    RATON("raton", "Raton", "Pantouflard", Color(0xFFFF8A5C), "Un raton laveur en peignoir, jamais sans son café."),
+    SQUELETTE("squelette", "Squelette", "Câline", Color(0xFFFFD166), "Une petite squelette coquette qui serre son ami fantôme."),
+    ROBOT("robot", "Robot", "Mécanique", Color(0xFFF2C14E), "Un petit robot à antennes, curieux de tout."),
+    TAUREAU("taureau", "Taureau", "Costaud", Color(0xFFD9935A), "Un taureau trapu au regard bougon, increvable."),
+    ESPRIT("esprit", "Esprit des bois", "Forêt", Color(0xFF9FE3B0), "Un esprit de la forêt tout rond, qui se dandine."),
+    POUPEE("poupee", "Poupée de toile", "Lanterne", Color(0xFFC9B79C), "Une poupée de toile encapuchonnée, qui trottine."),
+    FANTOME("fantome", "Fantôme", "Spectre", Color(0xFF8FE38A), "Un spectre griffu qui file au ras du sol."),
+    FAUCHEUSE("faucheuse", "Faucheuse", "Mystère", Color(0xFF4FC3C7), "Une petite faucheuse qui flotte, sa tasse à la main."),
+    DRAGONNET("dragonnet", "Dragonnet", "Nuage", Color(0xFFFF8FA3), "Un bébé dragon qui voyage sur son nuage.");
 
     companion object {
         fun fromId(id: String?): Species? = entries.firstOrNull { it.id == id }
     }
 }
 
-/** Courbe de niveaux et stades : km(n) = 1,2 × (n − 1)², 50 niveaux, 7 stades. */
+/** Courbe de niveaux : km(n) = 1,2 × (n − 1)², 50 niveaux. */
 object Progression {
     const val MAX_LEVEL = 50
     const val XP_PER_KM_RUN = 100
     const val XP_PER_KM_WALK = 50
 
-    val stageNames = listOf("Œuf", "Éclosion", "Jeune", "Aguerri", "Champion", "Héros", "Légende")
-    val stageLevels = listOf(1, 4, 7, 12, 19, 30, 47)
-
     fun kmForLevel(level: Int): Double = 1.2 * (level - 1) * (level - 1)
 
     fun levelForKm(km: Double): Int = min(MAX_LEVEL, floor(sqrt(km / 1.2)).toInt() + 1)
-
-    fun stageForLevel(level: Int): Int = stageLevels.indexOfLast { level >= it } + 1
 
     /** Part (0..1) du niveau courant déjà parcourue. */
     fun levelProgress(km: Double): Float {
@@ -118,6 +66,9 @@ object Fmt {
         else String.format(Locale.FRANCE, "%.1f", v)
 
     fun int(v: Int): String = String.format(Locale.FRANCE, "%,d", v)
+
+    /** Allure : 5:30 /km. */
+    fun pace(secPerKm: Int): String = String.format(Locale.FRANCE, "%d:%02d /km", secPerKm / 60, secPerKm % 60)
 }
 
 data class Activity(
@@ -220,12 +171,12 @@ object Demo {
         Tier(12, "—", "Masque"),
     )
 
-    data class ShopItem(val species: Species, val stage: Int, val name: String, val price: Int)
+    data class ShopItem(val species: Species, val name: String, val price: Int)
 
     val shop = listOf(
-        ShopItem(Species.BRISE, 5, "Écharpe", 120),
-        ShopItem(Species.SYLVE, 6, "Couronne", 250),
-        ShopItem(Species.GALET, 5, "Lunettes", 90),
-        ShopItem(Species.BRAISE, 6, "Bandeau", 60),
+        ShopItem(Species.DRAGONNET, "Écharpe", 120),
+        ShopItem(Species.RATON, "Bonnet", 250),
+        ShopItem(Species.ROBOT, "Lunettes", 90),
+        ShopItem(Species.FANTOME, "Bandeau", 60),
     )
 }

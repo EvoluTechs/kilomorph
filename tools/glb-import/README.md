@@ -14,4 +14,28 @@ Le fichier source n'est pas dans le dépôt (50 Mo) : il est dans les fichiers d
 
 KMM5 = KMM4 + 4 octets par sommet (uint16 u, v ; 65535 = sans texture), squelette
 « bipède » (type 3) : bassin, dos, poitrail, cou, tête, cuisses, jambes, pieds, bras,
-avant-bras, mains (rôles 19 à 21). Un seul modèle sert pour les 7 stades.
+avant-bras, mains (rôles 19 à 21).
+
+## Outil générique (v0.10.0) : les 10 compagnons
+
+Les compagnons Braise, Sylve, Galet et Brise (procéduraux, à stades) sont retirés ; il
+n'y a plus d'évolution, un seul modèle par compagnon. Les 9 nouveaux modèles Pixabay
+(PixelLabs) passent par trois scripts :
+
+1. `python3 prep.py <modèle.glb> /tmp/rig/<nom>.npz /tmp/rig/<nom>.webp 30000` : lecture du
+   GLB, rotation du nœud, pose au sol, réduction à 30 000 triangles en gardant la texture
+   (pymeshlab, il faut `apt-get install libopengl0`).
+2. `python3 rig.py <nom> ../../app/src/main/assets/models` : squelette et peau décrits dans
+   `models.py` (repères, os, régions du maillage), écrit `/tmp/rig/<nom>.json`.
+3. `node export-external.js "$PWD/../companion-render/index.html" /tmp/rig/<nom>.json ../../app/src/main/assets/models/<id>.kmm sylve`
+   puis texture ramenée à 1024 px.
+
+Noms des sources → id dans l'app : taureau (angry-bull 2790), raton (raccoon 2735),
+esprit (forest-spirit 6207), squelette (cute-skeleton 3515), poupee (burlap-doll 5981),
+inconnu → robot (glb 3347), fantome (ghost-spirit 3368), faucheuse (grim-reaper 3011),
+planete → dragonnet (tiny-planet 2830).
+
+Genres d'animation (Rig.kt) : 1 quadrupède (taureau), 3 bipède (citrouille, raton,
+squelette, robot), 4 flottant (fantôme, faucheuse, dragonnet sur son nuage), 5 dandineur
+(esprit, poupée : pieds sans jambes). Rang des bras : pair = gauche, impair = droite ;
+0-1 bras libre, 2-3 lanterne (pendule), 4-5 tient un objet.

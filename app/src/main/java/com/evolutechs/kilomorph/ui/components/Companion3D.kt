@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
-import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.gl.CompanionScene
 import com.evolutechs.kilomorph.gl.Expression
@@ -47,8 +46,8 @@ import kotlin.math.sin
 object CompanionStills {
     private val cache = LruCache<String, ImageBitmap>(16)
 
-    suspend fun load(ctx: Context, species: Species, stage: Int): ImageBitmap? {
-        val key = "${species.id}_$stage"
+    suspend fun load(ctx: Context, species: Species): ImageBitmap? {
+        val key = species.id
         cache.get(key)?.let { return it }
         return withContext(Dispatchers.IO) {
             runCatching {
@@ -72,24 +71,23 @@ internal object Gl3D {
 @Composable
 fun Companion3D(
     species: Species,
-    stage: Int,
     size: Dp,
     modifier: Modifier = Modifier,
     spin: Boolean = true,
     mood: Expression = Expression.NEUTRE,
     onTap: (() -> Unit)? = null,
 ) {
-    val label = "${species.label}, stade $stage sur 7 : ${Progression.stageNames[stage - 1]}"
+    val label = "${species.label} : ${species.description}"
     val use3D = spin && !Gl3D.failed
     val ctx = LocalContext.current
-    val model by produceState<KmmModel?>(null, species, stage, use3D) {
+    val model by produceState<KmmModel?>(null, species, use3D) {
         value = null
         if (use3D) {
-            value = withContext(Dispatchers.IO) { runCatching { Models.load(ctx, "${species.id}_$stage") }.getOrNull() }
+            value = withContext(Dispatchers.IO) { runCatching { Models.load(ctx, species.id) }.getOrNull() }
             if (value == null) Gl3D.failed = true
         }
     }
-    val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + stage) } }
+    val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + 3) } }
     LaunchedEffect(scene, mood) { scene?.mood = mood }
 
     Box(modifier.size(size).semantics { contentDescription = label }) {
@@ -101,7 +99,7 @@ fun Companion3D(
                 )
             }
         } else {
-            CompanionStill(species, stage, spin, Modifier.fillMaxSize())
+            CompanionStill(species, spin, Modifier.fillMaxSize())
         }
         // Calque de gestes au-dessus de la vue 3D.
         Box(
@@ -120,9 +118,9 @@ fun Companion3D(
 
 /** Vue fixe du compagnon (avec un léger flottement si [bob]). */
 @Composable
-fun CompanionStill(species: Species, stage: Int, bob: Boolean, modifier: Modifier = Modifier) {
+fun CompanionStill(species: Species, bob: Boolean, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val image by produceState<ImageBitmap?>(null, species, stage) { value = CompanionStills.load(ctx, species, stage) }
+    val image by produceState<ImageBitmap?>(null, species) { value = CompanionStills.load(ctx, species) }
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(bob) {
         if (!bob) return@LaunchedEffect

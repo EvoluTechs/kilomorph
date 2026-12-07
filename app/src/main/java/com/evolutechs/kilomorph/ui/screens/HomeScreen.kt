@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GaugeKind
+import com.evolutechs.kilomorph.ui.components.GaugeRow
+import com.evolutechs.kilomorph.ui.components.moodFor
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
@@ -57,7 +60,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
     val species = state.species ?: return
     var talking by remember { mutableStateOf(false) }
     val level = state.level
-    val stage = state.stage
+    val gauges = state.gauges
     val nextKm = Progression.kmForLevel(level + 1)
     val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
         .replaceFirstChar { it.titlecase(Locale.FRENCH) }
@@ -73,13 +76,18 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
 
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Pill("${species.element} · ${Progression.stageNames[stage - 1]}", species.accent)
+                Pill("${species.element} · forme ${gauges.average} %", species.accent)
                 Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
             }
-            Companion3D(species, stage, 210.dp, onTap = { talking = !talking })
+            Companion3D(species, 210.dp, mood = moodFor(gauges), onTap = { talking = !talking })
             AnimatedVisibility(talking, enter = fadeIn(), exit = fadeOut()) {
                 Text(
-                    "Encore ${Fmt.km(nextKm - state.totalKm)} et je passe niveau ${level + 1} !",
+                    when {
+                        state.demoRuns.size < 2 -> "Encore ${Fmt.km(nextKm - state.totalKm)} et je passe niveau ${level + 1} !"
+                        gauges.average >= 85 -> "Je suis en pleine forme, on continue comme ça !"
+                        gauges.average < 45 -> "Je suis un peu à plat… une belle sortie me remonterait !"
+                        else -> "Fais mieux que la dernière fois et mes jauges remontent !"
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(color = Km.Bg, fontWeight = FontWeight.Medium),
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Km.Text).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
@@ -102,6 +110,19 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                     Text("Niveau ${level + 1} à ${Fmt.km(nextKm)}", style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+
+        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(2) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Forme de ${species.label}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("Détails", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+            }
+            GaugeKind.entries.forEach { k -> GaugeRow(k, gauges[k]) }
+            Text(
+                if (state.demoRuns.size < 2) "Les jauges bougent dès ta 2e course : mieux que la précédente, elles montent ; moins bien, elles baissent."
+                else "Comparées à ta course précédente : km, dénivelé et allure.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

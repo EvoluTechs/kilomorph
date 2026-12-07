@@ -43,7 +43,7 @@ fun ProfileScreen(state: AppState) {
     ScreenColumn {
         ScreenHeader("Profil")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Companion3D(species, state.stage, 96.dp)
+            Companion3D(species, 96.dp)
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Km.Glass).padding(12.dp)) {
                 Text(species.label, style = MaterialTheme.typography.titleLarge)
                 Text("Niveau ${state.level} · ${Fmt.km(state.totalKm)}", style = MaterialTheme.typography.bodySmall)
@@ -94,11 +94,6 @@ fun ProfileScreen(state: AppState) {
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Nouvelle course", style = MaterialTheme.typography.titleMedium)
             DemoRunButton(state, Modifier.fillMaxWidth())
-            state.kmToNextStage?.let { need ->
-                OutlineButton("Simuler une évolution (course de ${Fmt.km(kotlin.math.ceil((need + 0.5) * 10.0) / 10.0)})") {
-                    state.detectDemoEvolution(ctx)
-                }
-            }
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

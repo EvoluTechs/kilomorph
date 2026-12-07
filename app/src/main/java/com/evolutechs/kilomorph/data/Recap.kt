@@ -3,14 +3,13 @@ package com.evolutechs.kilomorph.data
 /** Une ligne du récapitulatif d'après course. [up] : progrès notable (mis en valeur). */
 data class RecapLine(val title: String, val detail: String, val up: Boolean)
 
-/** Ce qu'une course a changé : niveau, stade, défis. Les badges sont gérés à part. */
+/** Ce qu'une course a changé : niveau, jauges, défis. Les badges sont gérés à part. */
 class RunRecap(run: WalkRun, perf: Boolean) {
     val kmAfter = run.kmBefore + run.km
     val levelBefore = Progression.levelForKm(run.kmBefore)
     val levelAfter = Progression.levelForKm(kmAfter)
-    val stageBefore = Progression.stageForLevel(levelBefore)
-    val stageAfter = Progression.stageForLevel(levelAfter)
-    val evolved = stageAfter > stageBefore
+    /** Écart avec la course précédente (avant plafonnement à 0-100 %), null pour la 1re course. */
+    val gaugeDelta: Gauges? = if (run.run != null && run.previous != null) GaugeRules.delta(run.previous, run.run) else null
     val levelProgressBefore = if (levelAfter > levelBefore) 0f else Progression.levelProgress(run.kmBefore)
     val levelProgressAfter = Progression.levelProgress(kmAfter)
     val kmToNextLevel = Progression.kmForLevel(levelAfter + 1) - kmAfter

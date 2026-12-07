@@ -54,7 +54,7 @@ import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.Landscape
 import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
-import com.evolutechs.kilomorph.ui.screens.EvolutionScreen
+import com.evolutechs.kilomorph.ui.screens.CompanionScreen
 import com.evolutechs.kilomorph.ui.screens.HomeScreen
 import com.evolutechs.kilomorph.ui.screens.OnboardingScreen
 import com.evolutechs.kilomorph.ui.screens.ProfileScreen
@@ -138,7 +138,7 @@ private fun MainScaffold(state: AppState) {
                     when (page) {
                         0 -> HomeScreen(state, goTo)
                         1 -> ChallengesScreen(state, goTo)
-                        2 -> EvolutionScreen(state)
+                        2 -> CompanionScreen(state)
                         3 -> ShopScreen()
                         else -> ProfileScreen(state)
                     }

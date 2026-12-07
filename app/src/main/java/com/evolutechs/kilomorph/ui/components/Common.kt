@@ -90,7 +90,7 @@ fun KmCard(
 }
 
 @Composable
-fun ProgressBar(fraction: Float, label: String, modifier: Modifier = Modifier, height: Dp = 8.dp, track: Color = Km.Line) {
+fun ProgressBar(fraction: Float, label: String, modifier: Modifier = Modifier, height: Dp = 8.dp, track: Color = Km.Line, color: Color = Km.Lime) {
     Box(
         modifier
             .fillMaxWidth()
@@ -107,7 +107,7 @@ fun ProgressBar(fraction: Float, label: String, modifier: Modifier = Modifier, h
                 .fillMaxHeight()
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .clip(RoundedCornerShape(height / 2))
-                .background(Km.Lime),
+                .background(color),
         )
     }
 }

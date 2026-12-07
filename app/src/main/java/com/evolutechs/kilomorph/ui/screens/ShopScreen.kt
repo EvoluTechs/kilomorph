@@ -101,7 +101,7 @@ fun ShopScreen() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Companion3D(item.species, item.stage, 64.dp, spin = false)
+                        Companion3D(item.species, 64.dp, spin = false)
                         Text(item.name, style = MaterialTheme.typography.labelSmall)
                         Text("${item.price}", style = MaterialTheme.typography.labelSmall.copy(color = Km.Lime))
                     }

@@ -81,15 +81,9 @@ class KmmModel(
 
 /** Cache des modèles lus dans les assets (models/<nom>.kmm). */
 object Models {
-    private val cache = LruCache<String, KmmModel>(12)
+    private val cache = LruCache<String, KmmModel>(4)
 
-    /** Compagnons importés : un seul modèle pour tous les stades (ex. citrouille_3 -> citrouille). */
-    private val single = setOf("citrouille")
-
-    fun file(name: String): String = name.substringBeforeLast('_').takeIf { it in single } ?: name
-
-    fun load(ctx: Context, requested: String): KmmModel {
-        val name = file(requested)
+    fun load(ctx: Context, name: String): KmmModel {
         synchronized(cache) { cache.get(name)?.let { return it } }
         val model = ctx.assets.open("models/$name.kmm").use { KmmModel.parse(it.readBytes()) }
         if (model.textured) {

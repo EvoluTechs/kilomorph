@@ -10,8 +10,15 @@ import com.evolutechs.kilomorph.BuildConfig
 
 enum class StravaStatus { NONE, DEMO, AUTHORIZED }
 
-/** Une course à rejouer en balade 3D : distance, XP gagnés, km au total et sur la semaine avant la course. */
-data class WalkRun(val km: Double, val xp: Int, val kmBefore: Double, val weekBefore: Double)
+/**
+ * Une course à rejouer en balade 3D : distance, XP gagnés, km au total et sur la semaine
+ * avant la course ; la course elle-même et la précédente (si connues) et les jauges avant et après.
+ */
+data class WalkRun(
+    val km: Double, val xp: Int, val kmBefore: Double, val weekBefore: Double,
+    val run: RunMetrics? = null, val previous: RunMetrics? = null,
+    val gaugesBefore: Gauges = Gauges.FULL, val gaugesAfter: Gauges = Gauges.FULL,
+)
 
 const val DEMO_RUN_KM = 10.0
 
@@ -32,34 +39,39 @@ class AppState(context: Context) {
     val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE
 
     // Progression : données de démo en attendant le serveur et l'import Strava.
-    /** Courses simulées par les boutons du mode démo (distances en km). */
+    /** Courses simulées par le bouton du mode démo (km, D+, allure). */
     var demoRuns by mutableStateOf(loadDemoRuns())
         private set
-    val demoExtraKm: Double get() = demoRuns.sum()
+    val demoExtraKm: Double get() = demoRuns.sumOf { it.km }
+
+    /** Jauges de forme (km, D+, allure), recalculées à partir des courses. */
+    val gauges: Gauges get() = GaugeRules.current(demoRuns)
     val totalKm: Double get() = Demo.totalKm + demoExtraKm
     val weekKm: Double get() = Demo.weekKm + demoExtraKm
     val lastActivity: Activity
-        get() = demoRuns.lastOrNull()?.let { Activity("Course détectée (démo)", it, "Run", "à l’instant") } ?: Demo.lastActivity
+        get() = demoRuns.lastOrNull()?.let { Activity("Course détectée (démo)", it.km, "Run", "à l’instant") } ?: Demo.lastActivity
 
-    private fun loadDemoRuns(): List<Double> {
-        val saved = prefs.getString("demo_runs", null)
-        if (saved != null) return saved.split(',').mapNotNull { it.toDoubleOrNull() }
-        val old = prefs.getFloat("demo_extra_km", 0f).toDouble() // versions 0.3 à 0.5
-        return List((old / DEMO_RUN_KM).toInt()) { DEMO_RUN_KM }
+    private fun loadDemoRuns(): List<RunMetrics> {
+        prefs.getString("demo_runs3", null)?.let { saved ->
+            return saved.split(',').filter { it.isNotBlank() }.mapNotNull { RunMetrics.decode(it) }
+        }
+        // Versions 0.3 à 0.9 : distances seules.
+        val old = prefs.getString("demo_runs", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() } ?: emptyList()
+        return old.mapIndexed { i, km -> demoMetrics(i, km) }
     }
 
-    /** Km à courir pour atteindre le prochain stade d'évolution (null au dernier stade). */
-    val kmToNextStage: Double?
-        get() {
-            val next = Progression.stageLevels.firstOrNull { it > level } ?: return null
-            return Progression.kmForLevel(next) - totalKm
-        }
+    /** Course de démo variée (D+ et allure), reproductible d'une installation à l'autre. */
+    private fun demoMetrics(index: Int, km: Double? = null): RunMetrics {
+        val r = kotlin.random.Random(index * 7919 + 13)
+        val dist = km ?: (5.0 + r.nextInt(0, 101) / 10.0)
+        return RunMetrics(dist, 20 + r.nextInt(0, 23) * 10, 270 + r.nextInt(0, 22) * 5)
+    }
 
     /** Statistiques utilisées pour les badges (courses à pied seulement, hors saisies manuelles). */
     val stats: RunStats
         get() {
             val past = Demo.history.filter { !it.manual && (it.sport == "Run" || it.sport == "TrailRun") }.map { it.km }
-            return RunStats(totalKm, past + demoRuns, Demo.streakWeeks)
+            return RunStats(totalKm, past + demoRuns.map { it.km }, Demo.streakWeeks)
         }
 
     /** Badges obtenus avec la dernière course, à annoncer à la fin de la balade. */
@@ -81,33 +93,38 @@ class AppState(context: Context) {
      * Ajoute les km, puis envoie la notification ; si le téléphone bloque les
      * notifications, ouvre directement la balade.
      */
-    fun detectDemoRun(context: Context, km: Double = DEMO_RUN_KM) {
+    fun detectDemoRun(context: Context) {
         val sp = species ?: return
-        val before = totalKm
-        val weekBefore = weekKm
+        val run = demoMetrics(demoRuns.size)
         val had = Badges.unlocked(stats).map { it.id }.toSet()
-        demoRuns = demoRuns + km
+        demoRuns = demoRuns + run
         val fresh = Badges.unlocked(stats).filter { it.id !in had }
         newBadges = fresh
         prefs.edit()
-            .putString("demo_runs", demoRuns.joinToString(",") { String.format(java.util.Locale.ROOT, "%.1f", it) })
+            .putString("demo_runs3", demoRuns.joinToString(",") { it.encode() })
             .putString("new_badges", fresh.joinToString(",") { it.id })
             .apply()
-        val xp = Activity("", km, "Run", "").xp
-        if (!RunNotifier.notifyRun(context, sp, km, xp, fresh.firstOrNull()?.title)) walk = WalkRun(km, xp, before, weekBefore)
+        val xp = Activity("", run.km, "Run", "").xp
+        if (!RunNotifier.notifyRun(context, sp, run.km, xp, fresh.firstOrNull()?.title)) walk = walkFor(run.km, xp)
     }
 
-    /** Mode démo : une course juste assez longue pour faire évoluer le compagnon. */
-    fun detectDemoEvolution(context: Context) {
-        val need = kmToNextStage ?: return
-        detectDemoRun(context, kotlin.math.ceil((need + 0.5) * 10.0) / 10.0)
+    /** Balade de la course qui vient d'être ajoutée (la dernière), avec ses jauges avant et après. */
+    private fun walkFor(km: Double, xp: Int): WalkRun {
+        val last = demoRuns.lastOrNull()
+        val before = (totalKm - km).coerceAtLeast(0.0)
+        val weekBefore = (weekKm - km).coerceAtLeast(0.0)
+        if (last == null || kotlin.math.abs(last.km - km) > 0.05) return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges)
+        val hist = GaugeRules.history(demoRuns)
+        return WalkRun(
+            km, xp, before, weekBefore, run = last, previous = demoRuns.getOrNull(demoRuns.size - 2),
+            gaugesBefore = hist.getOrNull(hist.size - 2) ?: Gauges.FULL, gaugesAfter = hist.last(),
+        )
     }
 
     fun closeWalk() {
         walk = null
     }
     val level: Int get() = Progression.levelForKm(totalKm)
-    val stage: Int get() = Progression.stageForLevel(level)
 
     fun chooseSpecies(s: Species) {
         species = s
@@ -140,7 +157,7 @@ class AppState(context: Context) {
             val km = intent.getDoubleExtra(RunNotifier.EXTRA_WALK_KM, DEMO_RUN_KM)
             val xp = intent.getIntExtra(RunNotifier.EXTRA_WALK_XP, 0)
             intent.removeExtra(RunNotifier.EXTRA_WALK_KM)
-            walk = WalkRun(km, xp, (totalKm - km).coerceAtLeast(0.0), (weekKm - km).coerceAtLeast(0.0))
+            walk = walkFor(km, xp)
             return
         }
         val data = intent?.data ?: return

@@ -35,7 +35,7 @@ BONES = [
     ('head', 'neck', HEAD, 0, 'head', 'headTop'),
     ('thighL', 'root', LEG_UP, 0, 'hipL', 'kneeL'), ('shinL', 'thighL', LEG_LOW, 0, 'kneeL', 'ankleL'), ('footL', 'shinL', FOOT, 0, 'ankleL', 'toeL'),
     ('thighR', 'root', LEG_UP, 1, 'hipR', 'kneeR'), ('shinR', 'thighR', LEG_LOW, 1, 'kneeR', 'ankleR'), ('footR', 'shinR', FOOT, 1, 'ankleR', 'toeR'),
-    ('armL', 'chest', ARM_UP, 0, 'shoulderL', 'elbowL'), ('foreL', 'armL', ARM_LOW, 0, 'elbowL', 'wristL'), ('handL', 'foreL', HAND, 0, 'wristL', 'tipL'),
+    ('armL', 'chest', ARM_UP, 2, 'shoulderL', 'elbowL'), ('foreL', 'armL', ARM_LOW, 2, 'elbowL', 'wristL'), ('handL', 'foreL', HAND, 2, 'wristL', 'tipL'),
     ('armR', 'chest', ARM_UP, 1, 'shoulderR', 'elbowR'), ('foreR', 'armR', ARM_LOW, 1, 'elbowR', 'wristR'), ('handR', 'foreR', HAND, 1, 'wristR', 'tipR'),
 ]
 IDX = {b[0]: i for i, b in enumerate(BONES)}

@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.evolutechs.kilomorph.data.Badge
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GaugeKind
+import com.evolutechs.kilomorph.ui.components.GaugeRow
+import com.evolutechs.kilomorph.ui.components.display
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.WalkRun
@@ -92,14 +95,14 @@ import kotlinx.coroutines.withContext
 
 private const val WALK_MS = 11_000
 
-private class Models3D(val trail: KmmModel, val before: KmmModel, val after: KmmModel?)
+private class Models3D(val trail: KmmModel, val walker: KmmModel)
 private val walkEasing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
 
 /**
  * Balade 3D après une nouvelle course : le compagnon avance sur un chemin, dans un
  * paysage naturel (collines, lac, forêt, montagnes), jusqu'à l'arche d'arrivée.
- * À l'arrivée : évolution mise en scène si le stade change, puis le récapitulatif
- * de ce que la course a débloqué (XP et niveau, évolution, défis, badges).
+ * À l'arrivée : le compagnon fête la course, puis le récapitulatif de ce qu'elle a
+ * changé (XP et niveau, jauges de forme, défis, badges).
  */
 @Composable
 fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boolean, onClose: () -> Unit) {
@@ -108,44 +111,27 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     val recap = remember(run, perf) { RunRecap(run, perf) }
     val use3D = !Gl3D.failed
 
-    val models by produceState<Models3D?>(null, species, recap.stageBefore, recap.stageAfter, use3D) {
+    val models by produceState<Models3D?>(null, species, use3D) {
         if (!use3D) return@produceState
         value = withContext(Dispatchers.IO) {
-            runCatching {
-                Models3D(
-                    Models.load(ctx, "trail"),
-                    Models.load(ctx, "${species.id}_${recap.stageBefore}"),
-                    if (recap.evolved) Models.load(ctx, "${species.id}_${recap.stageAfter}") else null,
-                )
-            }.getOrNull()
+            runCatching { Models3D(Models.load(ctx, "trail"), Models.load(ctx, species.id)) }.getOrNull()
         }
         if (value == null) Gl3D.failed = true
     }
     var replay by remember { mutableIntStateOf(0) }
-    val scene = remember(models, replay) {
-        models?.let {
-            TrailScene(
-                it.trail, it.before,
-                floating = species == Species.BRISE && recap.stageBefore > 1,
-                evolved = it.after,
-                evolvedFloating = species == Species.BRISE && recap.stageAfter > 1,
-            )
-        }
-    }
+    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker) } }
     // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
     var p by remember(replay) { mutableFloatStateOf(0f) }
-    var evolution by remember(replay) { mutableIntStateOf(0) }
     LaunchedEffect(scene, replay, use3D) {
         if (use3D) {
             val sc = scene ?: return@LaunchedEffect
-            while (p < 1f || (recap.evolved && evolution < 2)) withFrameNanos { p = sc.progress; evolution = sc.evolution }
+            while (p < 1f) withFrameNanos { p = sc.progress }
         } else {
             val anim = Animatable(0f)
             anim.animateTo(1f, tween(WALK_MS, delayMillis = 600, easing = walkEasing)) { p = value }
-            evolution = if (recap.evolved) 2 else 0
         }
     }
-    val done = p >= 1f && (!recap.evolved || evolution == 2)
+    val done = p >= 1f
     val view = LocalView.current
     val confetti = rememberConfetti(replay)
     var banner by remember(replay) { mutableStateOf<Pair<String, String>?>(null) }
@@ -157,38 +143,16 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         confetti.burst(0.0f, 0.66f, 80, angleDeg = -62f, spreadDeg = 34f, power = 1.1f)
         confetti.burst(1.0f, 0.66f, 80, angleDeg = -118f, spreadDeg = 34f, power = 1.1f)
         banner = "Arrivée !" to "+${Fmt.int(run.xp)} XP · ${Fmt.km(run.km)}"
-        if (!recap.evolved) {
-            delay(1250); view.buzz(false)
-            delay(650); view.buzz(false)
-            delay(650); view.buzz(true)
-            confetti.burst(0.5f, -0.02f, 70, angleDeg = 90f, spreadDeg = 160f, power = 0.35f)
-        }
-    }
-    LaunchedEffect(evolution, replay) {
-        if (evolution != 2) return@LaunchedEffect
-        view.buzz(true)
-        confetti.burst(0.5f, 0.45f, 160, angleDeg = -90f, spreadDeg = 360f, power = 0.75f)
-        banner = "Évolution !" to "${species.label} devient ${Progression.stageNames[recap.stageAfter - 1]}"
-        delay(1200); view.buzz(false)
+        delay(1250); view.buzz(false)
         delay(650); view.buzz(false)
         delay(650); view.buzz(true)
-        confetti.burst(0.0f, 0.66f, 60, angleDeg = -62f, spreadDeg = 34f, power = 1.05f)
-        confetti.burst(1.0f, 0.66f, 60, angleDeg = -118f, spreadDeg = 34f, power = 1.05f)
+        confetti.burst(0.5f, -0.02f, 70, angleDeg = 90f, spreadDeg = 160f, power = 0.35f)
     }
     // Le récapitulatif laisse d'abord le compagnon fêter son arrivée.
     var showRecap by remember(replay) { mutableStateOf(false) }
     LaunchedEffect(done, replay) {
         if (done) { delay(2100); showRecap = true }
     }
-    // Éclair blanc au moment de l'évolution.
-    val flash = remember(replay) { Animatable(0f) }
-    LaunchedEffect(evolution) {
-        if (evolution == 2) {
-            flash.snapTo(0.95f)
-            flash.animateTo(0f, tween(900, easing = FastOutSlowInEasing))
-        }
-    }
-
     Box(
         Modifier
             .fillMaxSize()
@@ -201,12 +165,8 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
             }
         } else {
             Landscape({ p * 2f }, listOf(Moment.AUBE, Moment.JOUR, Moment.SOIR), Modifier.fillMaxWidth().height(420.dp))
-            CompanionStill(
-                species, if (evolution == 2) recap.stageAfter else recap.stageBefore, bob = true,
-                modifier = Modifier.align(Alignment.Center).size(220.dp),
-            )
+            CompanionStill(species, bob = true, modifier = Modifier.align(Alignment.Center).size(220.dp))
         }
-        if (flash.value > 0.01f) Box(Modifier.fillMaxSize().alpha(flash.value).background(Color.White))
         banner?.let { b ->
             key(b) { Banner(b.first, b.second, Modifier.align(Alignment.TopCenter).padding(top = 170.dp)) }
         }
@@ -222,12 +182,6 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                     "Sortie de ${Fmt.km(run.km)}",
                     style = MaterialTheme.typography.headlineMedium.copy(color = Km.Bg, fontWeight = FontWeight.Bold),
                 )
-                if (p >= 1f && recap.evolved && evolution < 2) {
-                    Text(
-                        "Quoi ? ${species.label} évolue !",
-                        style = MaterialTheme.typography.titleMedium.copy(color = Km.Bg, fontWeight = FontWeight.Bold),
-                    )
-                }
             }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Km.Glass).clickable(role = Role.Button, onClick = onClose),
@@ -259,7 +213,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
             if (!showRecap) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
             AnimatedVisibility(showRecap, enter = fadeIn() + slideInVertically { it / 4 }) {
                 Recap(
-                    species, recap, newBadges, onReplay = { replay++ }, onClose = onClose,
+                    run, recap, newBadges, onReplay = { replay++ }, onClose = onClose,
                     onReward = {
                         view.buzz(true)
                         confetti.burst(0.5f, 0.72f, 55, angleDeg = -90f, spreadDeg = 80f, power = 0.8f)
@@ -275,13 +229,13 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
 /** Récapitulatif d'arrivée, dont les lignes apparaissent l'une après l'autre. */
 @Composable
 private fun Recap(
-    species: Species, recap: RunRecap, newBadges: List<Badge>,
+    run: WalkRun, recap: RunRecap, newBadges: List<Badge>,
     onReplay: () -> Unit, onClose: () -> Unit, onReward: () -> Unit, onTick: () -> Unit,
 ) {
     var shown by remember { mutableIntStateOf(0) }
-    val total = 2 + (if (recap.evolved) 1 else 0) + recap.challenges.size + newBadges.size
+    val total = 3 + recap.challenges.size + newBadges.size
     val levelUp = recap.levelAfter > recap.levelBefore
-    val firstBadge = 1 + (if (recap.evolved) 1 else 0) + recap.challenges.size
+    val firstBadge = 2 + recap.challenges.size
     LaunchedEffect(Unit) {
         // Une ligne après l'autre ; les badges et le passage de niveau sont fêtés.
         while (shown < total) {
@@ -309,16 +263,8 @@ private fun Recap(
                 Text("Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        // Évolution.
-        if (recap.evolved) Reveal(shown > i++) {
-            RecapRow(
-                RecapLine(
-                    "Évolution : ${Progression.stageNames[recap.stageBefore - 1]} → ${Progression.stageNames[recap.stageAfter - 1]}",
-                    "${species.label} passe au stade ${recap.stageAfter} sur 7. ${species.descriptions[recap.stageAfter - 1]}",
-                    true,
-                ),
-            )
-        }
+        // Jauges de forme : elles glissent de leur valeur d'avant à la nouvelle.
+        Reveal(shown > i++) { GaugesRecap(run, recap) }
         // Défis.
         recap.challenges.forEach { line -> Reveal(shown > i++) { RecapRow(line) } }
         // Badges.
@@ -423,6 +369,29 @@ private fun RecapRow(line: RecapLine) {
         Column(Modifier.weight(1f)) {
             Text(line.title, style = MaterialTheme.typography.titleSmall)
             Text(line.detail, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Les trois jauges après la course, comparées à la course précédente. */
+@Composable
+private fun GaugesRecap(run: WalkRun, recap: RunRecap) {
+    var g by remember { mutableStateOf(run.gaugesBefore) }
+    LaunchedEffect(Unit) { delay(450); g = run.gaugesAfter }
+    val cur = run.run
+    val prev = run.previous
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Card2).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Jauges de forme", style = MaterialTheme.typography.titleSmall)
+        GaugeKind.entries.forEach { k ->
+            val detail = when {
+                cur != null && prev != null -> "${k.display(cur)}, contre ${k.display(prev)} la fois d’avant"
+                cur != null -> "${k.display(cur)} · 1re course : jauge pleine"
+                else -> null
+            }
+            GaugeRow(k, g[k], delta = recap.gaugeDelta?.get(k), detail = detail)
         }
     }
 }
