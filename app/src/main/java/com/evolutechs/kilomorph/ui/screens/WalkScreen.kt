@@ -60,7 +60,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.evolutechs.kilomorph.data.Badge
+import com.evolutechs.kilomorph.data.Biome
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.data.GaugeKind
 import com.evolutechs.kilomorph.ui.components.GaugeRow
 import com.evolutechs.kilomorph.ui.components.display
@@ -111,16 +113,21 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     val ctx = LocalContext.current
     val recap = remember(run, perf) { RunRecap(run, perf) }
     val use3D = !Gl3D.failed
+    // Grand Voyage : la balade se déroule dans le biome atteint à la fin de la course.
+    val kmAfter = run.kmBefore + run.km
+    val biome = remember(run) { Journey.spot(kmAfter).biome }
+    val entered = remember(run) { Journey.entered(run.kmBefore, kmAfter) }
+    val onSky = if (biome == Biome.VOLCAN) Km.Text else Km.Bg
 
     val models by produceState<Models3D?>(null, species, use3D) {
         if (!use3D) return@produceState
         value = withContext(Dispatchers.IO) {
-            runCatching { Models3D(Models.load(ctx, "trail"), Models.load(ctx, species.id)) }.getOrNull()
+            runCatching { Models3D(Models.load(ctx, biome.trailModel), Models.load(ctx, species.id)) }.getOrNull()
         }
         if (value == null) Gl3D.failed = true
     }
     var replay by remember { mutableIntStateOf(0) }
-    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker, species.id, look) } }
+    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker, species.id, look, fog = biome.sky.last().let { c -> floatArrayOf(c.red, c.green, c.blue) }) } }
     // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
     var p by remember(replay) { mutableFloatStateOf(0f) }
     LaunchedEffect(scene, replay, use3D) {
@@ -137,6 +144,13 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     val confetti = rememberConfetti(replay)
     var banner by remember(replay) { mutableStateOf<Pair<String, String>?>(null) }
     val arrived = p >= 1f
+    // Nouveau biome atteint pendant la course : annoncé au départ de la balade.
+    LaunchedEffect(replay) {
+        val b = entered.lastOrNull() ?: return@LaunchedEffect
+        delay(700)
+        view.buzz(true)
+        banner = "Nouveau biome !" to b.label
+    }
     // Arrivée : vibration, canons à confettis de chaque côté, bannière.
     LaunchedEffect(arrived, replay) {
         if (!arrived) return@LaunchedEffect
@@ -157,7 +171,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF6FB2DC), Color(0xFFBFDDEA), Color(0xFFD3E7EE))))
+            .background(Brush.verticalGradient(biome.sky))
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         if (use3D) {
@@ -181,7 +195,11 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                 Pill("Nouvelle course · Strava", Km.Strava)
                 Text(
                     "Sortie de ${Fmt.km(run.km)}",
-                    style = MaterialTheme.typography.headlineMedium.copy(color = Km.Bg, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.headlineMedium.copy(color = onSky, fontWeight = FontWeight.Bold),
+                )
+                Text(
+                    biome.label,
+                    style = MaterialTheme.typography.titleSmall.copy(color = onSky.copy(alpha = 0.8f), fontWeight = FontWeight.Bold),
                 )
             }
             Box(
@@ -234,9 +252,9 @@ private fun Recap(
     onReplay: () -> Unit, onClose: () -> Unit, onReward: () -> Unit, onTick: () -> Unit,
 ) {
     var shown by remember { mutableIntStateOf(0) }
-    val total = 3 + recap.challenges.size + newBadges.size
+    val total = 4 + recap.challenges.size + newBadges.size
     val levelUp = recap.levelAfter > recap.levelBefore
-    val firstBadge = 2 + recap.challenges.size
+    val firstBadge = 3 + recap.challenges.size
     LaunchedEffect(Unit) {
         // Une ligne après l'autre ; les badges et le passage de niveau sont fêtés.
         while (shown < total) {
@@ -264,6 +282,8 @@ private fun Recap(
                 Text("Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.", style = MaterialTheme.typography.bodySmall)
             }
         }
+        // Grand Voyage.
+        Reveal(shown > i++) { JourneyRecap(run) }
         // Jauges de forme : elles glissent de leur valeur d'avant à la nouvelle.
         Reveal(shown > i++) { GaugesRecap(run, recap) }
         // Défis.
@@ -394,5 +414,40 @@ private fun GaugesRecap(run: WalkRun, recap: RunRecap) {
             }
             GaugeRow(k, g[k], delta = recap.gaugeDelta?.get(k), detail = detail)
         }
+    }
+}
+
+/** Avancée sur le Grand Voyage : biome en cours, part parcourue, prochain biome. */
+@Composable
+private fun JourneyRecap(run: WalkRun) {
+    val after = remember(run) { Journey.spot(run.kmBefore + run.km) }
+    val before = remember(run) { Journey.spot(run.kmBefore) }
+    val newBiome = before.biome != after.biome || before.lap != after.lap
+    var f by remember { mutableFloatStateOf(if (newBiome) 0f else before.inBiome) }
+    LaunchedEffect(Unit) { delay(300); f = after.inBiome }
+    val anim by animateFloatAsState(f, tween(1200, easing = FastOutSlowInEasing), label = "voyage")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (newBiome) Km.Selected else Km.Card2).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(after.biome.color))
+            Text("Grand Voyage", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(
+                "${Fmt.kmShort(after.km)} / ${Fmt.kmShort(Journey.LENGTH_KM)} km",
+                style = MaterialTheme.typography.labelMedium.copy(color = Km.Muted),
+            )
+        }
+        Text(
+            if (newBiome) "Nouveau biome : ${after.biome.label} !" else after.biome.label,
+            style = MaterialTheme.typography.titleMedium.copy(color = if (newBiome) Km.Lime else Km.Text),
+        )
+        ProgressBar(anim, "Traversée de ${after.biome.label}", height = 8.dp, track = Km.Line2, color = after.biome.color)
+        val next = after.biome.next
+        Text(
+            if (next != null) "Prochain biome : ${next.label}, dans ${Fmt.km(after.toNextBiome)}."
+            else "Dernier biome : le sommet du monde est à ${Fmt.km(after.toNextBiome)}.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

@@ -145,6 +145,8 @@ class TrailScene(
     private val walker: KmmModel,
     speciesId: String = "",
     private val style: Look = Look(),
+    /** Couleur de l'horizon du biome (r, g, b de 0 à 1) : le brouillard s'y fond. */
+    private val fog: FloatArray = floatArrayOf(0.83f, 0.906f, 0.933f),
     private val durationSec: Float = 11f,
     private val delaySec: Float = 0.6f,
 ) : GlScene {
@@ -275,7 +277,7 @@ class TrailScene(
         Matrix.perspectiveM(proj, 0, 50f - 3f * zoom, width.toFloat() / max(1, height), 0.3f, 600f)
         Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0f, 1f, 0f)
         program.camera(proj, view)
-        program.fog(20f, 260f, 0.72f, 0.83f, 0.906f, 0.933f)
+        program.fog(20f, 260f, 0.72f, fog[0], fog[1], fog[2])
 
         trailMesh.bind()
         program.bones(skeleton.identityRows)

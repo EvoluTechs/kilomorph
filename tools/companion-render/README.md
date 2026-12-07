@@ -18,3 +18,11 @@ Depuis la version 0.3, l'app affiche les compagnons en vraie 3D (OpenGL ES, `app
 
 Une vue fixe par créature reste dans `assets/frames/<espèce>_<stade>.webp` (vignettes de la
 boutique, et secours si OpenGL n'est pas disponible) : `render-frames.js` avec N = 1.
+
+## Paysages du Grand Voyage (un par biome)
+
+`trail.js` décrit les 10 biomes (`TRAIL_BIOMES`) ; `export-trails.js` exporte un paysage par biome
+(`app/src/main/assets/models/trail_<biome>.kmm`) et, en option, un aperçu PNG de chacun
+(`trail-preview.html`). Les bornes en km et les ciels sont dans `data/Journey.kt`.
+
+    NODE_PATH=$(npm root -g) node export-trails.js ../../app/src/main/assets/models /tmp/trailshots

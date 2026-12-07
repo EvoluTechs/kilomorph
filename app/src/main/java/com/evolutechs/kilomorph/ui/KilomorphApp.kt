@@ -56,6 +56,7 @@ import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
 import com.evolutechs.kilomorph.ui.screens.CompanionScreen
 import com.evolutechs.kilomorph.ui.screens.HomeScreen
+import com.evolutechs.kilomorph.ui.screens.JourneyScreen
 import com.evolutechs.kilomorph.ui.screens.OnboardingScreen
 import com.evolutechs.kilomorph.ui.screens.ProfileScreen
 import com.evolutechs.kilomorph.ui.screens.ShopScreen
@@ -80,6 +81,10 @@ private val glide = CubicBezierEasing(0.22f, 0.8f, 0.2f, 1f)
 fun KilomorphApp(state: AppState) {
     Box(Modifier.fillMaxSize()) {
         AppContent(state)
+        // Carte du Grand Voyage.
+        AnimatedVisibility(state.journeyOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
+            JourneyScreen(state, onClose = { state.journeyOpen = false })
+        }
         // Balade 3D, ouverte par la notification d'une nouvelle course.
         val run = state.walk
         val species = state.species

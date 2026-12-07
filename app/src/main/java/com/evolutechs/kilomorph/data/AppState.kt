@@ -22,6 +22,9 @@ data class WalkRun(
 
 const val DEMO_RUN_KM = 10.0
 
+/** Ouvre la carte du Grand Voyage au lancement (vérifications sur émulateur). */
+const val EXTRA_JOURNEY = "kilomorph.journey"
+
 /** État de l'app, sauvegardé dans les préférences du téléphone. */
 class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("kilomorph", Context.MODE_PRIVATE)
@@ -91,7 +94,13 @@ class AppState(context: Context) {
 
     /** Jauges de forme (km, D+, allure), recalculées à partir des courses. */
     val gauges: Gauges get() = GaugeRules.current(demoRuns)
-    val totalKm: Double get() = Demo.totalKm + demoExtraKm
+    /** Décalage de test (vérifications sur émulateur) pour placer le compagnon dans un autre biome. */
+    private val demoOffsetKm: Double = prefs.getString("demo_offset_km", null)?.toDoubleOrNull() ?: 0.0
+    val totalKm: Double get() = Demo.totalKm + demoExtraKm + demoOffsetKm
+    /** Position sur le Grand Voyage (10 000 km). */
+    val journey: JourneySpot get() = Journey.spot(totalKm)
+    /** Carte du Grand Voyage ouverte. */
+    var journeyOpen by mutableStateOf(false)
     val weekKm: Double get() = Demo.weekKm + demoExtraKm
     val lastActivity: Activity
         get() = demoRuns.lastOrNull()?.let { Activity("Course détectée (démo)", it.km, "Run", "à l’instant") } ?: Demo.lastActivity
@@ -201,6 +210,11 @@ class AppState(context: Context) {
 
     /** Retour de l'autorisation Strava (kilomorph://kilomorph.app/strava?code=...). */
     fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_JOURNEY, false) == true) {
+            intent.removeExtra(EXTRA_JOURNEY)
+            journeyOpen = true
+            return
+        }
         if (intent?.hasExtra(RunNotifier.EXTRA_WALK_KM) == true) {
             val km = intent.getDoubleExtra(RunNotifier.EXTRA_WALK_KM, DEMO_RUN_KM)
             val xp = intent.getIntExtra(RunNotifier.EXTRA_WALK_XP, 0)

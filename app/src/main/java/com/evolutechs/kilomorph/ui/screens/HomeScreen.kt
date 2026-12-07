@@ -46,6 +46,9 @@ import com.evolutechs.kilomorph.ui.components.BadgesSummary
 import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
+import com.evolutechs.kilomorph.ui.components.BiomeVignette
+import com.evolutechs.kilomorph.ui.components.JourneyBar
+import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.ui.components.Pill
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.components.ShardBadge
@@ -110,6 +113,25 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                     Text("Niveau ${level + 1} à ${Fmt.km(nextKm)}", style = MaterialTheme.typography.bodySmall)
                 }
             }
+        }
+
+        val spot = state.journey
+        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BiomeVignette(spot.biome, Modifier.size(56.dp, 46.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Grand Voyage · ${Fmt.kmShort(spot.km)} / ${Fmt.kmShort(Journey.LENGTH_KM)} km", style = MaterialTheme.typography.labelMedium.copy(color = Km.Muted))
+                    Text(spot.biome.label, style = MaterialTheme.typography.titleMedium)
+                }
+                Text("Carte", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+            }
+            JourneyBar(spot)
+            val next = spot.biome.next
+            Text(
+                if (next != null) "Prochain biome : ${next.label}, dans ${Fmt.km(spot.toNextBiome)}."
+                else "Dernier biome : le sommet du monde est à ${Fmt.km(spot.toNextBiome)}.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(2) }) {

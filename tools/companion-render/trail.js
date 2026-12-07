@@ -1,17 +1,115 @@
-// Paysage de la balade Kilomorph : chemin de terre, collines, lac, forêt, montagnes, fanions des km.
-// Procédural et déterministe (même résultat à chaque export).
-function buildTrail(T) {
-  var seed = 7;
+// Paysages de la balade Kilomorph : un par biome du Grand Voyage (10 000 km).
+// Chemin de terre, relief, eau (lac, lave, glace), végétation, rochers, montagnes au loin,
+// fanions des km et arche d'arrivée. Procédural et déterministe (même résultat à chaque export).
+// Les biomes et leurs bornes en km sont aussi décrits dans l'app (data/Journey.kt).
+var TRAIL_BIOMES = {
+  prairie: {
+    seed: 7, grass: [0x6FA84E, 0x5E9A45, 0x7DB457, 0x669F49], dry: 0x93A95A, rock: 0x8C8F88, mud: 0x8F8A5A,
+    pathCol: 0xD9BC8A, relief: 0.9, walls: 6, water: 'lake', waterCol: 0x4E9FC4, lakes: [[-21, -58, 11]],
+    trees: [['conifer', 0.6], ['round', 0.4]], treeCount: 260, rocks: 60, rockCols: [0x9A9C94, 0x7E817A],
+    flowers: [0xF49AC1, 0xFFE27A, 0xFFFFFF, 0xC7A6FF], flowerCount: 220,
+    mountains: 'snowy', mountCols: [0x6E7F8E, 0x7D8B98], cap: 0xF2F6FA,
+  },
+  brumes: {
+    seed: 11, grass: [0x3F7A4A, 0x37703F, 0x467F4E, 0x3A7445], dry: 0x6E7D52, rock: 0x6F756F, mud: 0x5E5A44,
+    pathCol: 0xB59C74, relief: 1.1, walls: 7, water: 'lake', waterCol: 0x4D7F8F, lakes: [[24, -96, 7]],
+    trees: [['tallpine', 0.75], ['mushroom', 0.1], ['conifer', 0.15]], treeCount: 300, rocks: 70, rockCols: [0x7B8079, 0x5F655E],
+    flowers: [0xB8F2E6, 0xE7D7FF, 0xFFFFFF], flowerCount: 120, glowFlowers: 0.5,
+    mountains: 'snowy', mountCols: [0x55656F, 0x5E6E78], cap: 0xDDE6EC,
+  },
+  lacs: {
+    seed: 23, grass: [0x74B05A, 0x68A650, 0x80BA60, 0x6CAA52], dry: 0x9DB466, rock: 0x93978F, mud: 0x8C9A6A,
+    pathCol: 0xE2CC9C, relief: 0.6, walls: 4, water: 'lake', waterCol: 0x3FA7D6,
+    lakes: [[-20, -30, 9], [22, -70, 10], [-24, -105, 12], [18, 0, 6]],
+    trees: [['round', 0.55], ['birch', 0.3], ['conifer', 0.15]], treeCount: 200, rocks: 45, rockCols: [0xA4A79F, 0x8C9089],
+    flowers: [0xFFFFFF, 0xFFE27A, 0x9FD3FF], flowerCount: 200, reeds: true,
+    mountains: 'snowy', mountCols: [0x7088A0, 0x8094AA], cap: 0xFFFFFF,
+  },
+  automne: {
+    seed: 31, grass: [0xA9A04E, 0x9C9446, 0xB3A855, 0xA39A4B], dry: 0xB39A62, rock: 0x8E8679, mud: 0x8A7650,
+    pathCol: 0xD8B07A, relief: 1.4, walls: 7, water: 'lake', waterCol: 0x4F92B0, lakes: [[23, -44, 8]],
+    trees: [['autumn', 0.8], ['conifer', 0.2]], treeCount: 300, rocks: 50, rockCols: [0x948C80, 0x7C7468],
+    flowers: [0xE0532E, 0xF2A33A, 0xC9302C], flowerCount: 260, leafFlowers: true,
+    mountains: 'plain', mountCols: [0x7A6E7E, 0x857A88], cap: 0xEFE6EA,
+  },
+  desert: {
+    seed: 41, grass: [0xE3C27E, 0xDDB975, 0xE8C989, 0xD9B46E], dry: 0xEBCF94, rock: 0xB98C5E, mud: 0x7FA650,
+    pathCol: 0xC99A5E, relief: 1.6, dunes: true, walls: 4, water: 'lake', waterCol: 0x3AB0C2, lakes: [[-19, -74, 7]], oasis: true,
+    trees: [['cactus', 0.8], ['bush', 0.2]], treeCount: 140, rocks: 40, rockCols: [0xC49A6C, 0xA97D52],
+    flowers: [0xF2C14E, 0xE76F51], flowerCount: 50,
+    mountains: 'mesa', mountCols: [0xC97B4E, 0xB86B42], cap: 0xD99A66,
+  },
+  canyon: {
+    seed: 53, grass: [0xC0663F, 0xB45C38, 0xC97048, 0xAD5634], dry: 0xD08A5A, rock: 0x9E4E2E, mud: 0x8E5A3C,
+    pathCol: 0xE3B07E, relief: 0.8, walls: 16, wallSharp: true, water: 'river', waterCol: 0x3F9CB8, lakes: [],
+    trees: [['cactus', 0.45], ['bush', 0.35], ['dead', 0.2]], treeCount: 110, rocks: 110, rockCols: [0xA8573A, 0x8C4630, 0xC06A44],
+    flowers: [0xF4D35E], flowerCount: 30,
+    mountains: 'mesa', mountCols: [0xB5583A, 0xA24C32], cap: 0xCF7A50,
+  },
+  jungle: {
+    seed: 67, grass: [0x2F8A3E, 0x27803A, 0x379445, 0x2A8540], dry: 0x5E8A3E, rock: 0x6C7A62, mud: 0x5D6B3A,
+    pathCol: 0x9C7A4E, relief: 1.2, walls: 8, water: 'lake', waterCol: 0x2E9C8E, lakes: [[22, -62, 9]],
+    trees: [['palm', 0.4], ['jungle', 0.45], ['fern', 0.15]], treeCount: 300, rocks: 40, rockCols: [0x6E7D66, 0x58664F],
+    flowers: [0xFF4F79, 0xFFB627, 0xB86BFF, 0xFF7A3D], flowerCount: 260,
+    mountains: 'plain', mountCols: [0x3E6E52, 0x4A7A5C], cap: 0x5E8E6A,
+  },
+  toundra: {
+    seed: 79, grass: [0xEEF3F7, 0xE2EAF0, 0xF6F9FB, 0xDCE6EE], dry: 0xC9D2D8, rock: 0x8D98A3, mud: 0xA9C2D2,
+    pathCol: 0xB8AFA3, relief: 1.0, walls: 7, water: 'ice', waterCol: 0x9ED6EC, lakes: [[-21, -58, 11], [20, -110, 8]],
+    trees: [['snowpine', 0.85], ['dead', 0.15]], treeCount: 230, rocks: 70, rockCols: [0x9AA6B2, 0x7F8B97],
+    flowers: [], flowerCount: 0,
+    mountains: 'snowy', mountCols: [0x9AAAB8, 0xA8B6C2], cap: 0xFFFFFF, bigMountains: 1.3,
+  },
+  volcan: {
+    seed: 89, grass: [0x3A3433, 0x433B39, 0x332E2D, 0x4A403C], dry: 0x5A4A42, rock: 0x2A2625, mud: 0x6B2A1A,
+    pathCol: 0x7D6A5C, relief: 1.3, walls: 8, water: 'lava', waterCol: 0xFF5A1F, lakes: [[-21, -58, 10], [22, -100, 7]],
+    trees: [['dead', 0.6], ['crystal', 0.4]], treeCount: 120, crystalCols: [0xFF7A2E, 0xFFB03A], rocks: 110, rockCols: [0x2E2A29, 0x3B3533],
+    flowers: [0xFF6A1F, 0xFFA02E], flowerCount: 160, glowFlowers: 1.2,
+    mountains: 'volcano', mountCols: [0x2E2828, 0x3A3232], cap: 0xFF5A1F,
+  },
+  cimes: {
+    seed: 97, grass: [0x7FA88E, 0x739E84, 0x8AB298, 0x6E967E], dry: 0xA9B7A6, rock: 0x9AA2B0, mud: 0x8FA3B5,
+    pathCol: 0xE9E2D2, relief: 1.2, walls: 9, water: 'lake', waterCol: 0x7FC8F0, lakes: [[-22, -80, 8]],
+    trees: [['crystal', 0.5], ['conifer', 0.5]], treeCount: 170, crystalCols: [0x8FE3FF, 0xC9A6FF, 0xFFFFFF], rocks: 80, rockCols: [0xB3BAC6, 0x98A0AE],
+    flowers: [0xFFFFFF, 0xC9A6FF, 0x8FE3FF], flowerCount: 160, glowFlowers: 0.6,
+    mountains: 'snowy', mountCols: [0x8A96AA, 0x98A3B6], cap: 0xFFFFFF, bigMountains: 1.6, floating: true,
+  },
+};
+
+function buildTrail(T, biomeId) {
+  var B = TRAIL_BIOMES[biomeId || 'prairie'];
+  var seed = B.seed;
   function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  function pick(list) {
+    var r = rnd(), acc = 0;
+    for (var i = 0; i < list.length; i++) { acc += list[i][1]; if (r <= acc) return list[i][0]; }
+    return list[list.length - 1][0];
+  }
   function smooth(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
   function pathX(z) { return 6 * Math.sin(z * 0.045) + 2.5 * Math.sin(z * 0.12 + 1); }
-  var LAKE = { x: -21, z: -58, r: 11 };
-  function base(x, z) { return 0.9 * Math.sin(x * 0.15) * Math.cos(z * 0.11) + 0.5 * Math.sin(x * 0.31 + z * 0.23); }
-  function lakeDip(x, z) { var dx = x - LAKE.x, dz = (z - LAKE.z) * 0.8; return Math.exp(-(dx * dx + dz * dz) / (LAKE.r * LAKE.r)); }
+  var LAKES = B.lakes.map(function (l) { return { x: l[0], z: l[1], r: l[2] }; });
+  function base(x, z) {
+    var h = 0.9 * Math.sin(x * 0.15) * Math.cos(z * 0.11) + 0.5 * Math.sin(x * 0.31 + z * 0.23);
+    if (B.dunes) h = 1.4 * Math.sin(x * 0.09 + z * 0.05) + 0.6 * Math.sin(x * 0.21 - z * 0.13) + 0.3 * Math.sin(z * 0.37);
+    return h * B.relief;
+  }
+  function lakeDip(x, z) {
+    var m = 0;
+    for (var i = 0; i < LAKES.length; i++) {
+      var L = LAKES[i], dx = x - L.x, dz = (z - L.z) * 0.8;
+      m = Math.max(m, Math.exp(-(dx * dx + dz * dz) / (L.r * L.r)));
+    }
+    return m;
+  }
+  // Rivière au fond du canyon : longe le chemin, d'un côté.
+  function riverX(z) { return pathX(z) + 3.6 + 0.8 * Math.sin(z * 0.2); }
   function height(x, z) {
     var d = Math.abs(x - pathX(z));
-    var s = smooth(2.2, 26, d);
-    return base(x, z) * (0.4 + 0.6 * s) + s * s * 6 - lakeDip(x, z) * 7;
+    var s = B.wallSharp ? smooth(5, 13, d) : smooth(2.2, 26, d);
+    var h = base(x, z) * (0.4 + 0.6 * s) + s * s * B.walls - lakeDip(x, z) * 7;
+    if (B.wallSharp) h += Math.round(h / 3.2) * 0.9; // gradins du canyon
+    if (B.water === 'river') { var dr = Math.abs(x - riverX(z)); h -= Math.exp(-dr * dr / 2.2) * 1.6; }
+    return h;
   }
   var WATER_Y = -0.35;
 
@@ -23,14 +121,15 @@ function buildTrail(T) {
     return mats[k];
   }
   function put(geo, col, x, y, z, em) { var m = new T.Mesh(geo, M(col, em)); m.position.set(x, y, z); g.add(m); return m; }
+  function C(h) { return new T.Color(h); }
 
   // Terrain : grille à facettes, couleur par triangle.
   (function () {
     var X0 = -46, X1 = 46, Z0 = -150, Z1 = 22, S = 2.3;
     var nx = Math.round((X1 - X0) / S), nz = Math.round((Z1 - Z0) / S);
     var pos = [], col = [];
-    var grass = [new T.Color(0x6FA84E), new T.Color(0x5E9A45), new T.Color(0x7DB457), new T.Color(0x669F49)];
-    var dry = new T.Color(0x93A95A), rock = new T.Color(0x8C8F88), mud = new T.Color(0x8F8A5A);
+    var grass = B.grass.map(C);
+    var dry = C(B.dry), rock = C(B.rock), mud = C(B.mud);
     function P(i, j) {
       var x = X0 + i * S + (j % 2) * S * 0.5, z = Z0 + j * S;
       return [x, height(x, z), z];
@@ -41,8 +140,8 @@ function buildTrail(T) {
       var d = Math.abs(cx - pathX(cz));
       var k;
       if (d < 2.0) k = dry;
-      else if (cy < WATER_Y + 0.35) k = mud;
-      else if (cy > 5.2) k = rock;
+      else if (cy < WATER_Y + 0.35 && (lakeDip(cx, cz) > 0.04 || B.water === 'river')) k = mud;
+      else if (cy > (B.wallSharp ? 3.5 : 5.2)) k = (B.wallSharp && rnd() < 0.5) ? grass[Math.floor(rnd() * grass.length)] : rock;
       else k = grass[Math.floor(rnd() * grass.length)];
       for (var q = 0; q < 3; q++) col.push(k.r, k.g, k.b);
     }
@@ -73,58 +172,248 @@ function buildTrail(T) {
     }
     var geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    g.add(new T.Mesh(geo, M(0xD9BC8A)));
+    g.add(new T.Mesh(geo, M(B.pathCol)));
   })();
 
-  // Lac.
-  var water = new T.Mesh(new T.CircleGeometry(LAKE.r * 1.25, 18), M(0x4E9FC4, 0.18));
-  water.rotation.x = -Math.PI / 2; water.scale.set(1, 1.25, 1); water.position.set(LAKE.x, WATER_Y, LAKE.z); g.add(water);
+  // Eau : lacs, lave ou glace.
+  var waterEm = B.water === 'lava' ? 1.1 : B.water === 'ice' ? 0.12 : 0.18;
+  LAKES.forEach(function (L) {
+    var w = new T.Mesh(new T.CircleGeometry(L.r * 1.25, 18), M(B.waterCol, waterEm));
+    w.rotation.x = -Math.PI / 2; w.scale.set(1, 1.25, 1); w.position.set(L.x, WATER_Y, L.z); g.add(w);
+    if (B.water === 'lava') {
+      // Croûte sombre flottante sur la lave.
+      for (var c = 0; c < 7; c++) {
+        var an = rnd() * 6.28, rr = rnd() * L.r * 0.9;
+        var cr = put(new T.CylinderGeometry(0.6 + rnd() * 1.2, 0.8 + rnd() * 1.2, 0.12, 6), 0x2A2423, L.x + Math.cos(an) * rr, WATER_Y + 0.04, L.z + Math.sin(an) * rr * 1.2);
+        cr.rotation.y = rnd() * 3;
+      }
+    }
+    if (B.oasis) {
+      for (var pI = 0; pI < 6; pI++) {
+        var a2 = pI / 6 * 6.28 + rnd() * 0.4, px = L.x + Math.cos(a2) * L.r * 1.05, pz = L.z + Math.sin(a2) * L.r * 1.25;
+        tree('palm', px, pz, 1 + rnd() * 0.3);
+      }
+    }
+  });
+  if (B.water === 'river') {
+    var pos = [];
+    for (var rz = 14; rz > -150; rz -= 1.5) {
+      var x0 = riverX(rz), x1 = riverX(rz - 1.5), y = -0.55;
+      pos.push(x0 - 1.1, y, rz, x0 + 1.1, y, rz, x1 - 1.1, y, rz - 1.5);
+      pos.push(x0 + 1.1, y, rz, x1 + 1.1, y, rz - 1.5, x1 - 1.1, y, rz - 1.5);
+    }
+    var rg = new T.BufferGeometry();
+    rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.add(new T.Mesh(rg, M(B.waterCol, 0.2)));
+  }
 
   function free(x, z, minD) {
     if (Math.abs(x - pathX(z)) < minD) return false;
     if (lakeDip(x, z) > 0.12) return false;
+    if (B.water === 'river' && Math.abs(x - riverX(z)) < 1.6) return false;
     return true;
   }
-  // Arbres : sapins et feuillus.
-  for (var t = 0; t < 260; t++) {
-    var x = -44 + rnd() * 88, zz = -146 + rnd() * 164;
-    if (!free(x, zz, 3.2)) continue;
-    var y = height(x, zz), s = 0.8 + rnd() * 0.7;
-    put(new T.CylinderGeometry(0.12 * s, 0.16 * s, 0.9 * s, 5), 0x6B4A33, x, y + 0.45 * s, zz);
-    if (rnd() < 0.6) {
-      var gc = rnd() < 0.5 ? 0x2E6B45 : 0x3B7D4F;
-      put(new T.ConeGeometry(0.95 * s, 1.6 * s, 7), gc, x, y + 1.5 * s, zz);
-      put(new T.ConeGeometry(0.7 * s, 1.3 * s, 7), gc, x, y + 2.3 * s, zz);
-    } else {
-      put(new T.IcosahedronGeometry(1.0 * s, 0), rnd() < 0.5 ? 0x5FA04A : 0x75B04F, x, y + 1.55 * s, zz);
+
+  // Végétation.
+  function tree(kind, x, zz, s) {
+    var y = height(x, zz);
+    var trunk = 0x6B4A33;
+    switch (kind) {
+      case 'conifer': {
+        var gc = rnd() < 0.5 ? 0x2E6B45 : 0x3B7D4F;
+        put(new T.CylinderGeometry(0.12 * s, 0.16 * s, 0.9 * s, 5), trunk, x, y + 0.45 * s, zz);
+        put(new T.ConeGeometry(0.95 * s, 1.6 * s, 7), gc, x, y + 1.5 * s, zz);
+        put(new T.ConeGeometry(0.7 * s, 1.3 * s, 7), gc, x, y + 2.3 * s, zz);
+        break;
+      }
+      case 'tallpine': {
+        var tc = rnd() < 0.5 ? 0x1F4F36 : 0x285C40;
+        s *= 1.3;
+        put(new T.CylinderGeometry(0.1 * s, 0.15 * s, 1.4 * s, 5), 0x4E3828, x, y + 0.7 * s, zz);
+        for (var k = 0; k < 4; k++) put(new T.ConeGeometry((0.95 - k * 0.2) * s, 1.2 * s, 7), tc, x, y + (1.4 + k * 0.75) * s, zz);
+        break;
+      }
+      case 'round':
+        put(new T.CylinderGeometry(0.12 * s, 0.16 * s, 0.9 * s, 5), trunk, x, y + 0.45 * s, zz);
+        put(new T.IcosahedronGeometry(1.0 * s, 0), rnd() < 0.5 ? 0x5FA04A : 0x75B04F, x, y + 1.55 * s, zz);
+        break;
+      case 'birch':
+        put(new T.CylinderGeometry(0.09 * s, 0.12 * s, 1.8 * s, 5), 0xEDEBE4, x, y + 0.9 * s, zz);
+        put(new T.IcosahedronGeometry(0.75 * s, 0), rnd() < 0.5 ? 0x9CCB5A : 0x8BC04F, x, y + 2.0 * s, zz);
+        break;
+      case 'autumn': {
+        var ac = [0xE2632C, 0xF2A33A, 0xC9402C, 0xE8C14A][Math.floor(rnd() * 4)];
+        put(new T.CylinderGeometry(0.12 * s, 0.17 * s, 1.0 * s, 5), 0x5E4030, x, y + 0.5 * s, zz);
+        put(new T.IcosahedronGeometry(1.05 * s, 0), ac, x, y + 1.6 * s, zz);
+        if (rnd() < 0.5) put(new T.IcosahedronGeometry(0.6 * s, 0), ac, x + 0.5 * s, y + 2.2 * s, zz + 0.2 * s);
+        break;
+      }
+      case 'mushroom': {
+        var mc = rnd() < 0.5 ? 0xD8443C : 0x9C6BD8;
+        put(new T.CylinderGeometry(0.16 * s, 0.22 * s, 1.0 * s, 6), 0xEFE6D2, x, y + 0.5 * s, zz);
+        put(new T.SphereGeometry(0.75 * s, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), mc, x, y + 0.95 * s, zz, 0.15);
+        break;
+      }
+      case 'cactus': {
+        var cc = rnd() < 0.5 ? 0x5C8A3A : 0x6B9A45;
+        var h = (1.4 + rnd() * 1.2) * s;
+        put(new T.CylinderGeometry(0.22 * s, 0.25 * s, h, 7), cc, x, y + h / 2, zz);
+        put(new T.SphereGeometry(0.22 * s, 7, 4), cc, x, y + h, zz);
+        [-1, 1].forEach(function (sd) {
+          if (rnd() < 0.7) {
+            var ah = h * (0.35 + rnd() * 0.25);
+            put(new T.CylinderGeometry(0.13 * s, 0.13 * s, 0.5 * s, 6), cc, x + sd * 0.38 * s, y + ah, zz).rotation.z = Math.PI / 2;
+            put(new T.CylinderGeometry(0.13 * s, 0.14 * s, 0.7 * s, 6), cc, x + sd * 0.6 * s, y + ah + 0.32 * s, zz);
+          }
+        });
+        break;
+      }
+      case 'bush':
+        put(new T.IcosahedronGeometry(0.45 * s, 0), B.dunes ? 0x9A9A52 : 0x8A7A45, x, y + 0.3 * s, zz);
+        break;
+      case 'dead': {
+        var dc = B.water === 'lava' ? 0x1E1A19 : B.water === 'ice' ? 0x5E5650 : 0x6E5A48;
+        put(new T.CylinderGeometry(0.07 * s, 0.14 * s, 1.8 * s, 5), dc, x, y + 0.9 * s, zz);
+        for (var b = 0; b < 3; b++) {
+          var br = put(new T.CylinderGeometry(0.03 * s, 0.06 * s, 0.8 * s, 4), dc, x, y + (1.1 + b * 0.3) * s, zz);
+          br.rotation.set((rnd() - 0.5) * 1.6, rnd() * 3, (rnd() < 0.5 ? -1 : 1) * (0.6 + rnd() * 0.5));
+        }
+        break;
+      }
+      case 'crystal': {
+        var cols = B.crystalCols || [0x8FE3FF];
+        var col = cols[Math.floor(rnd() * cols.length)];
+        var n = 1 + Math.floor(rnd() * 3);
+        for (var q = 0; q < n; q++) {
+          var cs = (0.5 + rnd() * 0.6) * s;
+          var cr = put(new T.OctahedronGeometry(cs, 0), col, x + (rnd() - 0.5) * 0.8 * s, y + cs * 1.2, zz + (rnd() - 0.5) * 0.8 * s, 0.6);
+          cr.scale.set(0.5, 1.6, 0.5); cr.rotation.set((rnd() - 0.5) * 0.5, rnd() * 3, (rnd() - 0.5) * 0.5);
+        }
+        break;
+      }
+      case 'palm': {
+        var ph = (2.4 + rnd() * 0.8) * s, lean = (rnd() - 0.5) * 0.5;
+        for (var sg = 0; sg < 4; sg++) {
+          var t0 = sg / 4;
+          put(new T.CylinderGeometry(0.12 * s, 0.15 * s, ph / 4 + 0.05, 6), 0x8A6A48, x + lean * t0 * t0 * ph * 0.5, y + ph * (t0 + 0.125), zz);
+        }
+        var tx = x + lean * ph * 0.5, ty = y + ph;
+        for (var lf = 0; lf < 6; lf++) {
+          var la = lf / 6 * Math.PI * 2;
+          var leaf = put(new T.ConeGeometry(0.28 * s, 1.7 * s, 4), rnd() < 0.5 ? 0x2F8A3E : 0x3E9A48, tx + Math.cos(la) * 0.7 * s, ty - 0.15 * s, zz + Math.sin(la) * 0.7 * s);
+          leaf.rotation.set(0, -la, 0);
+          leaf.rotateZ(-Math.PI / 2 - 0.45);
+          leaf.scale.set(1, 1, 0.35);
+        }
+        break;
+      }
+      case 'jungle': {
+        put(new T.CylinderGeometry(0.16 * s, 0.24 * s, 2.0 * s, 6), 0x5A4430, x, y + 1.0 * s, zz);
+        var jc = [0x1F7A35, 0x2A8C40, 0x186B2E][Math.floor(rnd() * 3)];
+        put(new T.IcosahedronGeometry(1.3 * s, 0), jc, x, y + 2.5 * s, zz);
+        put(new T.IcosahedronGeometry(0.9 * s, 0), jc, x + 0.8 * s, y + 2.1 * s, zz - 0.3 * s);
+        if (rnd() < 0.4) put(new T.CylinderGeometry(0.03, 0.03, 1.6 * s, 4), 0x3E7A2A, x + 0.6 * s, y + 1.4 * s, zz + 0.5 * s);
+        break;
+      }
+      case 'fern':
+        for (var f2 = 0; f2 < 5; f2++) {
+          var fa = f2 / 5 * Math.PI * 2;
+          var fr = put(new T.ConeGeometry(0.18 * s, 1.0 * s, 4), 0x3FA04A, x + Math.cos(fa) * 0.3 * s, y + 0.35 * s, zz + Math.sin(fa) * 0.3 * s);
+          fr.rotation.set(0, -fa, 0); fr.rotateZ(-0.9); fr.scale.set(1, 1, 0.3);
+        }
+        break;
+      case 'snowpine': {
+        put(new T.CylinderGeometry(0.12 * s, 0.16 * s, 0.9 * s, 5), 0x5A4030, x, y + 0.45 * s, zz);
+        put(new T.ConeGeometry(0.95 * s, 1.6 * s, 7), 0x2E5E48, x, y + 1.5 * s, zz);
+        put(new T.ConeGeometry(0.72 * s, 0.6 * s, 7), 0xF4F8FB, x, y + 1.95 * s, zz);
+        put(new T.ConeGeometry(0.7 * s, 1.3 * s, 7), 0x2E5E48, x, y + 2.3 * s, zz);
+        put(new T.ConeGeometry(0.42 * s, 0.6 * s, 7), 0xF4F8FB, x, y + 2.75 * s, zz);
+        break;
+      }
     }
   }
+  for (var t = 0; t < B.treeCount; t++) {
+    var x = -44 + rnd() * 88, zz = -146 + rnd() * 164;
+    var kind = pick(B.trees);
+    var minD = kind === 'fern' || kind === 'bush' ? 2.0 : 3.2;
+    if (B.wallSharp) minD = Math.max(minD, 5);
+    if (!free(x, zz, minD)) continue;
+    tree(kind, x, zz, 0.8 + rnd() * 0.7);
+  }
+  // Roseaux au bord des lacs.
+  if (B.reeds) LAKES.forEach(function (L) {
+    for (var r = 0; r < 26; r++) {
+      var a = rnd() * 6.28, rx = L.x + Math.cos(a) * L.r * (1.0 + rnd() * 0.2), rz = L.z + Math.sin(a) * L.r * 1.25 * (1.0 + rnd() * 0.2);
+      if (Math.abs(rx - pathX(rz)) < 1.6) continue;
+      put(new T.CylinderGeometry(0.03, 0.04, 0.9, 4), 0x6E8F3E, rx, WATER_Y + 0.45, rz);
+      put(new T.CylinderGeometry(0.06, 0.06, 0.22, 5), 0x6B4A33, rx, WATER_Y + 0.9, rz);
+    }
+  });
   // Rochers.
-  for (var r = 0; r < 60; r++) {
+  for (var r = 0; r < B.rocks; r++) {
     var rx = -40 + rnd() * 80, rz = -140 + rnd() * 155;
     if (!free(rx, rz, 1.8)) continue;
-    var rs = 0.25 + rnd() * 0.6;
-    put(new T.IcosahedronGeometry(rs, 0), rnd() < 0.5 ? 0x9A9C94 : 0x7E817A, rx, height(rx, rz) + rs * 0.3, rz).rotation.set(rnd() * 3, rnd() * 3, 0);
+    var rs = 0.25 + rnd() * (B.wallSharp ? 1.2 : 0.6);
+    var rc = B.rockCols[Math.floor(rnd() * B.rockCols.length)];
+    put(new T.IcosahedronGeometry(rs, 0), rc, rx, height(rx, rz) + rs * 0.3, rz).rotation.set(rnd() * 3, rnd() * 3, 0);
   }
-  // Fleurs le long du chemin.
-  var fl = [0xF49AC1, 0xFFE27A, 0xFFFFFF, 0xC7A6FF];
-  for (var f = 0; f < 220; f++) {
+  // Fleurs (ou feuilles mortes, braises…) le long du chemin.
+  for (var f = 0; f < B.flowerCount; f++) {
     var pz = 8 - rnd() * 134, side = rnd() < 0.5 ? -1 : 1;
     var fx = pathX(pz) + side * (1.3 + rnd() * 3.5);
     if (!free(fx, pz, 1.2)) continue;
-    put(new T.OctahedronGeometry(0.09, 0), fl[f % 4], fx, height(fx, pz) + 0.12, pz, 0.15);
+    var fc = B.flowers[f % B.flowers.length];
+    var fm = put(new T.OctahedronGeometry(B.leafFlowers ? 0.12 : 0.09, 0), fc, fx, height(fx, pz) + (B.leafFlowers ? 0.05 : 0.12), pz, B.glowFlowers || 0.15);
+    if (B.leafFlowers) fm.scale.set(1, 0.25, 1);
   }
-  // Montagnes enneigées au loin.
+  // Toundra : congères le long du chemin.
+  if (B.water === 'ice') for (var sn = 0; sn < 90; sn++) {
+    var sz = 8 - rnd() * 134, ss = rnd() < 0.5 ? -1 : 1;
+    var sx = pathX(sz) + ss * (1.5 + rnd() * 6);
+    if (!free(sx, sz, 1.3)) continue;
+    var sr = 0.3 + rnd() * 0.6;
+    put(new T.SphereGeometry(sr, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2), 0xF7FAFC, sx, height(sx, sz) - 0.05, sz).scale.set(1.6, 0.6, 1.2);
+  }
+
+  // Horizon : montagnes enneigées, mesas ou volcans.
+  var big = B.bigMountains || 1;
   for (var m = 0; m < 22; m++) {
     var an = -Math.PI * 1.1 + m / 21 * Math.PI * 1.2 + (rnd() - 0.5) * 0.1;
     var dist = 235 + rnd() * 45;
     var mx = Math.cos(an) * dist, mz = -55 + Math.sin(an) * dist;
-    var h = 55 + rnd() * 40, rad = 42 + rnd() * 22;
-    var mt = put(new T.ConeGeometry(rad, h, 7), rnd() < 0.5 ? 0x6E7F8E : 0x7D8B98, mx, h / 2 - 4, mz);
+    var mcol = B.mountCols[Math.floor(rnd() * B.mountCols.length)];
+    if (B.mountains === 'mesa') {
+      var mh = 22 + rnd() * 26, mr = 26 + rnd() * 26;
+      var me = put(new T.CylinderGeometry(mr * 0.8, mr, mh, 7), mcol, mx, mh / 2 - 4, mz);
+      me.rotation.y = rnd() * 3;
+      put(new T.CylinderGeometry(mr * 0.8, mr * 0.8, 1.2, 7), B.cap, mx, mh - 4 + 0.6, mz).rotation.y = me.rotation.y;
+      continue;
+    }
+    var h = (55 + rnd() * 40) * big, rad = (42 + rnd() * 22) * Math.sqrt(big);
+    var mt = put(new T.ConeGeometry(rad, h, 7), mcol, mx, h / 2 - 4, mz);
     mt.rotation.y = rnd() * 3;
-    var cap = put(new T.ConeGeometry(rad * 0.32, h * 0.32, 7), 0xF2F6FA, mx, h - 4 - h * 0.16 + 0.05, mz);
-    cap.rotation.y = mt.rotation.y;
+    if (B.mountains === 'volcano') {
+      if (m % 4 === 1) {
+        // Cratère rougeoyant + panache de fumée.
+        put(new T.ConeGeometry(rad * 0.22, h * 0.12, 7), B.cap, mx, h - 4 - h * 0.06, mz, 1.4).rotation.y = mt.rotation.y;
+        for (var sm = 0; sm < 4; sm++) put(new T.IcosahedronGeometry(rad * (0.18 + sm * 0.07), 0), 0x4A4442, mx + sm * 4, h - 4 + 6 + sm * 9, mz);
+      }
+      continue;
+    }
+    if (B.mountains === 'snowy' || m % 3 === 0) {
+      var cap = put(new T.ConeGeometry(rad * 0.32, h * 0.32, 7), B.cap, mx, h - 4 - h * 0.16 + 0.05, mz);
+      cap.rotation.y = mt.rotation.y;
+    }
   }
+  // Cimes célestes : îles flottantes dans le ciel.
+  if (B.floating) for (var fi = 0; fi < 9; fi++) {
+    var fa2 = -Math.PI * 0.95 + fi / 8 * Math.PI * 0.9, fd = 70 + rnd() * 90;
+    var ix = Math.cos(fa2) * fd, iz = -55 + Math.sin(fa2) * fd, iy = 22 + rnd() * 26, ir = 4 + rnd() * 6;
+    put(new T.ConeGeometry(ir, ir * 1.6, 7), 0x8A8F9A, ix, iy - ir * 0.8, iz).rotation.x = Math.PI;
+    put(new T.CylinderGeometry(ir, ir, 0.8, 7), 0x7FA88E, ix, iy + 0.4, iz);
+    put(new T.ConeGeometry(ir * 0.25, ir * 0.6, 7), 0x2E6B45, ix + ir * 0.3, iy + ir * 0.35, iz);
+  }
+
   // Fanions des kilomètres (10) et arche d'arrivée.
   var lens = [0];
   for (var i = 1; i < path.length; i++) lens.push(lens[i - 1] + path[i].distanceTo(path[i - 1]));

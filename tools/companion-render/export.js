@@ -262,8 +262,8 @@
   };
 
   // Paysage de la balade (chemin + nature), points du chemin inclus.
-  window.exportTrail = function () {
-    var res = buildTrail(T);
+  window.exportTrail = function (biome) {
+    var res = buildTrail(T, biome);
     var parts = { creature: [], decor: [], shadow: [] };
     collect(res.group, parts.decor, null, null, null);
     return { b64: pack(parts, 0, 0, 0, res.path, null, null), n: parts.decor.length };
