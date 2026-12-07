@@ -243,7 +243,7 @@ class TrailScene(
         orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
         // Plan rapproché à l'arrivée, puis lent travelling circulaire autour du compagnon.
         zoom += (orbitTarget - zoom) * (1f - exp(-dt * 0.9f))
-        if (finishedAt >= 0f) drift += dt * 0.16f * ((t - finishedAt - 2.2f) / 2f).coerceIn(0f, 1f)
+        if (finishedAt >= 0f) drift += dt * 0.5f * ((t - finishedAt - 2.2f) / 2f).coerceIn(0f, 1f)
         if (evolution == 1 && finishedAt >= 0f) shake = max(shake, ((t - finishedAt) / 1.6f).coerceIn(0f, 1f) * 0.5f)
         shake *= exp(-dt * 2.5f)
 
@@ -267,20 +267,20 @@ class TrailScene(
         val bob = if (currentFloating) 0.35f + sin(t * 2.4f) * 0.08f else 0f
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
-        val zf = 1f - 0.45f * zoom
+        val zf = 1f - 0.12f * zoom
         val back = 5.2f * zf
         val side = 2.4f * zf
         val ox = -tx * back - tz * side
         val oz = -tz * back + tx * side
-        val a = orbit * 2.6f + drift
+        val a = orbit * 2.6f + sin(drift) * 0.3f
         val ca = cos(a)
         val sa = sin(a)
         val ex = p[0] + ox * ca - oz * sa
         val ez = p[2] + ox * sa + oz * ca
-        val ey = p[1] + 0.8f + (1.8f - orbit * 0.9f) * zf
+        val ey = p[1] + (2.6f - orbit * 1.1f) * zf
         val jit = shake * 0.06f
         val lx = p[0] + tx * 3f * (1f - orbit) + sin(t * 37f) * jit
-        val ly = p[1] + 0.9f - 0.15f * zoom + sin(t * 41f + 1f) * jit
+        val ly = p[1] + 0.9f + sin(t * 41f + 1f) * jit
         val lz = p[2] + tz * 3f * (1f - orbit) + cos(t * 33f) * jit
         if (!camReady) {
             eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = lx; look[1] = ly; look[2] = lz
@@ -292,7 +292,7 @@ class TrailScene(
         }
 
         program.begin(width, height)
-        Matrix.perspectiveM(proj, 0, 50f - 6f * zoom, width.toFloat() / max(1, height), 0.3f, 600f)
+        Matrix.perspectiveM(proj, 0, 50f - 3f * zoom, width.toFloat() / max(1, height), 0.3f, 600f)
         Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], look[0], look[1], look[2], 0f, 1f, 0f)
         program.camera(proj, view)
         program.fog(20f, 260f, 0.72f, 0.83f, 0.906f, 0.933f)
