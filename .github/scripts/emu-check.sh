@@ -6,6 +6,10 @@ PKG=com.evolutechs.kilomorph
 OUT=emu-out
 mkdir -p $OUT
 adb install -r $APK
+# Pas de fenêtre système « … isn't responding » par-dessus les captures (lanceur lent sur l'émulateur).
+adb shell settings put global hide_error_dialogs 1
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
+nodialog() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; }
 # Profil déjà configuré (compagnon choisi, mode démo, deux courses : 8 km puis 10 km).
 prefs() {
   adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><string name=\\\"demo_runs3\\\">8.0;60;330,10.0;140;315</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
@@ -19,6 +23,7 @@ home() {
   adb shell am force-stop $PKG
   adb shell am start -n $PKG/.MainActivity
   sleep 9
+  nodialog
   adb exec-out screencap -p > $OUT/accueil_$1_a.png
   sleep 2
   adb exec-out screencap -p > $OUT/accueil_$1_b.png
@@ -28,6 +33,7 @@ run() {
   adb shell am force-stop $PKG
   adb shell am start -n $PKG/.MainActivity
   sleep 8
+  nodialog
   adb logcat -c
   adb shell "screenrecord --time-limit 16 --size 540x1200 --bit-rate 3000000 /sdcard/${name}.mp4" &
   adb shell am start -n $PKG/.MainActivity --ed kilomorph.walk_km $km --ei kilomorph.walk_xp $xp
@@ -44,7 +50,7 @@ run() {
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
 home raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)"
 home esprit "$(eq hat_bonnet_vert aura_foret ile_automne emote_supersaut)$(off 3600)"
-adb shell am start -n $PKG/.MainActivity --ez kilomorph.journey true; sleep 4
+adb shell am start -n $PKG/.MainActivity --ez kilomorph.journey true; sleep 4; nodialog
 adb exec-out screencap -p > $OUT/carte_toundra.png
 adb shell input swipe 540 1900 540 500 400; sleep 2
 adb exec-out screencap -p > $OUT/carte_toundra_bas.png
