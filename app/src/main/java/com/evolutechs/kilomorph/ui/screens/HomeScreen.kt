@@ -84,21 +84,26 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
             // Le compagnon en grand, ses trois jauges de forme juste à sa droite.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val side = minOf(300.dp, maxWidth - 150.dp)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Companion3D(species, side, mood = moodFor(gauges), look = state.look, onTap = { talking = !talking })
-                    Spacer(Modifier.weight(1f))
+                // Le compagnon occupe presque toute la largeur ; le panneau des jauges se pose
+                // sur le bord droit de son île, sans réduire le compagnon.
+                val side = minOf(340.dp, maxWidth - 64.dp)
+                Box(Modifier.fillMaxWidth().height(side)) {
+                    Companion3D(
+                        species, side, modifier = Modifier.align(Alignment.CenterStart),
+                        mood = moodFor(gauges), look = state.look, onTap = { talking = !talking },
+                    )
                     Column(
                         Modifier
+                            .align(Alignment.CenterEnd)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Km.Glass)
                             .clickable(role = Role.Button, onClickLabel = "Voir la forme du compagnon") { goTo(2) }
-                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text("Forme", style = MaterialTheme.typography.labelMedium.copy(color = Km.Muted))
-                        VerticalGauges(gauges, height = side * 0.5f)
+                        VerticalGauges(gauges, height = side * 0.42f)
                         Text("${gauges.average} %", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
                     }
                 }
