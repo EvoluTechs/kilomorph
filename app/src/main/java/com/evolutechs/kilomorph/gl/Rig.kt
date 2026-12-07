@@ -39,6 +39,7 @@ object Role {
     const val MOUTH = 5; const val EYE_L = 6; const val EYE_R = 7; const val PUPIL_L = 8; const val PUPIL_R = 9
     const val BROW_L = 10; const val BROW_R = 11; const val TAIL = 12; const val LEG_UP = 13; const val LEG_LOW = 14
     const val WING_L = 15; const val WING_R = 16; const val SEG = 17; const val FOOT = 18
+    const val ARM_UP = 19; const val ARM_LOW = 20; const val HAND = 21
 }
 
 private const val DEG = (180.0 / PI).toFloat()
@@ -256,6 +257,8 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
     private var wavePhase = 0f
     private var lastDt = 1f / 60f
     private val legs = Legs(sk)
+    private val armP = FloatArray(2); private val armR = FloatArray(2); private val foreP = FloatArray(2)
+    private var lanternP = 0f; private var lanternVel = 0f
     /** Longueur du pas (1 = sans glisser sur un chemin ; plus court pour piétiner sur place). */
     var strideScale = 1f
     /** Distance (unités du modèle) parcourue par le corps pendant un demi-cycle de pas. */
@@ -393,8 +396,13 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
             val k = sk.rank[i]
             when (sk.role[i]) {
                 Role.ROOT -> {
-                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + rear * 0.1f) * height
+                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + (if (sk.kind == 3) 0f else rear * 0.1f)) * height
                     sk.roll[i] = sin(phase) * 0.03f * walkAmt + sin(t * 0.5f) * 0.012f * still
+                    if (sk.kind == 3) {
+                        // Bipède : bassin qui tourne avec les pas, genoux souples.
+                        sk.yaw[i] = sin(phase) * 0.1f * walkAmt
+                        sk.ty[i] -= legs.legLen * (0.05f + 0.04f * walkAmt) * (1f - air)
+                    }
                     if (sk.kind == 1) {
                         sk.pitch[i] = rear * 0.38f + air * 0.1f * cheer
                         // Légèrement accroupi : genoux et jarrets restent souples.
@@ -430,6 +438,34 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                     sk.pitch[i] = sin(t * 0.9f - k * 0.5f) * 0.03f - 0.06f * tiredAmt * grow + 0.04f * happyAmt +
                         0.1f * cheer - 0.12f * rear
                 }
+                // Bras (bipède) : balancier opposé aux jambes, coude souple ; bras levés pour
+                // fêter. La main gauche tient une lanterne qui reste pendue à la verticale.
+                Role.ARM_UP -> {
+                    val r = k.coerceIn(0, 1)
+                    val amp = if (r == 0) 0.14f else 0.5f
+                    armP[r] = (if (r == 0) -1f else 1f) * cos(phase) * amp * walkAmt + sin(t * 1.1f + r * 2f) * 0.05f * still +
+                        sin(t * 7f + r * PI.toFloat()) * 0.2f * cheer * (1f - rear)
+                    armR[r] = (if (r == 0) 1f else -1f) * (rear * (if (r == 0) 0.9f else 1.9f) + 0.25f * cheer + 0.06f * excited) +
+                        sin(t * 8f + r) * 0.2f * rear
+                    sk.pitch[i] = armP[r]; sk.roll[i] = armR[r]
+                }
+                Role.ARM_LOW -> {
+                    val r = k.coerceIn(0, 1)
+                    foreP[r] = (0.1f + 0.25f * max(0f, (if (r == 0) -1f else 1f) * cos(phase))) * walkAmt * (if (r == 0) 0.4f else 1f) +
+                        rear * 0.35f + 0.15f * tiredAmt
+                    sk.pitch[i] = foreP[r]
+                }
+                Role.HAND -> {
+                    val r = k.coerceIn(0, 1)
+                    if (r == 0) {
+                        lanternVel += (-(armP[0] + foreP[0]) - lanternP) * 40f * dt - lanternVel * 4f * dt
+                        lanternP += lanternVel * dt
+                        sk.pitch[i] = lanternP
+                        sk.roll[i] = -armR[0] * 0.9f
+                    } else {
+                        sk.pitch[i] = 0.2f * walkAmt + 0.3f * rear
+                    }
+                }
                 Role.WING_L -> sk.roll[i] = flap
                 Role.WING_R -> sk.roll[i] = -flap
                 Role.SEG -> {
@@ -451,7 +487,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         }
         sk.compute()
         if (legs.n > 0) {
-            legs.solve(t, phase, walkAmt, strideScale, air, hopHeight * height * 0.85f + 0.15f * legs.legLen, rear)
+            legs.solve(t, phase, walkAmt, strideScale, air, hopHeight * height * 0.85f + 0.15f * legs.legLen, if (sk.kind == 1) rear else 0f)
             sk.compute()
         }
     }

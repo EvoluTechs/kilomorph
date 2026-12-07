@@ -61,6 +61,19 @@ enum class Species(
             "Plumes dorées et longues moustaches d’orage.",
             "Phénix des tempêtes, éclats de lumière en orbite.",
         ),
+    ),
+    /** Compagnon de test : modèle 3D importé (GLB Pixabay, licence Pixabay), rigué par tools/glb-import. */
+    CITROUILLE(
+        "citrouille", "Citrouille", "Test", Color(0xFFFFB066),
+        listOf(
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+            "Compagnon de test : un petit bonhomme citrouille et sa lanterne.",
+        ),
     );
 
     companion object {

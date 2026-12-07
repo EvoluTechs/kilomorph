@@ -1,6 +1,8 @@
 package com.evolutechs.kilomorph.gl
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.util.LruCache
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -30,18 +32,27 @@ class KmmModel(
     val bonePivot: FloatArray,
     /** Points du chemin (x, y, z) pour le paysage de la balade. */
     val path: FloatArray,
+    /** Octets par sommet : 24 (KMM4), 28 (KMM5, avec coordonnées de texture). */
+    val stride: Int = STRIDE,
+    /** Texture de couleur (modèles importés, KMM5). */
+    var texture: Bitmap? = null,
 ) {
+    val textured: Boolean get() = stride == STRIDE_TEX
     val decorStart: Int get() = creatureCount
     val decorCount: Int get() = count - creatureCount - shadowCount
     val shadowStart: Int get() = count - shadowCount
 
     companion object {
         const val STRIDE = 24
+        const val STRIDE_TEX = 28
         private const val MAGIC = 0x344D4D4B
+        private const val MAGIC_TEX = 0x354D4D4B
 
         fun parse(bytes: ByteArray): KmmModel {
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            require(b.int == MAGIC) { "Modèle 3D invalide" }
+            val magic = b.int
+            require(magic == MAGIC || magic == MAGIC_TEX) { "Modèle 3D invalide" }
+            val stride = if (magic == MAGIC_TEX) STRIDE_TEX else STRIDE
             val count = b.int
             val creature = b.int
             val shadow = b.int
@@ -60,10 +71,10 @@ class KmmModel(
             }
             val np = b.int
             val path = FloatArray(np * 3) { b.float }
-            val verts = ByteBuffer.allocateDirect(count * STRIDE).order(ByteOrder.nativeOrder())
-            verts.put(bytes, b.position(), count * STRIDE)
+            val verts = ByteBuffer.allocateDirect(count * stride).order(ByteOrder.nativeOrder())
+            verts.put(bytes, b.position(), count * stride)
             verts.position(0)
-            return KmmModel(verts, count, creature, shadow, lookY, dist, height, kind, eyeR, headR, nb, parent, role, rank, piv, path)
+            return KmmModel(verts, count, creature, shadow, lookY, dist, height, kind, eyeR, headR, nb, parent, role, rank, piv, path, stride)
         }
     }
 }
@@ -72,9 +83,18 @@ class KmmModel(
 object Models {
     private val cache = LruCache<String, KmmModel>(12)
 
-    fun load(ctx: Context, name: String): KmmModel {
+    /** Compagnons importés : un seul modèle pour tous les stades (ex. citrouille_3 -> citrouille). */
+    private val single = setOf("citrouille")
+
+    fun file(name: String): String = name.substringBeforeLast('_').takeIf { it in single } ?: name
+
+    fun load(ctx: Context, requested: String): KmmModel {
+        val name = file(requested)
         synchronized(cache) { cache.get(name)?.let { return it } }
         val model = ctx.assets.open("models/$name.kmm").use { KmmModel.parse(it.readBytes()) }
+        if (model.textured) {
+            model.texture = ctx.assets.open("models/$name.webp").use { BitmapFactory.decodeStream(it) }
+        }
         synchronized(cache) { cache.put(name, model) }
         return model
     }

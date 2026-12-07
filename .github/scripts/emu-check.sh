@@ -7,7 +7,9 @@ OUT=emu-out
 mkdir -p $OUT
 adb install -r $APK
 # Profil déjà configuré (compagnon choisi, mode démo).
-adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">braise</string><string name=\\\"strava\\\">DEMO</string></map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
+prefs() {
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string></map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
+}
 run() {
   name=$1; km=$2; xp=$3
   adb shell am force-stop $PKG
@@ -23,6 +25,14 @@ run() {
   adb logcat -d > $OUT/${name}_logcat.txt
   grep -E "FATAL|AndroidRuntime|kilomorph|GLThread|Exception" $OUT/${name}_logcat.txt | head -80
 }
+prefs citrouille
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity
+sleep 10
+adb exec-out screencap -p > $OUT/citrouille_accueil_a.png
+sleep 2
+adb exec-out screencap -p > $OUT/citrouille_accueil_b.png
+run citrouille 10.0 1000
+prefs braise
 run course 10.0 1000
-run evolution 120.0 12000
 exit 0

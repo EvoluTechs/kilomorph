@@ -184,15 +184,17 @@
     });
   }
 
-  function pack(parts, lookY, dist, height, path, rig, K) {
+  // KMM5 (textured = true) : 4 octets de plus par sommet, uint16 u, v (65535, 65535 = sans texture).
+  function pack(parts, lookY, dist, height, path, rig, K, textured) {
     path = path || [];
     var bones = K ? K.bones : [];
     var all = parts.creature.concat(parts.decor, parts.shadow);
-    var size = 44 + bones.length * 24 + 4 + path.length * 12 + all.length * 24;
+    var stride = textured ? 28 : 24;
+    var size = 44 + bones.length * 24 + 4 + path.length * 12 + all.length * stride;
     var buf = new ArrayBuffer(size), dv = new DataView(buf), o = 0;
     function i32(v) { dv.setInt32(o, v, true); o += 4; }
     function f32(v) { dv.setFloat32(o, v, true); o += 4; }
-    i32(0x344D4D4B); i32(all.length); i32(parts.creature.length); i32(parts.shadow.length);
+    i32(textured ? 0x354D4D4B : 0x344D4D4B); i32(all.length); i32(parts.creature.length); i32(parts.shadow.length);
     f32(lookY); f32(dist); f32(height);
     i32(rig ? rig.kind : 0); f32(rig ? rig.eyeR : 0); f32(rig ? rig.headR : 0);
     i32(bones.length);
@@ -207,7 +209,12 @@
       dv.setUint8(o + 16, c8(v[6])); dv.setUint8(o + 17, c8(v[7])); dv.setUint8(o + 18, c8(v[8]));
       dv.setUint8(o + 19, v[9] < 0 ? 255 : Math.round(Math.min(2, v[9]) / 2 * 254));
       dv.setUint8(o + 20, v[10]); dv.setUint8(o + 21, v[11]); dv.setUint8(o + 22, Math.round(v[12] * 255)); dv.setUint8(o + 23, 0);
-      o += 24;
+      if (textured) {
+        var tu = v[13] == null ? 65535 : Math.min(65534, Math.round(v[13] * 65534));
+        var tv = v[14] == null ? 65535 : Math.min(65534, Math.round(v[14] * 65534));
+        dv.setUint16(o + 24, tu, true); dv.setUint16(o + 26, tv, true);
+      }
+      o += stride;
     });
     if (o !== size) throw new Error('taille ' + o + ' ≠ ' + size);
     var bytes = new Uint8Array(buf), s = '';
@@ -227,6 +234,31 @@
     var rad = Math.max(size.length() / 2, 0.9);
     var dist = rad / Math.sin(15 * Math.PI / 180) * 0.74 * (1 + (7 - st) * 0.04) * (st === 1 ? 1.15 : 1) * 1.12;
     return { b64: pack(parts, center.y * 0.92, dist, box.max.y, [], res.rig, K), n: parts.creature.length + parts.decor.length + parts.shadow.length, bones: K.bones.length };
+  };
+
+  // Compagnon importé d'un modèle externe (GLB texturé, rigué par tools/glb-import).
+  // data : sommets dépliés en base64 (pos, nor, uv en float32 ; b0, b1 en uint8 ; w en float32).
+  window.exportExternal = function (data, islandSp) {
+    function f32(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Float32Array(u.buffer); }
+    function u8(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+    var pos = f32(data.pos), nor = f32(data.nor), uv = f32(data.uv), b0 = u8(data.b0), b1 = u8(data.b1), w = f32(data.w);
+    var n = data.count, box = new T.Box3();
+    var parts = { creature: [], decor: [], shadow: [] };
+    for (var i = 0; i < n; i++) {
+      box.expandByPoint(new T.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
+      parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], 1, 1, 1, 0, b0[i], b1[i], w[i], uv[i * 2], uv[i * 2 + 1]]);
+    }
+    var size = box.getSize(new T.Vector3()), center = box.getCenter(new T.Vector3());
+    var g = new T.Group();
+    var sh = new T.Mesh(new T.CircleGeometry(1, 20), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.scale.setScalar(Math.max(size.x, size.z) * 0.55); g.add(sh);
+    var K = { bones: data.bones.map(function (b) { return { parent: b.parent, role: b.role, rank: b.rank, p: new T.Vector3(b.p[0], b.p[1], b.p[2]) }; }), S: { root: 0 } };
+    collect(g, [], parts.shadow, { kind: data.kind }, K);
+    collect(decor(T, islandSp, Math.max(0.85, Math.max(size.x, size.z) * 0.44 * 1.6)), parts.decor, null, null, null);
+    var rad = Math.max(size.length() / 2, 0.9);
+    var dist = rad / Math.sin(15 * Math.PI / 180) * 0.74 * 1.12;
+    var rig = { kind: data.kind, eyeR: data.eyeR, headR: data.headR };
+    return { b64: pack(parts, center.y * 0.92, dist, box.max.y, [], rig, K, true), n: parts.creature.length + parts.decor.length + parts.shadow.length };
   };
 
   // Paysage de la balade (chemin + nature), points du chemin inclus.

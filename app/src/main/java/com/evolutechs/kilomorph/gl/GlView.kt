@@ -8,6 +8,7 @@ import android.opengl.EGLContext
 import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
@@ -216,6 +217,7 @@ class GlProgram {
         GLES20.glBindAttribLocation(id, 1, "aNor")
         GLES20.glBindAttribLocation(id, 2, "aCol")
         GLES20.glBindAttribLocation(id, 3, "aSkin")
+        GLES20.glBindAttribLocation(id, 4, "aUV")
         GLES20.glLinkProgram(id)
         val ok = IntArray(1)
         GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
@@ -226,6 +228,8 @@ class GlProgram {
         uFog = GLES20.glGetUniformLocation(id, "uFog")
         uFogCol = GLES20.glGetUniformLocation(id, "uFogCol")
         uBones = GLES20.glGetUniformLocation(id, "uBones")
+        GLES20.glUseProgram(id)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(id, "uTex"), 0)
     }
 
     /** Os du squelette (3 lignes par os, voir [Skeleton.rows]). */
@@ -277,9 +281,11 @@ attribute vec3 aPos;
 attribute vec3 aNor;
 attribute vec4 aCol;
 attribute vec4 aSkin;
+attribute vec2 aUV;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vDist;
+varying highp vec2 vUV;
 vec3 bone(int b, vec4 p) {
   return vec3(dot(uBones[b * 3], p), dot(uBones[b * 3 + 1], p), dot(uBones[b * 3 + 2], p));
 }
@@ -294,28 +300,37 @@ void main() {
   vec4 v = uView * (uModel * vec4(pos, 1.0));
   vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * nor;
   vCol = aCol;
+  vUV = aUV;
   vDist = -v.z;
   gl_Position = uProj * v;
 }"""
         const val FRAGMENT = """
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec4 uFog;
 uniform vec3 uFogCol;
+uniform sampler2D uTex;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vDist;
+varying vec2 vUV;
 void main() {
-  if (vCol.a > 0.999) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.28); return; }
+  bool tex = vUV.x < 0.99999;
+  if (!tex && vCol.a > 0.999) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.28); return; }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
-  vec3 alb = pow(vCol.rgb, vec3(2.2));
+  vec3 alb = pow(tex ? texture2D(uTex, vUV).rgb : vCol.rgb, vec3(2.2));
+  float em = tex ? 0.0 : vCol.a;
   vec3 hemi = mix(vec3(0.0343, 0.0802, 0.0423), vec3(0.6724, 0.8388, 1.0), n.y * 0.5 + 0.5) * 0.4775;
   vec3 sunDir = vec3(0.4243, 0.7071, 0.5657);
   vec3 rimDir = vec3(-0.6690, 0.4181, -0.5017);
   vec3 light = hemi
     + vec3(1.0, 0.7605, 0.5029) * (0.7321 * max(dot(n, sunDir), 0.0))
     + vec3(0.2747, 0.6514, 1.0) * (0.2865 * max(dot(n, rimDir), 0.0));
-  vec3 c = alb * light * 1.06 + alb * (vCol.a * 2.0);
+  vec3 c = alb * light * 1.06 + alb * (em * 2.0);
   if (uFog.y > 0.0) {
     float f = smoothstep(uFog.x, uFog.y, vDist) * uFog.z;
     c = mix(c, pow(uFogCol, vec3(2.2)), f);
@@ -328,6 +343,7 @@ void main() {
 /** Modèle envoyé à la carte graphique (un tampon de sommets). */
 class GlMesh(val model: KmmModel) {
     private val vbo: Int
+    private var tex = 0
 
     init {
         val ids = IntArray(1)
@@ -335,11 +351,22 @@ class GlMesh(val model: KmmModel) {
         vbo = ids[0]
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
         model.vertices.position(0)
-        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, model.count * KmmModel.STRIDE, model.vertices, GLES20.GL_STATIC_DRAW)
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, model.count * model.stride, model.vertices, GLES20.GL_STATIC_DRAW)
+        model.texture?.let { bmp ->
+            GLES20.glGenTextures(1, ids, 0)
+            tex = ids[0]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
+        }
     }
 
     fun bind() {
-        val s = KmmModel.STRIDE
+        val s = model.stride
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo)
         GLES20.glEnableVertexAttribArray(0)
         GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, s, 0)
@@ -349,6 +376,15 @@ class GlMesh(val model: KmmModel) {
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_UNSIGNED_BYTE, true, s, 16)
         GLES20.glEnableVertexAttribArray(3)
         GLES20.glVertexAttribPointer(3, 4, GLES20.GL_UNSIGNED_BYTE, false, s, 20)
+        if (model.textured) {
+            GLES20.glEnableVertexAttribArray(4)
+            GLES20.glVertexAttribPointer(4, 2, GLES20.GL_UNSIGNED_SHORT, true, s, 24)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
+        } else {
+            GLES20.glDisableVertexAttribArray(4)
+            GLES20.glVertexAttrib2f(4, 1f, 1f) // pas de texture
+        }
     }
 
     fun draw(first: Int, count: Int) {
