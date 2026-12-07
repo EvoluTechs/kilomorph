@@ -242,7 +242,7 @@ class TrailScene(
         val orbitTarget = if (walking) 0f else 1f
         orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
         // Plan rapproché à l'arrivée, puis lent travelling circulaire autour du compagnon.
-        zoom += (orbitTarget - zoom) * (1f - exp(-dt * 0.9f))
+        zoom += (orbitTarget - zoom) * (1f - exp(-dt * 0.35f))
         if (finishedAt >= 0f) drift += dt * 0.5f * ((t - finishedAt - 2.2f) / 2f).coerceIn(0f, 1f)
         if (evolution == 1 && finishedAt >= 0f) shake = max(shake, ((t - finishedAt) / 1.6f).coerceIn(0f, 1f) * 0.5f)
         shake *= exp(-dt * 2.5f)
@@ -267,17 +267,18 @@ class TrailScene(
         val bob = if (currentFloating) 0.35f + sin(t * 2.4f) * 0.08f else 0f
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
-        val zf = 1f - 0.12f * zoom
-        val back = 5.2f * zf
-        val side = 2.4f * zf
+        // À l'arrivée, la caméra passe devant, dans l'axe du chemin : l'arche encadre le
+        // compagnon (sans montant ni arbre entre lui et l'écran), puis se rapproche un peu.
+        val back = 5.2f + orbit * 1.6f - zoom * 0.9f
+        val side = 2.4f * (1f - orbit)
         val ox = -tx * back - tz * side
         val oz = -tz * back + tx * side
-        val a = orbit * 2.6f + sin(drift) * 0.3f
+        val a = orbit * PI.toFloat() + sin(drift) * 0.12f * orbit
         val ca = cos(a)
         val sa = sin(a)
         val ex = p[0] + ox * ca - oz * sa
         val ez = p[2] + ox * sa + oz * ca
-        val ey = p[1] + (2.6f - orbit * 1.1f) * zf
+        val ey = p[1] + 2.6f - orbit * 0.9f
         val jit = shake * 0.06f
         val lx = p[0] + tx * 3f * (1f - orbit) + sin(t * 37f) * jit
         val ly = p[1] + 0.9f + sin(t * 41f + 1f) * jit
