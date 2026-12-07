@@ -80,8 +80,9 @@ class CompanionScene(
         if (nextTurn <= 0f) {
             nextTurn = 5f + rnd.nextFloat() * 5f
             val options = floatArrayOf(-1.05f, -0.45f, 0.35f, -1.6f, -2.3f, 0.9f)
-            var pick = options[rnd.nextInt(options.size)]
-            if (abs(pick - yawTarget) < 0.3f) pick = options[(options.indexOf(pick) + 2) % options.size]
+            var i = rnd.nextInt(options.size)
+            if (abs(options[i] - yawTarget) < 0.3f) i = (i + 2) % options.size
+            val pick = options[i]
             yawTarget = pick
         }
         val diff = yawTarget - yaw
