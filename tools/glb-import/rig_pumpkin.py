@@ -72,7 +72,7 @@ def label(P):
     lab[lantern] = 'handL'
     armL = ~head & ~lantern & (x > 0.045) & (y > 0.42) & (y < 0.56)
     lab[armL] = 'armLchain'
-    armR = ~head & (x < -0.155) & (y > 0.18) & (y < 0.5)
+    armR = ~head & (x < -0.155) & (y > 0.18) & (y < 0.5) & ((x < -0.195) | (y > 0.34))
     lab[armR] = 'armRchain'
     legs = (y < 0.215) & ~armR
     lab[legs & (x >= -0.05)] = 'legLchain'
