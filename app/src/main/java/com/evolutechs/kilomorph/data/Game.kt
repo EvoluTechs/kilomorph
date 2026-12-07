@@ -154,24 +154,47 @@ object Demo {
         Activity("Tour du parc", 5.2, "Run", "il y a 3 semaines"),
     )
 
-    fun challenges(tab: Int, perf: Boolean): List<Challenge> = when (tab) {
-        0 -> listOf(
-            if (perf) Challenge("Hebdo", "30 km cette semaine", "+60 éclats", 78, "23,4 km sur 30 · finit dimanche 23 h 59")
-            else Challenge("Hebdo", "2 sorties de 2 km cette semaine", "+60 éclats", 50, "1 sortie sur 2 · finit dimanche 23 h 59"),
-            if (perf) Challenge("Mensuel", "120 km en décembre", "Bandeau Givre", 19, "23,4 km sur 120")
-            else Challenge("Mensuel", "40 km en décembre", "Bandeau Givre", 58, "23,4 km sur 40"),
-            Challenge("Quotidien", "Sortie du jour : au moins 3 km", "+20 éclats", 0, "Finit ce soir à minuit"),
-        )
-        1 -> listOf(
-            Challenge("Duel", "Toi contre Malik, en km", "+80 éclats", 54, "Toi 23,4 km · Malik 19,8 km · encore 1 jour"),
-            Challenge(if (perf) "Ligue · division 20 à 50 km" else "Ligue privée", "Les Lève-tôt, 4e sur 12", "Badge du mois", 66, "Classement mensuel en km, jamais en XP"),
-            Challenge("Duel équitable", "Toi contre Inès, en % de l’objectif", "+50 éclats", 62, "Toi 78 % · Inès 64 %"),
-        )
-        else -> listOf(
-            Challenge("Saison Hiver · semaine 3 sur 8", "Route des Braises vers la Forêt", "Skin saisonnier", 30, "92 km sur 300 · version légère : 150 km"),
-            Challenge("Événement", "Nuit la plus longue : 21 décembre", "Lanterne", 0, "Une sortie le 21 décembre suffit"),
-            Challenge("Collectif", "Tous les coureurs : 1 million de km", "Fond d’écran Aurore", 44, "440 000 km sur 1 000 000"),
-        )
+    /** Ligue privée « Les Lève-tôt » : km de la semaine des 11 autres membres. */
+    val league = listOf(
+        "Inès" to 41.0, "Tom" to 35.2, "Léa" to 30.1, "Malik" to 19.8, "Sam" to 17.5, "Jade" to 15.0,
+        "Hugo" to 12.4, "Nina" to 10.0, "Paul" to 8.1, "Zoé" to 6.5, "Max" to 4.0,
+    )
+    const val LEAGUE_NAME = "Les Lève-tôt"
+    const val MALIK_KM = 19.8
+    const val INES_PCT = 64
+
+    fun leagueRank(weekKm: Double): Int = 1 + league.count { it.second > weekKm }
+    fun leagueSize(): Int = league.size + 1
+
+    private fun pct(v: Double, goal: Double) = (v / goal * 100).toInt().coerceIn(0, 100)
+
+    fun challenges(tab: Int, perf: Boolean, weekKm: Double = Demo.weekKm): List<Challenge> {
+        val wk = Fmt.km(weekKm)
+        return when (tab) {
+            0 -> listOf(
+                if (perf) Challenge("Hebdo", "30 km cette semaine", "+60 éclats", pct(weekKm, 30.0), "$wk sur 30 · finit dimanche 23 h 59")
+                else Challenge("Hebdo", "2 sorties de 2 km cette semaine", "+60 éclats", 50, "1 sortie sur 2 · finit dimanche 23 h 59"),
+                if (perf) Challenge("Mensuel", "120 km en décembre", "Bandeau Givre", pct(weekKm, 120.0), "$wk sur 120")
+                else Challenge("Mensuel", "40 km en décembre", "Bandeau Givre", pct(weekKm, 40.0), "$wk sur 40"),
+                Challenge("Quotidien", "Sortie du jour : au moins 3 km", "+20 éclats", 0, "Finit ce soir à minuit"),
+            )
+            1 -> listOf(
+                Challenge("Duel", "Toi contre Malik, en km", "+80 éclats", (weekKm / (weekKm + MALIK_KM) * 100).toInt(), "Toi $wk · Malik ${Fmt.km(MALIK_KM)} · encore 1 jour"),
+                Challenge(
+                    if (perf) "Ligue · division 20 à 50 km" else "Ligue privée",
+                    "$LEAGUE_NAME, ${leagueRank(weekKm)}${if (leagueRank(weekKm) == 1) "er" else "e"} sur ${leagueSize()}",
+                    "Badge du mois",
+                    ((leagueSize() - leagueRank(weekKm)) * 100 / (leagueSize() - 1)),
+                    "Classement mensuel en km, jamais en XP",
+                ),
+                Challenge("Duel équitable", "Toi contre Inès, en % de l’objectif", "+50 éclats", pct(weekKm, 30.0), "Toi ${pct(weekKm, 30.0)} % · Inès $INES_PCT %"),
+            )
+            else -> listOf(
+                Challenge("Saison Hiver · semaine 3 sur 8", "Route des Braises vers la Forêt", "Skin saisonnier", 30, "92 km sur 300 · version légère : 150 km"),
+                Challenge("Événement", "Nuit la plus longue : 21 décembre", "Lanterne", 0, "Une sortie le 21 décembre suffit"),
+                Challenge("Collectif", "Tous les coureurs : 1 million de km", "Fond d’écran Aurore", 44, "440 000 km sur 1 000 000"),
+            )
+        }
     }
 
     data class Tier(val n: Int, val free: String, val premium: String)

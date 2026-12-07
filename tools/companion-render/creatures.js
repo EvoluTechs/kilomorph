@@ -20,6 +20,8 @@ function build(T, sp, st) {
   var PART = 0;
   var rig = { kind: st <= 1 ? 0 : (sp === 'brise' ? 2 : 1), pivots: [], eyeR: 0.1, headR: 0.3 };
   for (var pi = 0; pi < 16; pi++) rig.pivots.push(new T.Vector3());
+  // Anatomie pour le squelette articulé (voir export.js) : 16 = cou.
+  rig.legs = []; rig.tail = []; rig.neck = null; rig.spine = null; rig.pts = null;
   function V(x, y, z) { return new T.Vector3(x, y, z); }
   function add(geo, col, pos, scl, em, parent) {
     var m = new T.Mesh(geo, M(col, em));
@@ -32,7 +34,7 @@ function build(T, sp, st) {
   function seg(a, b, r1, r2, col, opt) {
     opt = opt || {};
     var dir = new T.Vector3().subVectors(b, a); var len = dir.length();
-    var geo = opt.cone ? new T.ConeGeometry(r1, len, opt.s || 5) : new T.CylinderGeometry(r2, r1, len, opt.s || 6);
+    var geo = opt.cone ? new T.ConeGeometry(r1, len, opt.s || 5) : new T.CylinderGeometry(r2, r1, len, opt.s || 6, opt.hs || 1);
     if (opt.flat) geo.scale(1, 1, opt.flat);
     var m = new T.Mesh(geo, M(col, opt.em));
     m.userData.part = PART;
@@ -123,6 +125,7 @@ function build(T, sp, st) {
     var hd = pts[0].clone().add(V(0.08, 0.12, 0)); var hr = R * lerp(1.5, 1.15, t);
     PART = 1; rig.pivots[1].copy(hd); rig.headR = hr;
     rig.pivots[0].set(pts[13].x, pts[13].y, 0);
+    rig.pts = pts.map(function (q) { return q.clone(); });
     add(ico(hr, 1), c.B, hd);
     add(ico(hr * 0.7, 1), c.B, V(hd.x + hr * 0.85, hd.y - hr * 0.2, hd.z), [1.4, 0.7, 0.8]);
     eyes(V(hd.x + hr * 0.45, hd.y + hr * 0.25, hd.z), hr * 0.32, hr * 0.6, t > 0.5, st === 7, c.D);
@@ -163,6 +166,7 @@ function build(T, sp, st) {
   if (sp === 'galet') o = { bl: lerp(0.6, 1.2, t), br: lerp(0.42, 0.75, t), ll: lerp(0.16, 0.36, t), lr: lerp(0.13, 0.27, t), nl: lerp(0.12, 0.35, t), na: 0.25, hr: lerp(0.32, 0.4, t), sl: 1.2, tl: lerp(0.3, 0.9, t), tr: lerp(0.13, 0.22, t) };
   var by = o.ll + o.br * 0.75;
   rig.pivots[0].set(0, by, 0);
+  rig.spine = { back: -o.bl, front: o.bl, y: by };
   if (sp === 'galet') {
     add(ico(1, 1), c.D, V(0, by - o.br * 0.15, 0), [o.bl * 0.95, o.br * 0.6, o.br * 0.85]);
     var shell = new T.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -179,7 +183,8 @@ function build(T, sp, st) {
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q, li) {
     var x = q[0] * o.bl * 0.55, z = q[1] * o.br * 0.55;
     PART = 3 + li; rig.pivots[PART].set(x, by - o.br * 0.2, z);
-    seg(V(x, by - o.br * 0.2, z), V(x + 0.02, o.lr * 0.6, z), o.lr * 1.15, o.lr, q[1] > 0 ? c.B : c.D);
+    seg(V(x, by - o.br * 0.2, z), V(x + 0.02, o.lr * 0.6, z), o.lr * 1.15, o.lr, q[1] > 0 ? c.B : c.D, { hs: 6 });
+    rig.legs.push({ hip: V(x, by - o.br * 0.2, z), foot: V(x + 0.02, o.lr * 0.6, z), front: q[0] > 0 });
     add(ico(o.lr * 1.25, 0), c.D, V(x + o.lr * 0.4, o.lr * 0.55, z), [1.4, 0.6, 1.1]);
     if (sp !== 'sylve') for (var cl2 = -1; cl2 <= 1; cl2++) seg(V(x + o.lr * 1.2, o.lr * 0.35, z + cl2 * o.lr * 0.55), V(x + o.lr * 2.0, o.lr * 0.12, z + cl2 * o.lr * 0.7), o.lr * 0.22, 0, 0xEFE6D2, { cone: true, s: 4 });
   });
@@ -188,7 +193,10 @@ function build(T, sp, st) {
   var ne = V(ns.x + o.nl * Math.cos(o.na), ns.y + o.nl * Math.sin(o.na), 0);
   if (sp === 'braise' && st >= 3) add(ico(o.br * 0.78, 1), c.B, V(o.bl * 0.55, by + o.br * 0.05, 0), [1, 1.05, 0.92]);
   PART = 1; rig.pivots[1].copy(ns); rig.headR = o.hr;
-  seg(ns, ne, o.br * (sp === 'braise' ? 0.62 : 0.5), o.hr * 0.75, c.B);
+  PART = 16;
+  seg(ns, ne, o.br * (sp === 'braise' ? 0.62 : 0.5), o.hr * 0.75, c.B, { hs: 6 });
+  PART = 1;
+  rig.neck = { a: ns.clone(), b: ne.clone() };
   var hd2 = ne.clone(); var hr2 = o.hr;
   add(ico(hr2, 1), c.B, hd2);
   var sn = V(hd2.x + hr2 * 0.85, hd2.y - hr2 * 0.22, 0);
@@ -211,6 +219,7 @@ function build(T, sp, st) {
     }
   }
   var tail0 = V(-o.bl * 0.85, by + o.br * 0.05, 0), tailTip = tail0;
+  rig.tail.push(tail0.clone());
   PART = 2; rig.pivots[2].copy(tail0);
   if (o.tl > 0) {
     var n = 8;
@@ -218,7 +227,7 @@ function build(T, sp, st) {
       var u2 = i2 / n;
       var p2 = V(tail0.x - u2 * o.tl, tail0.y - Math.sin(u2 * Math.PI * 0.7) * 0.25 * o.tl + u2 * u2 * 0.25 * o.tl, Math.sin(u2 * Math.PI) * 0.18 * o.tl);
       var rA = o.tr * (1 - 0.7 * (i2 - 1) / n), rB = o.tr * (1 - 0.7 * u2);
-      seg(tailTip, p2, rA, rB, c.B, { s: 7 }); add(ico(rB, 1), c.B, p2); tailTip = p2;
+      seg(tailTip, p2, rA, rB, c.B, { s: 7 }); add(ico(rB, 1), c.B, p2); tailTip = p2; rig.tail.push(p2.clone());
     }
   }
   PART = 0;
@@ -295,6 +304,7 @@ function build(T, sp, st) {
     }
     PART = 2; rig.pivots[2].set(-o.bl * 0.9, by + o.br * 0.3, 0);
     var tb = V(-o.bl * 0.95, by + o.br * 0.35, 0); var tn = lerp(3, 6, t);
+    rig.tail = [V(-o.bl * 0.8, by + o.br * 0.3, 0), V(tb.x - tn * 0.06, tb.y + tn * 0.04, 0)];
     for (var q2 = 0; q2 < tn; q2++) add(ico(lerp(0.12, 0.2, t), 0), q2 % 2 ? c.L : c.D, V(tb.x - q2 * 0.06, tb.y + Math.sin(q2) * 0.1 + q2 * 0.04, Math.cos(q2 * 2) * 0.12));
   }
   if (sp === 'galet') {

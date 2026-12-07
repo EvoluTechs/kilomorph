@@ -25,8 +25,8 @@ class CompanionScene(
 ) : GlScene {
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
-    private val rig = Rig(model)
-    private val life = Life(rig, model.height, seed)
+    private val skeleton = Skeleton(model)
+    private val life = Life(skeleton, model.height, model.eyeR, seed)
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val m = FloatArray(16)
@@ -93,7 +93,7 @@ class CompanionScene(
         yaw += yawVel * dt
         val walk = (abs(yawVel) / 0.9f).coerceIn(0f, 1f)
         phase += dt * (3f + 6f * walk) * (if (walk > 0.02f) 1f else 0f)
-        val pose = life.update(t, dt, walk, phase)
+        life.update(t, dt, walk, phase)
 
         program.begin(width, height)
         Matrix.perspectiveM(proj, 0, 30f, width.toFloat() / max(1, height), 0.1f, 100f)
@@ -111,14 +111,12 @@ class CompanionScene(
         // Compagnon animé.
         Matrix.setIdentityM(m, 0)
         Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
-        Matrix.translateM(m, 0, 0f, pose.bodyY, 0f)
         Matrix.rotateM(m, 0, yaw * DEG, 0f, 1f, 0f)
-        Matrix.rotateM(m, 0, pose.roll * DEG, 1f, 0f, 0f)
         program.model(m)
-        program.parts(rig.matrices, pose.waveAmp, pose.waveK, pose.wavePhase, rig.kind == 2)
+        program.bones(skeleton.rows)
         mesh.draw(0, model.creatureCount)
         // Île et ombre, immobiles.
-        program.parts(rig.identity)
+        program.bones(skeleton.identityRows)
         Matrix.setIdentityM(m, 0)
         Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
         program.model(m)
@@ -130,12 +128,15 @@ class CompanionScene(
 /**
  * Balade : le compagnon avance sur le chemin, dans le paysage naturel.
  * L'avancement suit l'horloge de l'écran (aucun à-coup) ; à l'arrivée, la caméra tourne
- * doucement pour montrer le compagnon de face.
+ * doucement pour montrer le compagnon de face. Si [evolved] est donné, le compagnon
+ * évolue à l'arrivée : il tourne sur lui-même, un éclair, puis apparaît à son nouveau stade.
  */
 class TrailScene(
     private val trail: KmmModel,
     private val walker: KmmModel,
     private val floating: Boolean,
+    private val evolved: KmmModel? = null,
+    private val evolvedFloating: Boolean = floating,
     private val durationSec: Float = 11f,
     private val delaySec: Float = 0.6f,
 ) : GlScene {
@@ -143,8 +144,16 @@ class TrailScene(
     @Volatile var progress = 0f
         private set
     private val easing = androidx.compose.animation.core.CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
-    private val rig = Rig(walker)
-    private val life = Life(rig, walker.height, 11).also { it.mood = Expression.JOIE }
+    /** Évolution : 0 aucune, 1 en cours (tourbillon), 2 nouveau stade affiché. Lu par l'interface (éclair). */
+    @Volatile var evolution = 0
+        private set
+    private var skeleton = Skeleton(walker)
+    private var life = Life(skeleton, walker.height, walker.eyeR, 11).also { it.mood = Expression.JOIE }
+    private var current = walker
+    private var currentFloating = floating
+    private var spinYaw = 0f
+    private var spinTarget = 0f
+    private var pop = 1f
     private var phase = 0f
     private var lastS = 0f
     private var celebrated = false
@@ -152,6 +161,7 @@ class TrailScene(
     private lateinit var program: GlProgram
     private lateinit var trailMesh: GlMesh
     private lateinit var walkerMesh: GlMesh
+    private var evolvedMesh: GlMesh? = null
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val m = FloatArray(16)
@@ -180,6 +190,7 @@ class TrailScene(
         this.program = program
         trailMesh = GlMesh(trail)
         walkerMesh = GlMesh(walker)
+        evolvedMesh = evolved?.let { GlMesh(it) }
     }
 
     override fun onDraw(timeNanos: Long, width: Int, height: Int) {
@@ -199,7 +210,30 @@ class TrailScene(
         } else if (!celebrated) {
             celebrated = true
             life.mood = Expression.JOIE
-            life.react(Expression.FIER, 2.6f)
+            if (evolved == null) life.react(Expression.FIER, 2.6f) else { evolution = 1; life.react(Expression.SURPRISE, 1.6f, hop = false) }
+        }
+        // Évolution : tourbillon qui accélère, puis nouveau stade qui apparaît en grandissant.
+        if (evolution >= 1 && finishedAt >= 0f) {
+            val e = t - finishedAt
+            if (evolution == 1) {
+                val u = (e / 1.6f).coerceIn(0f, 1f)
+                spinYaw += dt * (2f + 16f * u * u)
+                pop = 1f + 0.15f * u
+                if (u >= 1f && evolved != null) {
+                    evolution = 2
+                    current = evolved
+                    currentFloating = evolvedFloating
+                    skeleton = Skeleton(evolved)
+                    life = Life(skeleton, evolved.height, evolved.eyeR, 12).also { it.mood = Expression.JOIE }
+                    life.react(Expression.FIER, 3f, hopScale = 1.6f)
+                    pop = 0.55f
+                    val turn = 2f * PI.toFloat()
+                    spinTarget = (kotlin.math.ceil(spinYaw / turn) + 1f) * turn
+                }
+            } else {
+                spinYaw += (spinTarget - spinYaw) * (1f - exp(-dt * 3f))
+                pop += (1f - pop) * (1f - exp(-dt * 5f))
+            }
         }
         val orbitTarget = if (walking) 0f else 1f
         orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
@@ -214,15 +248,14 @@ class TrailScene(
         tx /= tl; tz /= tl
 
         // Pas : la phase avance avec la distance parcourue (pattes synchronisées au sol).
-        val scale = 1.4f / max(walker.height, 0.7f)
+        val scale = 1.4f / max(walker.height, 0.7f) * pop
         val ds = abs(s - lastS)
         lastS = s
         val speed = if (dt > 0f) ds / dt else 0f
         val walk = (speed / 1.2f).coerceIn(0f, 1f)
         phase += ds / scale * 5.5f
-        val pose = life.update(t, dt, if (walking && t > delaySec) max(walk, 0.15f) else 0f, phase)
-        val bob = (if (floating) 0.35f + sin(t * 2.4f) * 0.08f else 0f) + pose.bodyY * scale
-        val roll = pose.roll
+        life.update(t, dt, if (walking && t > delaySec) max(walk, 0.15f) else 0f, phase)
+        val bob = if (currentFloating) 0.35f + sin(t * 2.4f) * 0.08f else 0f
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
         val back = 5.2f
@@ -254,28 +287,30 @@ class TrailScene(
         program.fog(20f, 260f, 0.72f, 0.83f, 0.906f, 0.933f)
 
         trailMesh.bind()
-        program.parts(rig.identity)
+        program.bones(skeleton.identityRows)
         Matrix.setIdentityM(m, 0)
         program.model(m)
         trailMesh.draw(0, trail.count)
 
-        walkerMesh.bind()
-        val yaw = atan2(-tz, tx)
+        val mesh = if (evolution == 2) evolvedMesh ?: walkerMesh else walkerMesh
+        val model = current
+        val sc = 1.4f / max(model.height, 0.7f) * pop
+        mesh.bind()
+        val yaw = atan2(-tz, tx) + spinYaw
         Matrix.setIdentityM(m, 0)
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f + bob, p[2])
         Matrix.rotateM(m, 0, yaw * DEG, 0f, 1f, 0f)
-        Matrix.rotateM(m, 0, roll * DEG, 1f, 0f, 0f)
-        Matrix.scaleM(m, 0, scale, scale, scale)
+        Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
-        program.parts(rig.matrices, pose.waveAmp, pose.waveK, pose.wavePhase, rig.kind == 2)
-        walkerMesh.draw(0, walker.creatureCount)
-        program.parts(rig.identity)
+        program.bones(skeleton.rows)
+        mesh.draw(0, model.creatureCount)
+        program.bones(skeleton.identityRows)
         // Ombre posée au sol, sans le rebond.
         Matrix.setIdentityM(m, 0)
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])
-        Matrix.scaleM(m, 0, scale, scale, scale)
+        Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
-        walkerMesh.draw(walker.shadowStart, walker.shadowCount)
+        mesh.draw(model.shadowStart, model.shadowCount)
     }
 
     private fun at(dist: Float): FloatArray {

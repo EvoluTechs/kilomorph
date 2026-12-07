@@ -204,8 +204,7 @@ class GlProgram {
     val uModel: Int
     val uFog: Int
     val uFogCol: Int
-    val uParts: Int
-    val uWave: Int
+    val uBones: Int
 
     init {
         val vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX)
@@ -216,7 +215,7 @@ class GlProgram {
         GLES20.glBindAttribLocation(id, 0, "aPos")
         GLES20.glBindAttribLocation(id, 1, "aNor")
         GLES20.glBindAttribLocation(id, 2, "aCol")
-        GLES20.glBindAttribLocation(id, 3, "aPart")
+        GLES20.glBindAttribLocation(id, 3, "aSkin")
         GLES20.glLinkProgram(id)
         val ok = IntArray(1)
         GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
@@ -226,15 +225,11 @@ class GlProgram {
         uModel = GLES20.glGetUniformLocation(id, "uModel")
         uFog = GLES20.glGetUniformLocation(id, "uFog")
         uFogCol = GLES20.glGetUniformLocation(id, "uFogCol")
-        uParts = GLES20.glGetUniformLocation(id, "uParts")
-        uWave = GLES20.glGetUniformLocation(id, "uWave")
+        uBones = GLES20.glGetUniformLocation(id, "uBones")
     }
 
-    /** Matrices des 16 parties animables (voir [Rig]) et ondulation du corps (serpent). */
-    fun parts(matrices: FloatArray, waveAmp: Float = 0f, waveK: Float = 0f, wavePhase: Float = 0f, wave: Boolean = false) {
-        GLES20.glUniformMatrix4fv(uParts, 16, false, matrices, 0)
-        GLES20.glUniform4f(uWave, waveAmp, waveK, wavePhase, if (wave) 1f else 0f)
-    }
+    /** Os du squelette (3 lignes par os, voir [Skeleton.rows]). */
+    fun bones(rows: FloatArray) = GLES20.glUniform4fv(uBones, MAX_BONES * 3, rows, 0)
 
     /** Prépare une image : fond transparent, profondeur, mélange prémultiplié. */
     fun begin(width: Int, height: Int) {
@@ -277,27 +272,27 @@ class GlProgram {
 uniform mat4 uProj;
 uniform mat4 uView;
 uniform mat4 uModel;
-uniform mat4 uParts[16];
-uniform vec4 uWave;
+uniform vec4 uBones[90];
 attribute vec3 aPos;
 attribute vec3 aNor;
 attribute vec4 aCol;
-attribute float aPart;
+attribute vec4 aSkin;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vDist;
+vec3 bone(int b, vec4 p) {
+  return vec3(dot(uBones[b * 3], p), dot(uBones[b * 3 + 1], p), dot(uBones[b * 3 + 2], p));
+}
 void main() {
-  int k = int(aPart + 0.5);
-  mat4 P = uParts[k];
-  vec3 pos = aPos;
-  if (uWave.w > 0.5 && k == 0) {
-    float s = sin(uWave.z + pos.x * uWave.y);
-    pos.z += uWave.x * s;
-    pos.y += uWave.x * 0.35 * cos(uWave.z * 0.5 + pos.x * uWave.y * 0.5);
-  }
-  vec4 w = uModel * (P * vec4(pos, 1.0));
-  vec4 v = uView * w;
-  vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * (mat3(P[0].xyz, P[1].xyz, P[2].xyz) * aNor);
+  int b0 = int(aSkin.x + 0.5);
+  int b1 = int(aSkin.y + 0.5);
+  float w = aSkin.z / 255.0;
+  vec4 p = vec4(aPos, 1.0);
+  vec3 pos = bone(b0, p) * w + bone(b1, p) * (1.0 - w);
+  vec4 n4 = vec4(aNor, 0.0);
+  vec3 nor = bone(b0, n4) * w + bone(b1, n4) * (1.0 - w);
+  vec4 v = uView * (uModel * vec4(pos, 1.0));
+  vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * nor;
   vCol = aCol;
   vDist = -v.z;
   gl_Position = uProj * v;
@@ -353,7 +348,7 @@ class GlMesh(val model: KmmModel) {
         GLES20.glEnableVertexAttribArray(2)
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_UNSIGNED_BYTE, true, s, 16)
         GLES20.glEnableVertexAttribArray(3)
-        GLES20.glVertexAttribPointer(3, 1, GLES20.GL_UNSIGNED_BYTE, false, s, 15)
+        GLES20.glVertexAttribPointer(3, 4, GLES20.GL_UNSIGNED_BYTE, false, s, 20)
     }
 
     fun draw(first: Int, count: Int) {

@@ -94,6 +94,11 @@ fun ProfileScreen(state: AppState) {
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Nouvelle course", style = MaterialTheme.typography.titleMedium)
             DemoRunButton(state, Modifier.fillMaxWidth())
+            state.kmToNextStage?.let { need ->
+                OutlineButton("Simuler une évolution (course de ${Fmt.km(kotlin.math.ceil((need + 0.5) * 10.0) / 10.0)})") {
+                    state.detectDemoEvolution(ctx)
+                }
+            }
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

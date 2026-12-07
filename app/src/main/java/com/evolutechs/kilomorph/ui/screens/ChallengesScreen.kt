@@ -71,7 +71,7 @@ fun ChallengesScreen(state: AppState, goTo: (Int) -> Unit) {
             else "Découverte : objectifs doux, en nombre de sorties, pour prendre l’habitude.",
             style = MaterialTheme.typography.bodyMedium.merge(shadowed),
         )
-        Demo.challenges(tab, perf).forEach { c ->
+        Demo.challenges(tab, perf, state.weekKm).forEach { c ->
             KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {

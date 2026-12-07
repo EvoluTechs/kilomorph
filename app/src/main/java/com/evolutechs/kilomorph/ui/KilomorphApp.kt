@@ -87,7 +87,7 @@ fun KilomorphApp(state: AppState) {
         if (run != null && species != null) shown = species to run
         AnimatedVisibility(run != null && species != null, enter = fadeIn(tween(500)), exit = fadeOut(tween(400))) {
             shown?.let { (sp, r) ->
-                key(r) { WalkScreen(sp, r, state.newBadges, onClose = { state.closeWalk(); state.clearNewBadges() }) }
+                key(r) { WalkScreen(sp, r, state.newBadges, state.performanceMode, onClose = { state.closeWalk(); state.clearNewBadges() }) }
             }
         }
     }

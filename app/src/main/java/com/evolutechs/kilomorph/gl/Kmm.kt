@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Modèle 3D au format KMM3, exporté depuis les créatures three.js des pré-visuels
+ * Modèle 3D au format KMM4 (avec squelette articulé), exporté depuis les créatures three.js des pré-visuels
  * (voir tools/companion-render/export.js). Sommets : position, normale, couleur sRGB, émissif.
  * Ordre : compagnon [0, creatureCount), décor, puis ombre au sol (shadowCount derniers sommets).
  */
@@ -22,8 +22,12 @@ class KmmModel(
     val kind: Int,
     val eyeR: Float,
     val headR: Float,
-    /** 16 pivots (x, y, z) des parties animables. */
-    val pivots: FloatArray,
+    val boneCount: Int,
+    val boneParent: IntArray,
+    val boneRole: IntArray,
+    val boneRank: IntArray,
+    /** Pivot (x, y, z) de chaque os, au repos. */
+    val bonePivot: FloatArray,
     /** Points du chemin (x, y, z) pour le paysage de la balade. */
     val path: FloatArray,
 ) {
@@ -32,8 +36,8 @@ class KmmModel(
     val shadowStart: Int get() = count - shadowCount
 
     companion object {
-        const val STRIDE = 20
-        private const val MAGIC = 0x334D4D4B
+        const val STRIDE = 24
+        private const val MAGIC = 0x344D4D4B
 
         fun parse(bytes: ByteArray): KmmModel {
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -47,13 +51,19 @@ class KmmModel(
             val kind = b.int
             val eyeR = b.float
             val headR = b.float
-            val pivots = FloatArray(48) { b.float }
+            val nb = b.int
+            require(nb <= MAX_BONES) { "Trop d'os" }
+            val parent = IntArray(nb); val role = IntArray(nb); val rank = IntArray(nb); val piv = FloatArray(nb * 3)
+            for (i in 0 until nb) {
+                parent[i] = b.int; role[i] = b.int; rank[i] = b.int
+                piv[i * 3] = b.float; piv[i * 3 + 1] = b.float; piv[i * 3 + 2] = b.float
+            }
             val np = b.int
             val path = FloatArray(np * 3) { b.float }
             val verts = ByteBuffer.allocateDirect(count * STRIDE).order(ByteOrder.nativeOrder())
             verts.put(bytes, b.position(), count * STRIDE)
             verts.position(0)
-            return KmmModel(verts, count, creature, shadow, lookY, dist, height, kind, eyeR, headR, pivots, path)
+            return KmmModel(verts, count, creature, shadow, lookY, dist, height, kind, eyeR, headR, nb, parent, role, rank, piv, path)
         }
     }
 }

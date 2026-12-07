@@ -135,9 +135,10 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Text("Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Toi 23,4 km", style = MaterialTheme.typography.labelMedium)
-                ProgressBar(0.54f, "Duel : 54 % pour toi", Modifier.weight(1f), track = Km.Line2)
-                Text("19,8 km Malik", style = MaterialTheme.typography.bodySmall)
+                val share = (state.weekKm / (state.weekKm + Demo.MALIK_KM)).toFloat()
+                Text("Toi ${Fmt.km(state.weekKm)}", style = MaterialTheme.typography.labelMedium)
+                ProgressBar(share, "Duel : ${(share * 100).toInt()} % pour toi", Modifier.weight(1f), track = Km.Line2)
+                Text("${Fmt.km(Demo.MALIK_KM)} Malik", style = MaterialTheme.typography.bodySmall)
             }
         }
         DemoRunButton(state, Modifier.fillMaxWidth())

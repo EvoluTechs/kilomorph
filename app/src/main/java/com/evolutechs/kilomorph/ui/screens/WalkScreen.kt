@@ -1,6 +1,16 @@
 package com.evolutechs.kilomorph.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.alpha
+import com.evolutechs.kilomorph.data.RecapLine
+import com.evolutechs.kilomorph.data.RunRecap
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -72,45 +82,69 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val WALK_MS = 11_000
+
+private class Models3D(val trail: KmmModel, val before: KmmModel, val after: KmmModel?)
 private val walkEasing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
 
 /**
  * Balade 3D après une nouvelle course : le compagnon avance sur un chemin, dans un
  * paysage naturel (collines, lac, forêt, montagnes), jusqu'à l'arche d'arrivée.
+ * À l'arrivée : évolution mise en scène si le stade change, puis le récapitulatif
+ * de ce que la course a débloqué (XP et niveau, évolution, défis, badges).
  */
 @Composable
-fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: () -> Unit) {
+fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boolean, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
-    val kmAfter = run.kmBefore + run.km
-    val levelBefore = Progression.levelForKm(run.kmBefore)
-    val levelAfter = Progression.levelForKm(kmAfter)
-    val stage = Progression.stageForLevel(levelAfter)
+    val recap = remember(run, perf) { RunRecap(run, perf) }
     val use3D = !Gl3D.failed
 
-    val models by produceState<Pair<KmmModel, KmmModel>?>(null, species, stage, use3D) {
+    val models by produceState<Models3D?>(null, species, recap.stageBefore, recap.stageAfter, use3D) {
         if (!use3D) return@produceState
         value = withContext(Dispatchers.IO) {
-            runCatching { Models.load(ctx, "trail") to Models.load(ctx, "${species.id}_$stage") }.getOrNull()
+            runCatching {
+                Models3D(
+                    Models.load(ctx, "trail"),
+                    Models.load(ctx, "${species.id}_${recap.stageBefore}"),
+                    if (recap.evolved) Models.load(ctx, "${species.id}_${recap.stageAfter}") else null,
+                )
+            }.getOrNull()
         }
         if (value == null) Gl3D.failed = true
     }
     var replay by remember { mutableIntStateOf(0) }
     val scene = remember(models, replay) {
-        models?.let { (trail, walker) -> TrailScene(trail, walker, floating = species == Species.BRISE && stage > 1) }
+        models?.let {
+            TrailScene(
+                it.trail, it.before,
+                floating = species == Species.BRISE && recap.stageBefore > 1,
+                evolved = it.after,
+                evolvedFloating = species == Species.BRISE && recap.stageAfter > 1,
+            )
+        }
     }
     // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
     var p by remember(replay) { mutableFloatStateOf(0f) }
+    var evolution by remember(replay) { mutableIntStateOf(0) }
     LaunchedEffect(scene, replay, use3D) {
         if (use3D) {
             val sc = scene ?: return@LaunchedEffect
-            while (p < 1f) withFrameNanos { p = sc.progress }
+            while (p < 1f || (recap.evolved && evolution < 2)) withFrameNanos { p = sc.progress; evolution = sc.evolution }
         } else {
             val anim = Animatable(0f)
             anim.animateTo(1f, tween(WALK_MS, delayMillis = 600, easing = walkEasing)) { p = value }
+            evolution = if (recap.evolved) 2 else 0
         }
     }
-    val done = p >= 1f
+    val done = p >= 1f && (!recap.evolved || evolution == 2)
+    // Éclair blanc au moment de l'évolution.
+    val flash = remember(replay) { Animatable(0f) }
+    LaunchedEffect(evolution) {
+        if (evolution == 2) {
+            flash.snapTo(0.95f)
+            flash.animateTo(0f, tween(900, easing = FastOutSlowInEasing))
+        }
+    }
 
     Box(
         Modifier
@@ -124,8 +158,12 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: 
             }
         } else {
             Landscape({ p * 2f }, listOf(Moment.AUBE, Moment.JOUR, Moment.SOIR), Modifier.fillMaxWidth().height(420.dp))
-            CompanionStill(species, stage, bob = true, modifier = Modifier.align(Alignment.Center).size(220.dp))
+            CompanionStill(
+                species, if (evolution == 2) recap.stageAfter else recap.stageBefore, bob = true,
+                modifier = Modifier.align(Alignment.Center).size(220.dp),
+            )
         }
+        if (flash.value > 0.01f) Box(Modifier.fillMaxSize().alpha(flash.value).background(Color.White))
 
         // En-tête.
         Row(
@@ -138,6 +176,12 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: 
                     "Sortie de ${Fmt.km(run.km)}",
                     style = MaterialTheme.typography.headlineMedium.copy(color = Km.Bg, fontWeight = FontWeight.Bold),
                 )
+                if (p >= 1f && recap.evolved && evolution < 2) {
+                    Text(
+                        "Quoi ? ${species.label} évolue !",
+                        style = MaterialTheme.typography.titleMedium.copy(color = Km.Bg, fontWeight = FontWeight.Bold),
+                    )
+                }
             }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(Km.Glass).clickable(role = Role.Button, onClick = onClose),
@@ -145,7 +189,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: 
             ) { Text("✕", style = MaterialTheme.typography.titleMedium) }
         }
 
-        // Compteur et arrivée.
+        // Compteur pendant la balade, puis récapitulatif.
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -154,51 +198,105 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: 
                 .padding(16.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Km.Glass)
+                .heightIn(max = 470.dp)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    Fmt.km(run.km * p),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f),
-                )
+                Text(Fmt.km(run.km * p), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 Text(
                     "+${Fmt.int((run.xp * p).toInt())} XP",
                     style = MaterialTheme.typography.titleLarge.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
                 )
             }
-            ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
-            AnimatedVisibility(done, enter = fadeIn() + slideInVertically { it / 3 }) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Arrivée ! ${species.label} a gagné ${Fmt.int(run.xp)} XP.", style = MaterialTheme.typography.titleMedium)
-                    val next = Progression.kmForLevel(levelAfter + 1) - kmAfter
-                    Text(
-                        if (levelAfter > levelBefore) "Niveau ${levelAfter} atteint ! Encore ${Fmt.km(next)} avant le niveau ${levelAfter + 1}."
-                        else "Niveau ${levelAfter} · encore ${Fmt.km(next)} avant le niveau ${levelAfter + 1}.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    newBadges.forEach { b ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Selected).padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            BadgeMedal(b, unlocked = true, size = 52.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text("Nouveau badge !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
-                                Text(b.title, style = MaterialTheme.typography.titleMedium)
-                                Text(b.rule, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlineButton("Revoir") { replay++ }
-                        PrimaryButton("Continuer", Modifier.weight(1f), onClick = onClose)
+            if (!done) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
+            AnimatedVisibility(done, enter = fadeIn() + slideInVertically { it / 4 }) {
+                Recap(species, recap, newBadges, onReplay = { replay++ }, onClose = onClose)
+            }
+        }
+    }
+}
+
+/** Récapitulatif d'arrivée, dont les lignes apparaissent l'une après l'autre. */
+@Composable
+private fun Recap(species: Species, recap: RunRecap, newBadges: List<Badge>, onReplay: () -> Unit, onClose: () -> Unit) {
+    var shown by remember { mutableIntStateOf(0) }
+    val total = 2 + (if (recap.evolved) 1 else 0) + recap.challenges.size + newBadges.size
+    LaunchedEffect(Unit) {
+        while (shown < total) { delay(380); shown++ }
+    }
+    var level by remember { mutableStateOf(recap.levelProgressBefore) }
+    LaunchedEffect(Unit) { delay(300); level = recap.levelProgressAfter }
+    val levelAnim by animateFloatAsState(level, tween(1200, easing = FastOutSlowInEasing), label = "niveau")
+    var i = 0
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Ce que ta course a débloqué", style = MaterialTheme.typography.titleMedium)
+        // Niveau.
+        Reveal(shown > i++) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (recap.levelAfter > recap.levelBefore) "Niveau ${recap.levelBefore} → ${recap.levelAfter} !" else "Niveau ${recap.levelAfter}",
+                    style = MaterialTheme.typography.titleSmall.copy(color = if (recap.levelAfter > recap.levelBefore) Km.Lime else Km.Text),
+                )
+                ProgressBar(levelAnim, "Progression vers le niveau ${recap.levelAfter + 1}", height = 8.dp, track = Km.Line2)
+                Text("Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        // Évolution.
+        if (recap.evolved) Reveal(shown > i++) {
+            RecapRow(
+                RecapLine(
+                    "Évolution : ${Progression.stageNames[recap.stageBefore - 1]} → ${Progression.stageNames[recap.stageAfter - 1]}",
+                    "${species.label} passe au stade ${recap.stageAfter} sur 7. ${species.descriptions[recap.stageAfter - 1]}",
+                    true,
+                ),
+            )
+        }
+        // Défis.
+        recap.challenges.forEach { line -> Reveal(shown > i++) { RecapRow(line) } }
+        // Badges.
+        newBadges.forEach { b ->
+            Reveal(shown > i++) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Selected).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    BadgeMedal(b, unlocked = true, size = 52.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text("Nouveau badge !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                        Text(b.title, style = MaterialTheme.typography.titleMedium)
+                        Text(b.rule, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
+        }
+        Reveal(shown > i) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlineButton("Revoir") { onReplay() }
+                PrimaryButton("Continuer", Modifier.weight(1f), onClick = onClose)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible, enter = fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 3 }) { content() }
+}
+
+@Composable
+private fun RecapRow(line: RecapLine) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (line.up) Km.Selected else Km.Card2).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(if (line.up) Km.Lime else Km.Line2))
+        Column(Modifier.weight(1f)) {
+            Text(line.title, style = MaterialTheme.typography.titleSmall)
+            Text(line.detail, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
