@@ -110,7 +110,10 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 ProgressBar(Progression.levelProgress(state.totalKm), "Progression vers le niveau ${level + 1}", height = 10.dp)
                 Row(Modifier.fillMaxWidth()) {
                     Text("${Fmt.km(state.totalKm)} au total", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                    Text("Niveau ${level + 1} à ${Fmt.km(nextKm)}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (level >= Progression.MAX_LEVEL) "Niveau maximum" else "Niveau ${level + 1} à ${Fmt.km(nextKm)}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
         }

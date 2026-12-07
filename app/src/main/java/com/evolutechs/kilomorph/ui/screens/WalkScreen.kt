@@ -279,7 +279,11 @@ private fun Recap(
                     if (levelUp) Text("Niveau supérieur !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 }
                 ProgressBar(levelAnim, "Progression vers le niveau ${recap.levelAfter + 1}", height = 8.dp, track = Km.Line2)
-                Text("Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (recap.levelAfter >= Progression.MAX_LEVEL) "Niveau maximum atteint !"
+                    else "Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         // Grand Voyage.
