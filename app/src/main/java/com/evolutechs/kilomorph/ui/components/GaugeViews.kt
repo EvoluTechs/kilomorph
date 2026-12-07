@@ -5,6 +5,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +46,45 @@ fun GaugeKind.display(r: RunMetrics): String = when (this) {
     GaugeKind.DISTANCE -> Fmt.km(r.km)
     GaugeKind.DENIVELE -> "D+ ${r.elevation} m"
     GaugeKind.ALLURE -> Fmt.pace(r.paceSec)
+}
+
+/** Libellé court, pour les jauges verticales de l'accueil. */
+val GaugeKind.short: String
+    get() = when (this) {
+        GaugeKind.DISTANCE -> "Km"
+        GaugeKind.DENIVELE -> "D+"
+        GaugeKind.ALLURE -> "Allure"
+    }
+
+/**
+ * Les trois jauges en colonnes verticales (accueil, à droite du compagnon) : pourcentage en
+ * haut, barre qui se remplit par le bas, libellé court en dessous.
+ */
+@Composable
+fun VerticalGauges(gauges: Gauges, height: Dp, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        GaugeKind.entries.forEach { k ->
+            val value = gauges[k]
+            val shown by animateFloatAsState(value / 100f, tween(1100, easing = FastOutSlowInEasing), label = k.name)
+            Column(
+                Modifier.semantics(mergeDescendants = true) { contentDescription = "${k.label} : $value %" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "${(shown * 100).toInt()}",
+                    style = MaterialTheme.typography.labelLarge.copy(color = k.color, fontWeight = FontWeight.Bold),
+                )
+                Box(
+                    Modifier.width(18.dp).height(height).clip(RoundedCornerShape(9.dp)).background(Km.Line2),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(shown.coerceIn(0f, 1f)).clip(RoundedCornerShape(9.dp)).background(k.color))
+                }
+                Text(k.short, style = MaterialTheme.typography.labelSmall.copy(color = Km.Text))
+            }
+        }
+    }
 }
 
 /** Humeur de fond du compagnon selon sa forme moyenne. */

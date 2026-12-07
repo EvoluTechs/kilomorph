@@ -38,3 +38,45 @@ jobs:
             --target "$GITHUB_SHA" --prerelease \
             --title "Kilomorph – version de test" \
             --notes "APK de test construit depuis la branche ${GITHUB_REF_NAME} (${GITHUB_SHA::7}). Ouvrir kilomorph.apk sur le téléphone pour l'installer."
+
+  # Version alpha (Play Console, test interne) : AAB + APK signés avec la clé d'envoi.
+  alpha:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && (github.ref_name == 'v1-app' || github.ref_name == 'main')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Clé d'envoi Play
+        env:
+          KEYSTORE_B64: ${{ secrets.KILOMORPH_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "KILOMORPH_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          else
+            echo "Pas de clé d'envoi : la version alpha sera signée avec la clé de test."
+          fi
+      - name: Build release (AAB + APK)
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          KILOMORPH_UPLOAD_STORE_PASSWORD: ${{ secrets.KILOMORPH_UPLOAD_STORE_PASSWORD }}
+          KILOMORPH_UPLOAD_KEY_ALIAS: ${{ secrets.KILOMORPH_UPLOAD_KEY_ALIAS }}
+          KILOMORPH_UPLOAD_KEY_PASSWORD: ${{ secrets.KILOMORPH_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease assembleRelease --stacktrace
+      - name: Publier l'alpha (Release « alpha-latest »)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/bundle/release/app-release.aab kilomorph-alpha.aab
+          cp app/build/outputs/apk/release/app-release.apk kilomorph-alpha.apk
+          V=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
+          gh release delete alpha-latest --yes --cleanup-tag || true
+          gh release create alpha-latest kilomorph-alpha.aab kilomorph-alpha.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Kilomorph $V (alpha)" \
+            --notes "AAB à envoyer sur la Play Console (test interne) et APK de la même version, construits depuis ${GITHUB_REF_NAME} (${GITHUB_SHA::7})."
+

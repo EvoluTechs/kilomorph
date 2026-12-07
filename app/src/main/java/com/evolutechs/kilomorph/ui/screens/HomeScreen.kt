@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,8 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.data.Fmt
-import com.evolutechs.kilomorph.data.GaugeKind
-import com.evolutechs.kilomorph.ui.components.GaugeRow
+import com.evolutechs.kilomorph.ui.components.VerticalGauges
 import com.evolutechs.kilomorph.ui.components.moodFor
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.StravaStatus
@@ -82,7 +82,27 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Pill("${species.element} · forme ${gauges.average} %", species.accent)
                 Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
             }
-            Companion3D(species, 210.dp, mood = moodFor(gauges), look = state.look, onTap = { talking = !talking })
+            // Le compagnon en grand, ses trois jauges de forme juste à sa droite.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val side = minOf(300.dp, maxWidth - 112.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Companion3D(species, side, mood = moodFor(gauges), look = state.look, onTap = { talking = !talking })
+                    Spacer(Modifier.weight(1f))
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Km.Glass)
+                            .clickable(role = Role.Button, onClickLabel = "Voir la forme du compagnon") { goTo(2) }
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Forme", style = MaterialTheme.typography.labelMedium.copy(color = Km.Muted))
+                        VerticalGauges(gauges, height = side * 0.5f)
+                        Text("${gauges.average} %", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+                    }
+                }
+            }
             AnimatedVisibility(talking, enter = fadeIn(), exit = fadeOut()) {
                 Text(
                     when {
@@ -133,19 +153,6 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             Text(
                 if (next != null) "Prochain biome : ${next.label}, dans ${Fmt.km(spot.toNextBiome)}."
                 else "Dernier biome : le sommet du monde est à ${Fmt.km(spot.toNextBiome)}.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(2) }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Forme de ${species.label}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("Détails", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
-            }
-            GaugeKind.entries.forEach { k -> GaugeRow(k, gauges[k]) }
-            Text(
-                if (state.demoRuns.size < 2) "Les jauges bougent dès ta 2e course : mieux que la précédente, elles montent ; moins bien, elles baissent."
-                else "Comparées à ta course précédente : km, dénivelé et allure.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
