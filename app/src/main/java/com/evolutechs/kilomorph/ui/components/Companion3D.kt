@@ -33,6 +33,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.gl.CompanionScene
+import com.evolutechs.kilomorph.gl.Expression
 import com.evolutechs.kilomorph.gl.GlView
 import com.evolutechs.kilomorph.gl.KmmModel
 import com.evolutechs.kilomorph.gl.Models
@@ -63,8 +64,9 @@ internal object Gl3D {
 }
 
 /**
- * Compagnon en vraie 3D temps réel (OpenGL ES), sur son île, qui tourne en continu.
- * Glisser horizontalement le fait tourner. Si la 3D n'est pas disponible sur le
+ * Compagnon vivant en vraie 3D temps réel (OpenGL ES), sur son île : il respire,
+ * cligne des yeux, change d'expression et se retourne en marchant. Un appui le fait
+ * réagir ; glisser horizontalement fait tourner l'île. Si la 3D n'est pas disponible sur le
  * téléphone, ou pour une vignette fixe ([spin] = false), une vue pré-calculée est affichée.
  */
 @Composable
@@ -74,6 +76,7 @@ fun Companion3D(
     size: Dp,
     modifier: Modifier = Modifier,
     spin: Boolean = true,
+    mood: Expression = Expression.NEUTRE,
     onTap: (() -> Unit)? = null,
 ) {
     val label = "${species.label}, stade $stage sur 7 : ${Progression.stageNames[stage - 1]}"
@@ -86,7 +89,8 @@ fun Companion3D(
             if (value == null) Gl3D.failed = true
         }
     }
-    val scene = remember(model) { model?.let { CompanionScene(it, floating = species == Species.BRISE, spin = true) } }
+    val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + stage) } }
+    LaunchedEffect(scene, mood) { scene?.mood = mood }
 
     Box(modifier.size(size).semantics { contentDescription = label }) {
         if (use3D) {
@@ -103,7 +107,7 @@ fun Companion3D(
         Box(
             Modifier
                 .matchParentSize()
-                .pointerInput(onTap) { detectTapGestures { onTap?.invoke() } }
+                .pointerInput(onTap, scene) { detectTapGestures { scene?.poke(); onTap?.invoke() } }
                 .pointerInput(scene) {
                     detectHorizontalDragGestures { change, dx ->
                         change.consume()

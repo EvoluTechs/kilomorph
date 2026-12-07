@@ -15,9 +15,15 @@ function build(T, sp, st) {
   }
   var g = new T.Group();
   var body = new T.Group(); g.add(body);
+  // Parties animables (index de « bone » par sommet, voir export.js) :
+  // 0 corps, 1 tête, 2 queue, 3-6 pattes, 7-8 ailes, 9-10 yeux, 11-12 pupilles, 13 bouche, 14-15 sourcils.
+  var PART = 0;
+  var rig = { kind: st <= 1 ? 0 : (sp === 'brise' ? 2 : 1), pivots: [], eyeR: 0.1, headR: 0.3 };
+  for (var pi = 0; pi < 16; pi++) rig.pivots.push(new T.Vector3());
   function V(x, y, z) { return new T.Vector3(x, y, z); }
   function add(geo, col, pos, scl, em, parent) {
     var m = new T.Mesh(geo, M(col, em));
+    m.userData.part = PART;
     if (pos) m.position.copy(pos);
     if (scl) m.scale.set(scl[0], scl[1], scl[2]);
     (parent || body).add(m); return m;
@@ -29,18 +35,36 @@ function build(T, sp, st) {
     var geo = opt.cone ? new T.ConeGeometry(r1, len, opt.s || 5) : new T.CylinderGeometry(r2, r1, len, opt.s || 6);
     if (opt.flat) geo.scale(1, 1, opt.flat);
     var m = new T.Mesh(geo, M(col, opt.em));
+    m.userData.part = PART;
     m.position.copy(a).addScaledVector(dir, 0.5);
     m.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
     if (opt.twist) m.rotateY(opt.twist);
     (opt.parent || body).add(m); return m;
   }
-  function eyes(p, r, zoff, slit, glow) {
-    [-1, 1].forEach(function (s) {
+  function eyes(p, r, zoff, slit, glow, browCol) {
+    var keep = PART;
+    rig.eyeR = r;
+    [-1, 1].forEach(function (s, k) {
       var e = V(p.x, p.y, p.z + s * zoff);
+      PART = 9 + k; rig.pivots[9 + k].copy(e);
       add(ico(r, 1), glow ? c.A : 0xFFFFFF, e, null, glow ? 0.9 : 0);
       var pp = V(e.x + r * 0.55, e.y + r * 0.05, e.z + s * r * 0.45);
+      PART = 11 + k; rig.pivots[11 + k].copy(e);
       add(ico(r * 0.62, 1), 0x10131C, pp, slit ? [0.45, 1.1, 0.6] : [0.8, 0.9, 0.8]);
+      if (browCol != null) {
+        PART = 14 + k;
+        var bc = V(e.x + r * 0.15, e.y + r * 1.12, e.z + s * r * 0.25);
+        rig.pivots[14 + k].copy(bc);
+        add(new T.BoxGeometry(r * 1.35, r * 0.26, r * 0.32), browCol, bc);
+      }
     });
+    PART = keep;
+  }
+  function mouth(p, rx, ry, rz) {
+    var keep = PART; PART = 13; rig.pivots[13].copy(p);
+    add(ico(1, 1), 0x3A1216, p, [rx, ry, rz]);
+    add(ico(1, 0), 0xE0707A, V(p.x - rx * 0.15, p.y - ry * 0.35, p.z), [rx * 0.6, ry * 0.45, rz * 0.6]);
+    PART = keep;
   }
   function fan(S, tips, col, boneCol) {
     var pos = [];
@@ -53,7 +77,7 @@ function build(T, sp, st) {
     var geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
-    body.add(new T.Mesh(geo, M(col)));
+    var fm = new T.Mesh(geo, M(col)); fm.userData.part = PART; body.add(fm);
     if (boneCol != null) tips.forEach(function (t) { seg(S, t, 0.035, 0.015, boneCol); });
   }
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -81,7 +105,7 @@ function build(T, sp, st) {
     if (sp === 'braise') add(ico(0.1, 0), c.A, V(0, 1.25, 0), null, 0.6);
     if (sp === 'brise') add(new T.ConeGeometry(0.06, 0.3, 4), c.L, V(-0.05, 1.32, 0), [1, 1, 0.3]);
     info.top = 1.4; info.wide = 0.7;
-    return { group: g, info: info };
+    return { group: g, info: info, rig: rig };
   }
 
   if (sp === 'brise') {
@@ -97,19 +121,24 @@ function build(T, sp, st) {
       add(ico(r * 0.8, 1), c.L, V(p.x, p.y - r * 0.35, p.z));
     });
     var hd = pts[0].clone().add(V(0.08, 0.12, 0)); var hr = R * lerp(1.5, 1.15, t);
+    PART = 1; rig.pivots[1].copy(hd); rig.headR = hr;
+    rig.pivots[0].set(pts[13].x, pts[13].y, 0);
     add(ico(hr, 1), c.B, hd);
     add(ico(hr * 0.7, 1), c.B, V(hd.x + hr * 0.85, hd.y - hr * 0.2, hd.z), [1.4, 0.7, 0.8]);
-    eyes(V(hd.x + hr * 0.45, hd.y + hr * 0.25, hd.z), hr * 0.32, hr * 0.6, t > 0.5, st === 7);
+    eyes(V(hd.x + hr * 0.45, hd.y + hr * 0.25, hd.z), hr * 0.32, hr * 0.6, t > 0.5, st === 7, c.D);
+    mouth(V(hd.x + hr * 1.45, hd.y - hr * 0.42, hd.z), hr * 0.42, hr * 0.2, hr * 0.36);
     var nc = st >= 4 ? 5 : 3, cl = lerp(0.3, 0.9, t);
     for (var k = 0; k < nc; k++) {
       var a = 0.5 + k * 0.32;
       seg(V(hd.x - hr * 0.3, hd.y + hr * 0.6, hd.z), V(hd.x - Math.cos(a) * cl, hd.y + Math.sin(a) * cl * 0.8, hd.z + (k - (nc - 1) / 2) * 0.08), hr * 0.25, 0, k % 2 && st >= 6 ? c.A : c.L, { cone: true, flat: 0.3 });
     }
     if (st >= 4) [-1, 1].forEach(function (s) { seg(V(hd.x + hr * 1.3, hd.y - hr * 0.3, hd.z + s * hr * 0.3), V(hd.x + hr * 0.2, hd.y - cl * 0.7, hd.z + s * cl * 0.5), 0.02, 0.012, c.L); });
+    PART = 0;
     if (st >= 3) {
       var Sw = pts[6]; var W = st >= 5 ? lerp(1.0, 1.9, t) : lerp(0.4, 0.6, t); var sp2 = st >= 5 ? 1 : 0.45;
       [-1, 1].forEach(function (s) {
         var S = V(Sw.x, Sw.y + R * 0.4, Sw.z + s * R * 0.5);
+        PART = s < 0 ? 7 : 8; rig.pivots[PART].copy(S);
         var tips = [];
         for (var f = 0; f < 6; f++) {
           var an = 0.25 + f * 0.27;
@@ -117,12 +146,15 @@ function build(T, sp, st) {
         }
         fan(S, tips, c.L, st >= 6 ? c.A : c.B);
       });
+      PART = 0;
     }
     var tp = pts[N - 1];
+    PART = 2; rig.pivots[2].copy(tp);
     for (var f2 = 0; f2 < 3; f2++) seg(tp, V(tp.x - lerp(0.3, 0.7, t), tp.y + (f2 - 1) * 0.2, tp.z + (f2 - 1) * 0.15), 0.08, 0, c.L, { cone: true, flat: 0.3 });
+    PART = 0;
     if (st === 7) motes(10, 1.9, 1.3);
     info.top = h0 + L * 0.3 + lerp(0.6, 1.4, t); info.wide = L * 0.55;
-    return { group: g, info: info };
+    return { group: g, info: info, rig: rig };
   }
 
   var o;
@@ -130,6 +162,7 @@ function build(T, sp, st) {
   if (sp === 'sylve') o = { bl: lerp(0.55, 0.95, t), br: lerp(0.36, 0.46, t), ll: lerp(0.36, 0.85, t), lr: lerp(0.07, 0.11, t), nl: lerp(0.2, 0.6, t), na: 1.0, hr: lerp(0.38, 0.3, t), sl: lerp(1.1, 1.7, t), tl: 0, tr: 0 };
   if (sp === 'galet') o = { bl: lerp(0.6, 1.2, t), br: lerp(0.42, 0.75, t), ll: lerp(0.16, 0.36, t), lr: lerp(0.13, 0.27, t), nl: lerp(0.12, 0.35, t), na: 0.25, hr: lerp(0.32, 0.4, t), sl: 1.2, tl: lerp(0.3, 0.9, t), tr: lerp(0.13, 0.22, t) };
   var by = o.ll + o.br * 0.75;
+  rig.pivots[0].set(0, by, 0);
   if (sp === 'galet') {
     add(ico(1, 1), c.D, V(0, by - o.br * 0.15, 0), [o.bl * 0.95, o.br * 0.6, o.br * 0.85]);
     var shell = new T.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -143,27 +176,32 @@ function build(T, sp, st) {
     add(ico(1, 1), c.B, V(0, by, 0), [o.bl, o.br, o.br * 0.85]);
     add(ico(1, 1), c.L, V(0.08, by - o.br * 0.28, 0), [o.bl * 0.8, o.br * 0.7, o.br * 0.66]);
   }
-  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) {
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q, li) {
     var x = q[0] * o.bl * 0.55, z = q[1] * o.br * 0.55;
+    PART = 3 + li; rig.pivots[PART].set(x, by - o.br * 0.2, z);
     seg(V(x, by - o.br * 0.2, z), V(x + 0.02, o.lr * 0.6, z), o.lr * 1.15, o.lr, q[1] > 0 ? c.B : c.D);
     add(ico(o.lr * 1.25, 0), c.D, V(x + o.lr * 0.4, o.lr * 0.55, z), [1.4, 0.6, 1.1]);
     if (sp !== 'sylve') for (var cl2 = -1; cl2 <= 1; cl2++) seg(V(x + o.lr * 1.2, o.lr * 0.35, z + cl2 * o.lr * 0.55), V(x + o.lr * 2.0, o.lr * 0.12, z + cl2 * o.lr * 0.7), o.lr * 0.22, 0, 0xEFE6D2, { cone: true, s: 4 });
   });
+  PART = 0;
   var ns = V(o.bl * 0.75, by + o.br * 0.25, 0);
   var ne = V(ns.x + o.nl * Math.cos(o.na), ns.y + o.nl * Math.sin(o.na), 0);
-  seg(ns, ne, o.br * (sp === 'braise' ? 0.62 : 0.5), o.hr * 0.75, c.B);
   if (sp === 'braise' && st >= 3) add(ico(o.br * 0.78, 1), c.B, V(o.bl * 0.55, by + o.br * 0.05, 0), [1, 1.05, 0.92]);
+  PART = 1; rig.pivots[1].copy(ns); rig.headR = o.hr;
+  seg(ns, ne, o.br * (sp === 'braise' ? 0.62 : 0.5), o.hr * 0.75, c.B);
   var hd2 = ne.clone(); var hr2 = o.hr;
   add(ico(hr2, 1), c.B, hd2);
   var sn = V(hd2.x + hr2 * 0.85, hd2.y - hr2 * 0.22, 0);
   add(ico(hr2 * 0.62, 1), sp === 'sylve' ? c.L : c.B, sn, [o.sl, 0.72, 0.85]);
   add(ico(hr2 * 0.12, 0), 0x10131C, V(sn.x + hr2 * 0.62 * o.sl * 0.95, sn.y + hr2 * 0.12, 0));
-  eyes(V(hd2.x + hr2 * 0.42, hd2.y + hr2 * 0.28, 0), hr2 * lerp(0.36, 0.27, t), hr2 * 0.62, sp !== 'sylve' && t > 0.3, st === 7);
-  if (sp !== 'sylve' && t > 0.35) [-1, 1].forEach(function (s) { add(ico(hr2 * 0.3, 0), c.D, V(hd2.x + hr2 * 0.4, hd2.y + hr2 * 0.6, s * hr2 * 0.5), [1.5, 0.45, 0.8]); });
+  eyes(V(hd2.x + hr2 * 0.42, hd2.y + hr2 * 0.28, 0), hr2 * lerp(0.36, 0.27, t), hr2 * 0.62, sp !== 'sylve' && t > 0.3, st === 7, c.D);
+  var snR = hr2 * 0.62;
+  mouth(V(sn.x + snR * o.sl * 0.55, sn.y - snR * 0.72 * 0.55, 0), snR * o.sl * 0.42, snR * 0.2, snR * 0.62);
   if (sp === 'braise' && st >= 4) {
     add(ico(hr2 * 0.5, 1), c.D, V(sn.x - hr2 * 0.05, sn.y - hr2 * 0.38, 0), [o.sl * 1.05, 0.45, 0.8]);
     [-1, 1].forEach(function (s) { seg(V(sn.x + hr2 * 0.35, sn.y - hr2 * 0.22, s * hr2 * 0.32), V(sn.x + hr2 * 0.38, sn.y - hr2 * 0.42, s * hr2 * 0.32), hr2 * 0.07, 0, 0xFFFFFF, { cone: true, s: 4 }); });
   }
+  PART = 0;
   if (sp === 'braise' && st >= 3) {
     var npl = 4 + st;
     for (var pl = 0; pl < npl; pl++) {
@@ -173,6 +211,7 @@ function build(T, sp, st) {
     }
   }
   var tail0 = V(-o.bl * 0.85, by + o.br * 0.05, 0), tailTip = tail0;
+  PART = 2; rig.pivots[2].copy(tail0);
   if (o.tl > 0) {
     var n = 8;
     for (var i2 = 1; i2 <= n; i2++) {
@@ -182,13 +221,16 @@ function build(T, sp, st) {
       seg(tailTip, p2, rA, rB, c.B, { s: 7 }); add(ico(rB, 1), c.B, p2); tailTip = p2;
     }
   }
+  PART = 0;
   var top = hd2.y + hr2;
 
   if (sp === 'braise') {
     var hl = lerp(0.12, 0.6, t);
+    PART = 1;
     [-1, 1].forEach(function (s) {
       seg(V(hd2.x - hr2 * 0.2, hd2.y + hr2 * 0.6, s * hr2 * 0.45), V(hd2.x - hr2 * 0.2 - hl * 0.9, hd2.y + hr2 * 0.6 + hl * 0.55, s * (hr2 * 0.45 + hl * 0.2)), hr2 * 0.2, 0, c.A, { cone: true });
     });
+    PART = 0;
     var ns2 = 3 + st;
     for (var k2 = 0; k2 < ns2; k2++) {
       var u3 = k2 / (ns2 - 1);
@@ -201,6 +243,7 @@ function build(T, sp, st) {
       var spread = st >= 5 ? 1 : 0.3; var W = lerp(0.35, 1.9, t);
       [-1, 1].forEach(function (s) {
         var S = V(o.bl * 0.25, by + o.br * 0.7, s * o.br * 0.45);
+        PART = s < 0 ? 7 : 8; rig.pivots[PART].copy(S);
         fan(S, [
           V(S.x - 0.05 * W, S.y + 0.95 * W * (0.4 + 0.6 * spread), S.z + s * 0.3 * W * spread),
           V(S.x - 0.5 * W, S.y + 0.85 * W * (0.4 + 0.6 * spread), S.z + s * 0.85 * W * spread),
@@ -208,25 +251,31 @@ function build(T, sp, st) {
           V(S.x - 0.75 * W, S.y - 0.05 * W, S.z + s * (0.5 * W * spread + 0.05))
         ], c.D, c.B);
       });
+      PART = 0;
       if (st >= 5) top = Math.max(top, by + o.br * 0.7 + W * 0.95);
     }
+    PART = 2;
     if (st >= 4) seg(tailTip, V(tailTip.x - 0.3, tailTip.y + 0.05, tailTip.z), 0.16, 0, c.D, { cone: true, flat: 0.3, s: 4 });
+    PART = 0;
     if (st >= 6) {
       [[0.55, 0.1, 0.42], [0.35, -0.1, 0.44], [0.75, 0.25, 0.3]].forEach(function (q) { add(ico(0.06, 0), c.A, V(o.bl * q[0], by + q[1], q[2] * o.br / 0.5), [1.6, 0.5, 1], 0.9); });
-      add(ico(0.07, 0), c.A, V(sn.x + hr2 * 0.9, sn.y - 0.05, 0), null, 1.2);
+      PART = 1; add(ico(0.07, 0), c.A, V(sn.x + hr2 * 0.9, sn.y - 0.05, 0), null, 1.2); PART = 0;
     }
   }
   if (sp === 'sylve') {
     var el = lerp(0.32, 0.45, t);
+    PART = 1;
     [-1, 1].forEach(function (s) {
       seg(V(hd2.x - hr2 * 0.2, hd2.y + hr2 * 0.55, s * hr2 * 0.5), V(hd2.x - hr2 * 0.4, hd2.y + hr2 * 0.55 + el, s * (hr2 * 0.5 + el * 0.7)), hr2 * 0.38, 0, c.D, { cone: true, flat: 0.35 });
     });
+    PART = 0;
     if (st >= 3) {
       for (var m2 = 0; m2 < 3 + st; m2++) {
         var a2 = m2 / (3 + st) * Math.PI * 2;
         add(ico(o.br * lerp(0.28, 0.35, t), 0), m2 % 3 ? c.D : c.L, V(ns.x + Math.cos(a2) * 0.05, ns.y + o.br * 0.15 + Math.sin(a2) * o.br * 0.35, Math.sin(a2 * 1.3) * o.br * 0.55));
       }
     }
+    PART = 1;
     if (st >= 4) {
       var al = lerp(0.3, 1.25, t);
       [-1, 1].forEach(function (s) {
@@ -244,10 +293,12 @@ function build(T, sp, st) {
         top = Math.max(top, a3.y + 0.1, t1.y + 0.1);
       });
     }
+    PART = 2; rig.pivots[2].set(-o.bl * 0.9, by + o.br * 0.3, 0);
     var tb = V(-o.bl * 0.95, by + o.br * 0.35, 0); var tn = lerp(3, 6, t);
     for (var q2 = 0; q2 < tn; q2++) add(ico(lerp(0.12, 0.2, t), 0), q2 % 2 ? c.L : c.D, V(tb.x - q2 * 0.06, tb.y + Math.sin(q2) * 0.1 + q2 * 0.04, Math.cos(q2 * 2) * 0.12));
   }
   if (sp === 'galet') {
+    PART = 0;
     var ncr = [0, 0, 1, 2, 3, 4, 6, 8][st];
     for (var k3 = 0; k3 < ncr; k3++) {
       var a4 = k3 * 2.4; var rr = k3 === 0 ? 0 : 0.25 + 0.12 * (k3 % 3);
@@ -256,16 +307,19 @@ function build(T, sp, st) {
       seg(base, V(base.x + Math.cos(a4) * 0.08, base.y + h, base.z + Math.sin(a4) * 0.08), h * 0.22, 0, c.A, { cone: true, s: 4, em: 0.35 });
       top = Math.max(top, base.y + h);
     }
+    PART = 1;
     if (st >= 4) seg(V(sn.x + 0.05, sn.y + hr2 * 0.3, 0), V(sn.x + 0.12, sn.y + hr2 * 0.3 + lerp(0.15, 0.35, t), 0), hr2 * 0.22, 0, c.L, { cone: true, s: 4 });
+    PART = 2;
     if (st >= 4) {
       add(ico(lerp(0.16, 0.3, t), 0), c.D, tailTip);
       for (var k4 = 0; k4 < 4; k4++) { var a5 = k4 * Math.PI / 2; seg(tailTip, V(tailTip.x + Math.cos(a5) * 0.05 - 0.1, tailTip.y + Math.sin(a5) * 0.35, tailTip.z + Math.cos(a5) * 0.3), 0.07, 0, c.L, { cone: true, s: 4 }); }
     }
     top = Math.max(top, by + o.br * 1.05);
   }
+  PART = 0;
   if (st === 7) motes(12, 1.8, 1.4);
   info.top = top; info.wide = o.bl + (o.tl || 0);
-  return { group: g, info: info };
+  return { group: g, info: info, rig: rig };
 }
 
 function decor(T, sp, r) {

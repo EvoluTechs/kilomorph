@@ -15,28 +15,44 @@ import kotlin.math.sqrt
 private const val DEG = (180.0 / PI).toFloat()
 
 /**
- * Compagnon sur son île, qui tourne lentement sur lui-même.
- * [drag] ajoute une rotation au doigt, avec un peu d'inertie.
+ * Compagnon vivant sur son île : il respire, cligne des yeux, regarde autour de lui,
+ * change d'humeur, et se retourne de temps en temps en marchant sur place.
+ * [drag] fait tourner l'île au doigt ; [poke] déclenche une réaction (appui).
  */
 class CompanionScene(
     private val model: KmmModel,
-    private val floating: Boolean,
-    private val spin: Boolean,
+    seed: Int,
 ) : GlScene {
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
+    private val rig = Rig(model)
+    private val life = Life(rig, model.height, seed)
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val m = FloatArray(16)
-    private var angle = 0.35f
+    private val rnd = kotlin.random.Random(seed * 31 + 7)
+    private var angle = 0f
     private var velocity = 0f
+    private var yaw = -1.0f
+    private var yawTarget = -1.0f
+    private var nextTurn = 4f
+    private var phase = 0f
     private var last = 0L
     private var start = 0L
     private val lock = Any()
     private var pendingDrag = 0f
+    @Volatile private var pendingPoke = false
+
+    /** Humeur de fond du compagnon. */
+    var mood: Expression
+        get() = life.mood
+        set(v) { life.mood = v }
 
     /** Rotation demandée au doigt, en radians (appelé depuis le fil principal). */
     fun drag(radians: Float) = synchronized(lock) { pendingDrag += radians }
+
+    /** Le compagnon réagit à un appui. */
+    fun poke() { pendingPoke = true }
 
     override fun onCreated(program: GlProgram) {
         this.program = program
@@ -53,7 +69,26 @@ class CompanionScene(
         angle += d
         if (d == 0f) angle += velocity * dt
         velocity *= exp(-dt * 3.5f)
-        if (spin) angle += dt * (2f * PI.toFloat() / 17f)
+
+        if (pendingPoke) {
+            pendingPoke = false
+            life.react(listOf(Expression.JOIE, Expression.SURPRISE, Expression.FIER, Expression.JOIE)[rnd.nextInt(4)], 2.2f)
+            yawTarget = -1.05f // se tourne vers toi
+        }
+        // De temps en temps, il se retourne pour montrer un autre côté.
+        nextTurn -= dt
+        if (nextTurn <= 0f) {
+            nextTurn = 5f + rnd.nextFloat() * 5f
+            val options = floatArrayOf(-1.05f, -0.45f, 0.35f, -1.6f, -2.3f, 0.9f)
+            var pick = options[rnd.nextInt(options.size)]
+            if (abs(pick - yawTarget) < 0.3f) pick = options[(options.indexOf(pick) + 2) % options.size]
+            yawTarget = pick
+        }
+        val diff = yawTarget - yaw
+        val turning = abs(diff) > 0.03f
+        if (turning) yaw += diff.coerceIn(-1.3f * dt, 1.3f * dt)
+        if (turning) phase += dt * 8f
+        val pose = life.update(t, dt, turning, phase)
 
         program.begin(width, height)
         Matrix.perspectiveM(proj, 0, 30f, width.toFloat() / max(1, height), 0.1f, 100f)
@@ -68,19 +103,22 @@ class CompanionScene(
         program.camera(proj, view)
         program.fog(0f, 0f, 0f)
         mesh.bind()
-        val bob = if (spin) sin(t * 1000f / 600f) * (if (floating) 0.06f else 0.012f) else 0f
-        place(bob)
-        mesh.draw(0, model.creatureCount)
-        place(0f)
-        mesh.draw(model.decorStart, model.decorCount)
-        mesh.draw(model.shadowStart, model.shadowCount)
-    }
-
-    private fun place(y: Float) {
+        // Compagnon animé.
         Matrix.setIdentityM(m, 0)
-        Matrix.translateM(m, 0, 0f, y, 0f)
+        Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
+        Matrix.translateM(m, 0, 0f, pose.bodyY, 0f)
+        Matrix.rotateM(m, 0, yaw * DEG, 0f, 1f, 0f)
+        Matrix.rotateM(m, 0, pose.roll * DEG, 1f, 0f, 0f)
+        program.model(m)
+        program.parts(rig.matrices, pose.waveAmp, pose.waveK, pose.wavePhase, rig.kind == 2)
+        mesh.draw(0, model.creatureCount)
+        // Île et ombre, immobiles.
+        program.parts(rig.identity)
+        Matrix.setIdentityM(m, 0)
         Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
         program.model(m)
+        mesh.draw(model.decorStart, model.decorCount)
+        mesh.draw(model.shadowStart, model.shadowCount)
     }
 }
 
@@ -93,9 +131,13 @@ class TrailScene(
     private val trail: KmmModel,
     private val walker: KmmModel,
     private val floating: Boolean,
-    private val egg: Boolean,
 ) : GlScene {
     @Volatile var progress = 0f
+    private val rig = Rig(walker)
+    private val life = Life(rig, walker.height, 11).also { it.mood = Expression.JOIE }
+    private var phase = 0f
+    private var lastS = 0f
+    private var celebrated = false
 
     private lateinit var program: GlProgram
     private lateinit var trailMesh: GlMesh
@@ -139,6 +181,15 @@ class TrailScene(
         val walking = prog < 1f
         if (!walking && finishedAt < 0f) finishedAt = t
         if (walking) finishedAt = -1f
+        // Humeur : contente au départ, concentrée pendant l'effort, fière à l'arrivée.
+        if (walking) {
+            celebrated = false
+            life.mood = if (prog < 0.04f) Expression.JOIE else if (prog > 0.88f) Expression.FATIGUE else Expression.EFFORT
+        } else if (!celebrated) {
+            celebrated = true
+            life.mood = Expression.JOIE
+            life.react(Expression.FIER, 2.6f)
+        }
         val orbitTarget = if (walking) 0f else 1f
         orbit += (orbitTarget - orbit) * min(1f, dt * 1.2f)
 
@@ -151,16 +202,14 @@ class TrailScene(
         val tl = max(1e-4f, hypot(tx, tz))
         tx /= tl; tz /= tl
 
-        // Pas : petits rebonds et dandinement ; l'œuf sautille, Brise flotte.
-        val stepHz = if (walking) 1.7f else 0.5f
-        val bob = when {
-            floating -> 0.35f + sin(t * 2.4f) * 0.08f
-            egg -> if (walking) abs(sin(t * PI.toFloat() * stepHz)) * 0.35f else 0f
-            walking -> abs(sin(t * PI.toFloat() * stepHz)) * 0.07f
-            else -> sin(t * 1.6f) * 0.015f
-        }
-        val roll = if (walking && !floating) sin(t * PI.toFloat() * stepHz) * 0.07f else 0f
+        // Pas : la phase avance avec la distance parcourue (pattes synchronisées au sol).
         val scale = 1.4f / max(walker.height, 0.7f)
+        val ds = abs(s - lastS)
+        lastS = s
+        phase += if (walking) max(ds / scale * 5.5f, dt * 3f) else 0f
+        val pose = life.update(t, dt, walking, phase)
+        val bob = (if (floating) 0.35f + sin(t * 2.4f) * 0.08f else 0f) + pose.bodyY * scale
+        val roll = pose.roll
 
         // Caméra : derrière et un peu sur le côté, puis vient de face à l'arrivée.
         val back = 5.2f
@@ -192,6 +241,7 @@ class TrailScene(
         program.fog(20f, 260f, 0.72f, 0.83f, 0.906f, 0.933f)
 
         trailMesh.bind()
+        program.parts(rig.identity)
         Matrix.setIdentityM(m, 0)
         program.model(m)
         trailMesh.draw(0, trail.count)
@@ -204,7 +254,9 @@ class TrailScene(
         Matrix.rotateM(m, 0, roll * DEG, 1f, 0f, 0f)
         Matrix.scaleM(m, 0, scale, scale, scale)
         program.model(m)
+        program.parts(rig.matrices, pose.waveAmp, pose.waveK, pose.wavePhase, rig.kind == 2)
         walkerMesh.draw(0, walker.creatureCount)
+        program.parts(rig.identity)
         // Ombre posée au sol, sans le rebond.
         Matrix.setIdentityM(m, 0)
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])

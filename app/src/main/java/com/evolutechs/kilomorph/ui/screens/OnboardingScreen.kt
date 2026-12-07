@@ -43,6 +43,7 @@ import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
+import com.evolutechs.kilomorph.gl.Expression
 import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
@@ -90,7 +91,7 @@ fun OnboardingScreen(state: AppState) {
                                 .padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Companion3D(sp, 2, 110.dp, onTap = { state.chooseSpecies(sp) })
+                            Companion3D(sp, 2, 110.dp, mood = if (sel) Expression.JOIE else Expression.NEUTRE, onTap = { state.chooseSpecies(sp) })
                             Text(sp.label, style = MaterialTheme.typography.titleMedium)
                             Text(sp.element, style = MaterialTheme.typography.labelMedium.copy(color = sp.accent))
                         }

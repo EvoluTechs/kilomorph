@@ -93,7 +93,7 @@ fun WalkScreen(species: Species, run: WalkRun, onClose: () -> Unit) {
     }
     var replay by remember { mutableIntStateOf(0) }
     val scene = remember(models, replay) {
-        models?.let { (trail, walker) -> TrailScene(trail, walker, floating = species == Species.BRISE && stage > 1, egg = stage == 1) }
+        models?.let { (trail, walker) -> TrailScene(trail, walker, floating = species == Species.BRISE && stage > 1) }
     }
     val progress = remember(replay) { Animatable(0f) }
     LaunchedEffect(scene, replay, use3D) {

@@ -204,6 +204,8 @@ class GlProgram {
     val uModel: Int
     val uFog: Int
     val uFogCol: Int
+    val uParts: Int
+    val uWave: Int
 
     init {
         val vs = compile(GLES20.GL_VERTEX_SHADER, VERTEX)
@@ -214,6 +216,7 @@ class GlProgram {
         GLES20.glBindAttribLocation(id, 0, "aPos")
         GLES20.glBindAttribLocation(id, 1, "aNor")
         GLES20.glBindAttribLocation(id, 2, "aCol")
+        GLES20.glBindAttribLocation(id, 3, "aPart")
         GLES20.glLinkProgram(id)
         val ok = IntArray(1)
         GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
@@ -223,6 +226,14 @@ class GlProgram {
         uModel = GLES20.glGetUniformLocation(id, "uModel")
         uFog = GLES20.glGetUniformLocation(id, "uFog")
         uFogCol = GLES20.glGetUniformLocation(id, "uFogCol")
+        uParts = GLES20.glGetUniformLocation(id, "uParts")
+        uWave = GLES20.glGetUniformLocation(id, "uWave")
+    }
+
+    /** Matrices des 16 parties animables (voir [Rig]) et ondulation du corps (serpent). */
+    fun parts(matrices: FloatArray, waveAmp: Float = 0f, waveK: Float = 0f, wavePhase: Float = 0f, wave: Boolean = false) {
+        GLES20.glUniformMatrix4fv(uParts, 16, false, matrices, 0)
+        GLES20.glUniform4f(uWave, waveAmp, waveK, wavePhase, if (wave) 1f else 0f)
     }
 
     /** Prépare une image : fond transparent, profondeur, mélange prémultiplié. */
@@ -266,16 +277,27 @@ class GlProgram {
 uniform mat4 uProj;
 uniform mat4 uView;
 uniform mat4 uModel;
+uniform mat4 uParts[16];
+uniform vec4 uWave;
 attribute vec3 aPos;
 attribute vec3 aNor;
 attribute vec4 aCol;
+attribute float aPart;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vDist;
 void main() {
-  vec4 w = uModel * vec4(aPos, 1.0);
+  int k = int(aPart + 0.5);
+  mat4 P = uParts[k];
+  vec3 pos = aPos;
+  if (uWave.w > 0.5 && k == 0) {
+    float s = sin(uWave.z + pos.x * uWave.y);
+    pos.z += uWave.x * s;
+    pos.y += uWave.x * 0.35 * cos(uWave.z * 0.5 + pos.x * uWave.y * 0.5);
+  }
+  vec4 w = uModel * (P * vec4(pos, 1.0));
   vec4 v = uView * w;
-  vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * aNor;
+  vNor = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * (mat3(P[0].xyz, P[1].xyz, P[2].xyz) * aNor);
   vCol = aCol;
   vDist = -v.z;
   gl_Position = uProj * v;
@@ -330,6 +352,8 @@ class GlMesh(val model: KmmModel) {
         GLES20.glVertexAttribPointer(1, 3, GLES20.GL_BYTE, true, s, 12)
         GLES20.glEnableVertexAttribArray(2)
         GLES20.glVertexAttribPointer(2, 4, GLES20.GL_UNSIGNED_BYTE, true, s, 16)
+        GLES20.glEnableVertexAttribArray(3)
+        GLES20.glVertexAttribPointer(3, 1, GLES20.GL_UNSIGNED_BYTE, false, s, 15)
     }
 
     fun draw(first: Int, count: Int) {

@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Modèle 3D au format KMM2, exporté depuis les créatures three.js des pré-visuels
+ * Modèle 3D au format KMM3, exporté depuis les créatures three.js des pré-visuels
  * (voir tools/companion-render/export.js). Sommets : position, normale, couleur sRGB, émissif.
  * Ordre : compagnon [0, creatureCount), décor, puis ombre au sol (shadowCount derniers sommets).
  */
@@ -18,6 +18,12 @@ class KmmModel(
     val lookY: Float,
     val dist: Float,
     val height: Float,
+    /** Squelette : 0 œuf, 1 quadrupède, 2 serpent (Brise). */
+    val kind: Int,
+    val eyeR: Float,
+    val headR: Float,
+    /** 16 pivots (x, y, z) des parties animables. */
+    val pivots: FloatArray,
     /** Points du chemin (x, y, z) pour le paysage de la balade. */
     val path: FloatArray,
 ) {
@@ -27,7 +33,7 @@ class KmmModel(
 
     companion object {
         const val STRIDE = 20
-        private const val MAGIC = 0x324D4D4B
+        private const val MAGIC = 0x334D4D4B
 
         fun parse(bytes: ByteArray): KmmModel {
             val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -38,12 +44,16 @@ class KmmModel(
             val lookY = b.float
             val dist = b.float
             val height = b.float
+            val kind = b.int
+            val eyeR = b.float
+            val headR = b.float
+            val pivots = FloatArray(48) { b.float }
             val np = b.int
             val path = FloatArray(np * 3) { b.float }
             val verts = ByteBuffer.allocateDirect(count * STRIDE).order(ByteOrder.nativeOrder())
             verts.put(bytes, b.position(), count * STRIDE)
             verts.position(0)
-            return KmmModel(verts, count, creature, shadow, lookY, dist, height, path)
+            return KmmModel(verts, count, creature, shadow, lookY, dist, height, kind, eyeR, headR, pivots, path)
         }
     }
 }
