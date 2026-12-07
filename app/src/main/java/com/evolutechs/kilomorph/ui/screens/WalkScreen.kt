@@ -32,7 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.evolutechs.kilomorph.data.Badge
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.Species
@@ -55,6 +58,7 @@ import com.evolutechs.kilomorph.gl.GlView
 import com.evolutechs.kilomorph.gl.KmmModel
 import com.evolutechs.kilomorph.gl.Models
 import com.evolutechs.kilomorph.gl.TrailScene
+import com.evolutechs.kilomorph.ui.components.BadgeMedal
 import com.evolutechs.kilomorph.ui.components.CompanionStill
 import com.evolutechs.kilomorph.ui.components.Gl3D
 import com.evolutechs.kilomorph.ui.components.Landscape
@@ -75,7 +79,7 @@ private val walkEasing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
  * paysage naturel (collines, lac, forêt, montagnes), jusqu'à l'arche d'arrivée.
  */
 @Composable
-fun WalkScreen(species: Species, run: WalkRun, onClose: () -> Unit) {
+fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val ctx = LocalContext.current
     val kmAfter = run.kmBefore + run.km
@@ -95,13 +99,17 @@ fun WalkScreen(species: Species, run: WalkRun, onClose: () -> Unit) {
     val scene = remember(models, replay) {
         models?.let { (trail, walker) -> TrailScene(trail, walker, floating = species == Species.BRISE && stage > 1) }
     }
-    val progress = remember(replay) { Animatable(0f) }
+    // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
+    var p by remember(replay) { mutableFloatStateOf(0f) }
     LaunchedEffect(scene, replay, use3D) {
-        if (use3D && scene == null) return@LaunchedEffect
-        progress.animateTo(1f, tween(WALK_MS, delayMillis = 600, easing = walkEasing)) { scene?.progress = value }
-        scene?.progress = 1f
+        if (use3D) {
+            val sc = scene ?: return@LaunchedEffect
+            while (p < 1f) withFrameNanos { p = sc.progress }
+        } else {
+            val anim = Animatable(0f)
+            anim.animateTo(1f, tween(WALK_MS, delayMillis = 600, easing = walkEasing)) { p = value }
+        }
     }
-    val p = progress.value
     val done = p >= 1f
 
     Box(
@@ -170,6 +178,20 @@ fun WalkScreen(species: Species, run: WalkRun, onClose: () -> Unit) {
                         else "Niveau ${levelAfter} · encore ${Fmt.km(next)} avant le niveau ${levelAfter + 1}.",
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    newBadges.forEach { b ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Selected).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            BadgeMedal(b, unlocked = true, size = 52.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text("Nouveau badge !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                                Text(b.title, style = MaterialTheme.typography.titleMedium)
+                                Text(b.rule, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlineButton("Revoir") { replay++ }

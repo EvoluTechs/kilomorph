@@ -35,6 +35,7 @@ class CompanionScene(
     private var velocity = 0f
     private var yaw = -1.0f
     private var yawTarget = -1.0f
+    private var yawVel = 0f
     private var nextTurn = 4f
     private var phase = 0f
     private var last = 0L
@@ -85,11 +86,14 @@ class CompanionScene(
             val pick = options[i]
             yawTarget = pick
         }
-        val diff = yawTarget - yaw
-        val turning = abs(diff) > 0.03f
-        if (turning) yaw += diff.coerceIn(-1.3f * dt, 1.3f * dt)
-        if (turning) phase += dt * 8f
-        val pose = life.update(t, dt, turning, phase)
+        // Demi-tour souple (ressort amorti) : il accélère puis ralentit en douceur.
+        val w = 2.4f
+        yawVel += ((yawTarget - yaw) * w * w - 2f * w * yawVel) * dt
+        yawVel = yawVel.coerceIn(-1.6f, 1.6f)
+        yaw += yawVel * dt
+        val walk = (abs(yawVel) / 0.9f).coerceIn(0f, 1f)
+        phase += dt * (3f + 6f * walk) * (if (walk > 0.02f) 1f else 0f)
+        val pose = life.update(t, dt, walk, phase)
 
         program.begin(width, height)
         Matrix.perspectiveM(proj, 0, 30f, width.toFloat() / max(1, height), 0.1f, 100f)
@@ -125,15 +129,20 @@ class CompanionScene(
 
 /**
  * Balade : le compagnon avance sur le chemin, dans le paysage naturel.
- * [progress] (0 à 1) est piloté par l'écran ; à l'arrivée, la caméra tourne
+ * L'avancement suit l'horloge de l'écran (aucun à-coup) ; à l'arrivée, la caméra tourne
  * doucement pour montrer le compagnon de face.
  */
 class TrailScene(
     private val trail: KmmModel,
     private val walker: KmmModel,
     private val floating: Boolean,
+    private val durationSec: Float = 11f,
+    private val delaySec: Float = 0.6f,
 ) : GlScene {
+    /** Avancement de la balade (0 à 1), calculé à chaque image de l'écran ; lu par l'interface. */
     @Volatile var progress = 0f
+        private set
+    private val easing = androidx.compose.animation.core.CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
     private val rig = Rig(walker)
     private val life = Life(rig, walker.height, 11).also { it.mood = Expression.JOIE }
     private var phase = 0f
@@ -178,7 +187,8 @@ class TrailScene(
         val t = (timeNanos - start) / 1e9f
         val dt = ((timeNanos - last) / 1e9f).coerceIn(0f, 0.1f)
         last = timeNanos
-        val prog = progress.coerceIn(0f, 1f)
+        val prog = easing.transform(((t - delaySec) / durationSec).coerceIn(0f, 1f))
+        progress = prog
         val walking = prog < 1f
         if (!walking && finishedAt < 0f) finishedAt = t
         if (walking) finishedAt = -1f
@@ -192,7 +202,7 @@ class TrailScene(
             life.react(Expression.FIER, 2.6f)
         }
         val orbitTarget = if (walking) 0f else 1f
-        orbit += (orbitTarget - orbit) * min(1f, dt * 1.2f)
+        orbit += (orbitTarget - orbit) * (1f - exp(-dt * 1.2f))
 
         val s = prog * walkLength
         val p = at(s)
@@ -207,8 +217,10 @@ class TrailScene(
         val scale = 1.4f / max(walker.height, 0.7f)
         val ds = abs(s - lastS)
         lastS = s
-        phase += if (walking) max(ds / scale * 5.5f, dt * 3f) else 0f
-        val pose = life.update(t, dt, walking, phase)
+        val speed = if (dt > 0f) ds / dt else 0f
+        val walk = (speed / 1.2f).coerceIn(0f, 1f)
+        phase += ds / scale * 5.5f
+        val pose = life.update(t, dt, if (walking && t > delaySec) max(walk, 0.15f) else 0f, phase)
         val bob = (if (floating) 0.35f + sin(t * 2.4f) * 0.08f else 0f) + pose.bodyY * scale
         val roll = pose.roll
 
@@ -230,7 +242,7 @@ class TrailScene(
             eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = lx; look[1] = ly; look[2] = lz
             camReady = true
         } else {
-            val k = min(1f, dt * 6f)
+            val k = 1f - exp(-dt * 6f)
             eye[0] += (ex - eye[0]) * k; eye[1] += (ey - eye[1]) * k; eye[2] += (ez - eye[2]) * k
             look[0] += (lx - look[0]) * k; look[1] += (ly - look[1]) * k; look[2] += (lz - look[2]) * k
         }

@@ -39,6 +39,7 @@ import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.BadgesSummary
 import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
@@ -108,6 +109,8 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
             Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
         }
+
+        BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth())
 
         val act = state.lastActivity
         KmCard(Modifier.fillMaxWidth()) {

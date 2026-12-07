@@ -1,9 +1,10 @@
 package com.evolutechs.kilomorph.gl
 
+import android.opengl.Matrix
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.min
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -43,71 +44,104 @@ class Pose {
     var roll = 0f
 }
 
-/** Matrices 4×4 colonne-major (mêmes conventions que rig.js). */
-internal object M4 {
-    fun id() = FloatArray(16).also { it[0] = 1f; it[5] = 1f; it[10] = 1f; it[15] = 1f }
-    fun mul(a: FloatArray, b: FloatArray): FloatArray {
-        val o = FloatArray(16)
-        for (c in 0 until 4) for (r in 0 until 4) {
-            var s = 0f
-            for (k in 0 until 4) s += a[k * 4 + r] * b[c * 4 + k]
-            o[c * 4 + r] = s
-        }
-        return o
-    }
-    fun t(x: Float, y: Float, z: Float) = id().also { it[12] = x; it[13] = y; it[14] = z }
-    fun s(x: Float, y: Float, z: Float) = id().also { it[0] = x; it[5] = y; it[10] = z }
-    fun rx(a: Float) = id().also { val c = cos(a); val s = sin(a); it[5] = c; it[6] = s; it[9] = -s; it[10] = c }
-    fun ry(a: Float) = id().also { val c = cos(a); val s = sin(a); it[0] = c; it[2] = -s; it[8] = s; it[10] = c }
-    fun rz(a: Float) = id().also { val c = cos(a); val s = sin(a); it[0] = c; it[1] = s; it[4] = -s; it[5] = c }
-    fun about(p: FloatArray, m: FloatArray) = mul(t(p[0], p[1], p[2]), mul(m, t(-p[0], -p[1], -p[2])))
-}
+private const val DEG = (180.0 / PI).toFloat()
 
-/** Squelette simple d'un compagnon : une matrice par partie animable (16). */
+/**
+ * Squelette simple d'un compagnon : une matrice par partie animable (16).
+ * Calcul sans allocation (tableaux réutilisés) pour éviter les pauses mémoire.
+ */
 class Rig(private val model: KmmModel) {
     val kind = model.kind
-    private val pv = Array(16) { k -> floatArrayOf(model.pivots[k * 3], model.pivots[k * 3 + 1], model.pivots[k * 3 + 2]) }
+    private val pv = model.pivots
     val matrices = FloatArray(256)
-    val identity = FloatArray(256).also { for (k in 0 until 16) M4.id().copyInto(it, k * 16) }
+    val identity = FloatArray(256).also { for (k in 0 until 16) Matrix.setIdentityM(it, k * 16) }
+    private val h = FloatArray(16)
+    private val loc = FloatArray(16)
 
     private fun waveZ(x: Float, p: Pose) = p.waveAmp * sin(p.wavePhase + x * p.waveK)
     private fun waveY(x: Float, p: Pose) = p.waveAmp * 0.35f * cos(p.wavePhase * 0.5f + x * p.waveK * 0.5f)
 
+    private fun px(k: Int) = pv[k * 3]
+    private fun py(k: Int) = pv[k * 3 + 1]
+    private fun pz(k: Int) = pv[k * 3 + 2]
+
+    /** Début d'une matrice de partie : ondulation éventuelle, puis pivot. */
+    private fun begin(m: FloatArray, off: Int, k: Int, p: Pose, serp: Boolean) {
+        Matrix.setIdentityM(m, off)
+        if (serp) Matrix.translateM(m, off, 0f, waveY(px(k), p), waveZ(px(k), p))
+        Matrix.translateM(m, off, px(k), py(k), pz(k))
+    }
+
+    private fun end(m: FloatArray, off: Int, k: Int) = Matrix.translateM(m, off, -px(k), -py(k), -pz(k))
+
     fun apply(p: Pose) {
-        val mats = Array(16) { M4.id() }
+        val mm = matrices
+        for (k in 0 until 16) Matrix.setIdentityM(mm, k * 16)
         if (kind == 0) {
             val q = 1f / sqrt(p.eggSquash)
-            mats[0] = M4.mul(M4.rz(p.eggTilt), M4.mul(M4.rx(p.eggTilt * 0.6f), M4.s(q, p.eggSquash, q)))
-        } else {
-            val bs = 1f + (p.breath - 1f) * 0.5f
-            mats[0] = M4.about(pv[0], M4.s(bs, p.breath, bs))
-            val serp = kind == 2
-            fun wt(v: FloatArray) = if (serp) M4.t(0f, waveY(v[0], p), waveZ(v[0], p)) else M4.id()
-            val h = M4.mul(
-                M4.mul(wt(pv[1]), M4.t(0f, p.headY, 0f)),
-                M4.about(pv[1], M4.mul(M4.ry(p.headYaw), M4.mul(M4.rz(p.headPitch), M4.rx(p.headRoll)))),
-            )
-            mats[1] = h
-            mats[2] = M4.mul(wt(pv[2]), M4.about(pv[2], M4.mul(M4.ry(p.tailYaw), M4.rz(p.tailPitch))))
-            for (l in 0 until 4) mats[3 + l] = M4.about(pv[3 + l], M4.rz(p.legs[l]))
-            mats[7] = M4.mul(wt(pv[7]), M4.about(pv[7], M4.rx(p.flap)))
-            mats[8] = M4.mul(wt(pv[8]), M4.about(pv[8], M4.rx(-p.flap)))
-            val r = model.eyeR
-            for (k in 0 until 2) {
-                val es = M4.s(p.eyeScale, p.eyeScale * p.eyeOpen, p.eyeScale)
-                mats[9 + k] = M4.mul(h, M4.about(pv[9 + k], es))
-                mats[11 + k] = M4.mul(h, M4.mul(M4.about(pv[11 + k], es), M4.t(0f, p.lookY * r, p.lookZ * r)))
-                mats[14 + k] = M4.mul(h, M4.mul(M4.t(0f, p.browY * r, 0f), M4.about(pv[14 + k], M4.rz(p.browTilt))))
-            }
-            mats[13] = M4.mul(h, M4.about(pv[13], M4.s(p.mouthWide, p.mouthOpen, p.mouthWide)))
+            Matrix.rotateM(mm, 0, p.eggTilt * DEG, 0f, 0f, 1f)
+            Matrix.rotateM(mm, 0, p.eggTilt * 0.6f * DEG, 1f, 0f, 0f)
+            Matrix.scaleM(mm, 0, q, p.eggSquash, q)
+            return
         }
-        for (k in 0 until 16) mats[k].copyInto(matrices, k * 16)
+        val serp = kind == 2
+        val bs = 1f + (p.breath - 1f) * 0.5f
+        begin(mm, 0, 0, p, false); Matrix.scaleM(mm, 0, bs, p.breath, bs); end(mm, 0, 0)
+        // Tête (et cou) : les yeux, la bouche et les sourcils la suivent.
+        Matrix.setIdentityM(h, 0)
+        if (serp) Matrix.translateM(h, 0, 0f, waveY(px(1), p), waveZ(px(1), p))
+        Matrix.translateM(h, 0, 0f, p.headY, 0f)
+        Matrix.translateM(h, 0, px(1), py(1), pz(1))
+        Matrix.rotateM(h, 0, p.headYaw * DEG, 0f, 1f, 0f)
+        Matrix.rotateM(h, 0, p.headPitch * DEG, 0f, 0f, 1f)
+        Matrix.rotateM(h, 0, p.headRoll * DEG, 1f, 0f, 0f)
+        end(h, 0, 1)
+        h.copyInto(mm, 16)
+        begin(mm, 32, 2, p, serp)
+        Matrix.rotateM(mm, 32, p.tailYaw * DEG, 0f, 1f, 0f)
+        Matrix.rotateM(mm, 32, p.tailPitch * DEG, 0f, 0f, 1f)
+        end(mm, 32, 2)
+        for (l in 0 until 4) {
+            val o = (3 + l) * 16
+            begin(mm, o, 3 + l, p, false); Matrix.rotateM(mm, o, p.legs[l] * DEG, 0f, 0f, 1f); end(mm, o, 3 + l)
+        }
+        begin(mm, 7 * 16, 7, p, serp); Matrix.rotateM(mm, 7 * 16, p.flap * DEG, 1f, 0f, 0f); end(mm, 7 * 16, 7)
+        begin(mm, 8 * 16, 8, p, serp); Matrix.rotateM(mm, 8 * 16, -p.flap * DEG, 1f, 0f, 0f); end(mm, 8 * 16, 8)
+        val r = model.eyeR
+        for (k in 0 until 2) {
+            // Œil.
+            begin(loc, 0, 9 + k, p, false)
+            Matrix.scaleM(loc, 0, p.eyeScale, p.eyeScale * p.eyeOpen, p.eyeScale)
+            end(loc, 0, 9 + k)
+            Matrix.multiplyMM(mm, (9 + k) * 16, h, 0, loc, 0)
+            // Pupille : suit la paupière et le regard.
+            begin(loc, 0, 11 + k, p, false)
+            Matrix.scaleM(loc, 0, p.eyeScale, p.eyeScale * p.eyeOpen, p.eyeScale)
+            end(loc, 0, 11 + k)
+            Matrix.translateM(loc, 0, 0f, p.lookY * r, p.lookZ * r)
+            Matrix.multiplyMM(mm, (11 + k) * 16, h, 0, loc, 0)
+            // Sourcil.
+            Matrix.setIdentityM(loc, 0)
+            Matrix.translateM(loc, 0, 0f, p.browY * r, 0f)
+            Matrix.translateM(loc, 0, px(14 + k), py(14 + k), pz(14 + k))
+            Matrix.rotateM(loc, 0, p.browTilt * DEG, 0f, 0f, 1f)
+            end(loc, 0, 14 + k)
+            Matrix.multiplyMM(mm, (14 + k) * 16, h, 0, loc, 0)
+        }
+        begin(loc, 0, 13, p, false)
+        Matrix.scaleM(loc, 0, p.mouthWide, p.mouthOpen, p.mouthWide)
+        end(loc, 0, 13)
+        Matrix.multiplyMM(mm, 13 * 16, h, 0, loc, 0)
     }
 }
+
+/** Lissage exponentiel indépendant de la fréquence d'affichage. */
+private fun approach(cur: Float, target: Float, rate: Float, dt: Float) = cur + (target - cur) * (1f - exp(-rate * dt))
 
 /**
  * La « vie » d'un compagnon : respiration, clignements, regard qui se promène,
  * queue et ailes, petites humeurs passagères, marche, sauts et réactions.
+ * Toutes les transitions sont lissées : aucun mouvement ne change brusquement.
  */
 class Life(private val rig: Rig, private val height: Float, seed: Int) {
     private val rnd = Random(seed)
@@ -123,27 +157,31 @@ class Life(private val rig: Rig, private val height: Float, seed: Int) {
     private var nextLook = 2f
     private var hopT = -1f
     private var shakeT = -1f
-    private var cur = FACES.getValue(Expression.NEUTRE)
     private var eyeOpen = 1f; private var eyeScale = 1f; private var browY = 0f; private var browTilt = 0f
     private var mouthOpen = 0.35f; private var mouthWide = 1f; private var headPitch = 0f
     private var walkAmt = 0f
+    private var happyAmt = 0f; private var surpriseAmt = 0f; private var tiredAmt = 0f
+    private var breathPhase = 0f; private var breathRate = 1.9f; private var breathAmp = 0.022f
+    private var wagPhase = 0f; private var wagRate = 1.7f
+    private var flapPhase = 0f; private var flapRate = 1.3f
     val pose = Pose()
 
     /** Réaction passagère (appui sur le compagnon, arrivée, etc.). */
     fun react(e: Expression, seconds: Float = 2f, hop: Boolean = true) {
         burst = e
         burstLeft = seconds
-        if (hop) hopT = 0f
+        if (hop && hopT < 0f) hopT = 0f
     }
 
     val expression: Expression get() = burst ?: mood
 
     /**
-     * Calcule la posture. [walking] : le compagnon se déplace (pattes en mouvement) ;
+     * Calcule la posture. [walk] : 0 à 1, part de marche (pattes en mouvement) ;
      * [phase] : phase du pas, en radians (avance avec la distance parcourue).
      */
-    fun update(t: Float, dt: Float, walking: Boolean, phase: Float): Pose {
+    fun update(t: Float, dt: Float, walk: Float, phase: Float): Pose {
         val p = pose
+        val walking = walk > 0.05f
         // Humeurs passagères quand rien ne se passe.
         if (burst != null) {
             burstLeft -= dt
@@ -152,32 +190,33 @@ class Life(private val rig: Rig, private val height: Float, seed: Int) {
             nextBurst -= dt
             if (nextBurst <= 0f) {
                 nextBurst = 9f + rnd.nextFloat() * 8f
-                val pick = listOf(Expression.JOIE, Expression.JOIE, Expression.SURPRISE, Expression.FATIGUE, Expression.FIER)[rnd.nextInt(5)]
-                react(pick, 1.6f + rnd.nextFloat(), hop = pick == Expression.JOIE && rnd.nextBoolean())
+                val pick = when (rnd.nextInt(5)) { 0, 1 -> Expression.JOIE; 2 -> Expression.SURPRISE; 3 -> Expression.FATIGUE; else -> Expression.FIER }
+                react(pick, 1.8f + rnd.nextFloat(), hop = pick == Expression.JOIE && rnd.nextBoolean())
                 if (rig.kind == 0) shakeT = 0f
             }
         }
         val e = expression
         val target = FACES.getValue(e)
-        val k = min(1f, dt * 7f)
-        eyeOpen += (target.eyeOpen - eyeOpen) * k
-        eyeScale += (target.eyeScale - eyeScale) * k
-        browY += (target.browY - browY) * k
-        browTilt += (target.browTilt - browTilt) * k
-        mouthOpen += (target.mouthOpen - mouthOpen) * k
-        mouthWide += (target.mouthWide - mouthWide) * k
-        headPitch += (target.headPitch - headPitch) * k
-        walkAmt += ((if (walking) 1f else 0f) - walkAmt) * min(1f, dt * 8f)
+        eyeOpen = approach(eyeOpen, target.eyeOpen, 6f, dt)
+        eyeScale = approach(eyeScale, target.eyeScale, 6f, dt)
+        browY = approach(browY, target.browY, 6f, dt)
+        browTilt = approach(browTilt, target.browTilt, 6f, dt)
+        mouthOpen = approach(mouthOpen, target.mouthOpen, 7f, dt)
+        mouthWide = approach(mouthWide, target.mouthWide, 7f, dt)
+        headPitch = approach(headPitch, target.headPitch, 4f, dt)
+        walkAmt = approach(walkAmt, walk.coerceIn(0f, 1f), 6f, dt)
+        happyAmt = approach(happyAmt, if (e == Expression.JOIE || e == Expression.FIER) 1f else 0f, 4f, dt)
+        surpriseAmt = approach(surpriseAmt, if (e == Expression.SURPRISE) 1f else 0f, 5f, dt)
+        tiredAmt = approach(tiredAmt, if (e == Expression.FATIGUE) 1f else 0f, 3f, dt)
 
-        // Clignements.
+        // Clignements (fermeture et ouverture en douceur).
         nextBlink -= dt
         if (nextBlink <= 0f && blinkT < 0f) { blinkT = 0f; nextBlink = 2.2f + rnd.nextFloat() * 3.5f }
         var blink = 1f
         if (blinkT >= 0f) {
             blinkT += dt
-            val u = blinkT / 0.16f
-            blink = if (u < 0.5f) 1f - u * 1.84f else 0.08f + (u - 0.5f) * 1.84f
-            if (u >= 1f) { blinkT = -1f; blink = 1f }
+            val u = blinkT / 0.2f
+            if (u >= 1f) blinkT = -1f else blink = 1f - 0.92f * sin(u * PI.toFloat())
         }
         // Regard qui se promène.
         nextLook -= dt
@@ -187,41 +226,40 @@ class Life(private val rig: Rig, private val height: Float, seed: Int) {
             lookTargetY = (rnd.nextFloat() - 0.5f) * 0.25f
             lookTargetZ = (rnd.nextFloat() - 0.5f) * 0.3f
         }
-        val lk = min(1f, dt * 3f)
-        lookYaw += ((if (walking) 0f else lookYawTarget) - lookYaw) * lk
-        lookY += (lookTargetY - lookY) * min(1f, dt * 8f)
-        lookZ += (lookTargetZ - lookZ) * min(1f, dt * 8f)
+        lookYaw = approach(lookYaw, lookYawTarget * (1f - walkAmt), 2.2f, dt)
+        lookY = approach(lookY, lookTargetY, 6f, dt)
+        lookZ = approach(lookZ, lookTargetZ, 6f, dt)
 
-        val tired = e == Expression.FATIGUE
-        val breathRate = if (tired || walking) 3.2f else 1.9f
-        val breathAmp = if (tired) 0.045f else 0.022f
-        p.breath = 1f + sin(t * breathRate) * breathAmp
-        p.headY = sin(t * breathRate - 0.6f) * height * 0.006f
+        // Oscillateurs à phase continue : changer de rythme ne crée jamais de saut.
+        breathRate = approach(breathRate, 1.9f + 1.3f * maxOf(tiredAmt, walkAmt), 2f, dt)
+        breathAmp = approach(breathAmp, 0.022f + 0.023f * tiredAmt, 2f, dt)
+        breathPhase += dt * breathRate
+        wagRate = approach(wagRate, 1.7f + 7.3f * happyAmt, 3f, dt)
+        wagPhase += dt * wagRate
+        flapRate = approach(flapRate, 1.3f + 6.7f * maxOf(happyAmt, surpriseAmt), 3f, dt)
+        flapPhase += dt * flapRate
+
+        p.breath = 1f + sin(breathPhase) * breathAmp
+        p.headY = sin(breathPhase - 0.6f) * height * 0.006f
         p.headYaw = lookYaw
-        p.headRoll = if (e == Expression.SURPRISE || e == Expression.JOIE) sin(t * 2.2f) * 0.08f else 0f
-        p.headPitch = headPitch + walkAmt * sin(phase * 2f) * 0.07f
-        val happy = e == Expression.JOIE || e == Expression.FIER
-        p.tailYaw = when {
-            happy -> sin(t * 9f) * 0.38f
-            walking -> sin(phase) * 0.22f
-            else -> sin(t * 1.7f) * 0.16f
-        }
-        p.tailPitch = if (tired) -0.15f else sin(t * 0.9f) * 0.05f
+        p.headRoll = sin(t * 2.2f) * 0.08f * maxOf(happyAmt, surpriseAmt)
+        p.headPitch = headPitch + walkAmt * sin(phase * 2f) * 0.06f
+        val still = 1f - walkAmt
+        p.tailYaw = sin(wagPhase) * (0.16f + 0.22f * happyAmt) * still + sin(phase) * 0.22f * walkAmt
+        p.tailPitch = sin(t * 0.9f) * 0.05f - 0.15f * tiredAmt
         val stride = 0.55f * walkAmt
         p.legs[0] = sin(phase) * stride
         p.legs[3] = sin(phase) * stride
-        p.legs[1] = sin(phase + PI.toFloat()) * stride
-        p.legs[2] = sin(phase + PI.toFloat()) * stride
-        p.flap = when {
-            happy || e == Expression.SURPRISE -> 0.2f + sin(t * 8f) * 0.3f
-            walking -> 0.08f + sin(phase) * 0.1f
-            else -> 0.04f + sin(t * 1.3f) * 0.05f
-        }
+        p.legs[1] = -sin(phase) * stride
+        p.legs[2] = -sin(phase) * stride
+        val excited = maxOf(happyAmt, surpriseAmt)
+        p.flap = (0.04f + 0.16f * excited + sin(flapPhase) * (0.05f + 0.25f * excited)) * still +
+            (0.08f + sin(phase) * 0.1f) * walkAmt
         p.eyeOpen = eyeOpen * blink
         p.eyeScale = eyeScale
         p.lookY = lookY
         p.lookZ = lookZ
-        p.mouthOpen = mouthOpen + if (tired) abs(sin(t * 3.2f)) * 0.5f else 0f
+        p.mouthOpen = mouthOpen + abs(sin(breathPhase)) * 0.5f * tiredAmt
         p.mouthWide = mouthWide
         p.browY = browY
         p.browTilt = browTilt
@@ -229,12 +267,12 @@ class Life(private val rig: Rig, private val height: Float, seed: Int) {
         p.waveK = 2f
         p.waveAmp = if (rig.kind == 2) 0.07f + walkAmt * 0.1f else 0f
         p.wavePhase = t * 2f + phase * 0.8f
-        // Pas : petits rebonds ; saut de joie.
+        // Pas : petits rebonds ; saut de joie (montée et réception adoucies).
         var y = abs(sin(phase)) * walkAmt * height * 0.03f
         if (hopT >= 0f) {
             hopT += dt
-            val u = hopT / 0.5f
-            if (u >= 1f) hopT = -1f else y += 4f * u * (1f - u) * height * 0.16f
+            val u = hopT / 0.55f
+            if (u >= 1f) hopT = -1f else y += sin(u * PI.toFloat()).let { it * it } * height * 0.16f
         }
         p.roll = sin(phase) * walkAmt * 0.04f
         // L'œuf : se dandine, tremble parfois, sautille pour avancer.
@@ -242,16 +280,12 @@ class Life(private val rig: Rig, private val height: Float, seed: Int) {
             var tilt = sin(t * 1.3f) * 0.04f
             if (shakeT >= 0f) {
                 shakeT += dt
-                if (shakeT > 0.7f) shakeT = -1f else tilt += sin(shakeT * 40f) * 0.12f * (1f - shakeT / 0.7f)
+                if (shakeT > 0.7f) shakeT = -1f else tilt += sin(shakeT * 40f) * 0.12f * sin(shakeT / 0.7f * PI.toFloat())
             }
-            if (walking) {
-                val hop = abs(sin(phase * 0.5f))
-                y += hop * height * 0.18f
-                p.eggSquash = 1f - (1f - hop) * 0.12f
-                tilt += sin(phase * 0.5f) * 0.1f
-            } else {
-                p.eggSquash = 1f + sin(t * 1.9f) * 0.015f
-            }
+            val hop = abs(sin(phase * 0.5f))
+            y += hop * walkAmt * height * 0.18f
+            p.eggSquash = 1f + sin(t * 1.9f) * 0.015f * still - (1f - hop) * 0.12f * walkAmt
+            tilt += sin(phase * 0.5f) * 0.1f * walkAmt
             p.eggTilt = tilt
         }
         p.bodyY = y

@@ -40,6 +40,25 @@ class AppState(context: Context) {
     val lastActivity: Activity
         get() = if (demoExtraKm > 0) Activity("Course détectée (démo)", DEMO_RUN_KM, "Run", "à l’instant") else Demo.lastActivity
 
+    /** Statistiques utilisées pour les badges (courses à pied seulement, hors saisies manuelles). */
+    val stats: RunStats
+        get() {
+            val past = Demo.history.filter { !it.manual && (it.sport == "Run" || it.sport == "TrailRun") }.map { it.km }
+            val detected = List((demoExtraKm / DEMO_RUN_KM).toInt()) { DEMO_RUN_KM }
+            return RunStats(totalKm, past + detected, Demo.streakWeeks)
+        }
+
+    /** Badges obtenus avec la dernière course, à annoncer à la fin de la balade. */
+    var newBadges by mutableStateOf(
+        prefs.getString("new_badges", "")!!.split(',').mapNotNull { Badges.byId(it) },
+    )
+        private set
+
+    fun clearNewBadges() {
+        newBadges = emptyList()
+        prefs.edit().remove("new_badges").apply()
+    }
+
     /** Balade 3D à afficher (après l'appui sur la notification d'une nouvelle course). */
     var walk by mutableStateOf<WalkRun?>(null)
 
@@ -51,10 +70,16 @@ class AppState(context: Context) {
     fun detectDemoRun(context: Context) {
         val sp = species ?: return
         val before = totalKm
+        val had = Badges.unlocked(stats).map { it.id }.toSet()
         demoExtraKm += DEMO_RUN_KM
-        prefs.edit().putFloat("demo_extra_km", demoExtraKm.toFloat()).apply()
+        val fresh = Badges.unlocked(stats).filter { it.id !in had }
+        newBadges = fresh
+        prefs.edit()
+            .putFloat("demo_extra_km", demoExtraKm.toFloat())
+            .putString("new_badges", fresh.joinToString(",") { it.id })
+            .apply()
         val xp = Activity("", DEMO_RUN_KM, "Run", "").xp
-        if (!RunNotifier.notifyRun(context, sp, DEMO_RUN_KM, xp)) walk = WalkRun(DEMO_RUN_KM, xp, before)
+        if (!RunNotifier.notifyRun(context, sp, DEMO_RUN_KM, xp, fresh.firstOrNull()?.title)) walk = WalkRun(DEMO_RUN_KM, xp, before)
     }
 
     fun closeWalk() {
@@ -84,6 +109,7 @@ class AppState(context: Context) {
         onboardingStep = 0
         demoExtraKm = 0.0
         walk = null
+        newBadges = emptyList()
         prefs.edit().clear().apply()
     }
 

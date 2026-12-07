@@ -29,7 +29,7 @@ object RunNotifier {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
     /** Affiche la notification ; renvoie false si le téléphone les bloque. */
-    fun notifyRun(ctx: Context, species: Species, km: Double, xp: Int): Boolean {
+    fun notifyRun(ctx: Context, species: Species, km: Double, xp: Int, badge: String? = null): Boolean {
         val manager = NotificationManagerCompat.from(ctx)
         if (needsPermission(ctx) || !manager.areNotificationsEnabled()) return false
         val sys = ctx.getSystemService(NotificationManager::class.java)
@@ -51,7 +51,11 @@ object RunNotifier {
             .setContentText("+${Fmt.int(xp)} XP pour ${species.label}. Touche pour le voir avancer sur le chemin.")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("+${Fmt.int(xp)} XP pour ${species.label}. Touche pour le voir avancer sur le chemin, en 3D."),
+                    .bigText(
+                        "+${Fmt.int(xp)} XP pour ${species.label}." +
+                            (if (badge != null) " Nouveau badge : « $badge » !" else "") +
+                            " Touche pour le voir avancer sur le chemin, en 3D.",
+                    ),
             )
             .setContentIntent(pending)
             .setAutoCancel(true)

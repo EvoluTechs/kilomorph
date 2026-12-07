@@ -27,6 +27,7 @@ import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.BadgesGrid
 import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
@@ -48,6 +49,10 @@ fun ProfileScreen(state: AppState) {
                 Text("Niveau ${state.level} · ${Fmt.km(state.totalKm)}", style = MaterialTheme.typography.bodySmall)
                 Text("Série de ${Demo.streakWeeks} semaines", style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+            BadgesGrid(state.stats)
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

@@ -147,6 +147,13 @@ object Demo {
         Activity("Tapis saisi à la main", 5.0, "Run", "lundi", manual = true),
     )
 
+    /** Historique de démo (courses passées) pour les badges. */
+    val history = recent + listOf(
+        Activity("Footing du dimanche", 9.4, "Run", "il y a 2 semaines"),
+        Activity("Fractionné", 7.5, "Run", "il y a 2 semaines"),
+        Activity("Tour du parc", 5.2, "Run", "il y a 3 semaines"),
+    )
+
     fun challenges(tab: Int, perf: Boolean): List<Challenge> = when (tab) {
         0 -> listOf(
             if (perf) Challenge("Hebdo", "30 km cette semaine", "+60 éclats", 78, "23,4 km sur 30 · finit dimanche 23 h 59")
