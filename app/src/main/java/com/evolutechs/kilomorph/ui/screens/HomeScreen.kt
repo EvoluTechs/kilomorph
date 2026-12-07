@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -91,6 +92,11 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                         species, w, modifier = Modifier.align(Alignment.Center),
                         mood = moodFor(gauges), look = state.look, onTap = { talking = !talking },
                         height = h, hero = true,
+                    )
+                    // Le bas de l'île se fond dans le fond de l'écran (pas de coupure nette).
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Km.Bg))),
                     )
                     Column(
                         Modifier
