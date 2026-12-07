@@ -127,6 +127,11 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
     private var flapPhase = 0f; private var flapRate = 1.3f
     private var wavePhase = 0f
     private var lastDt = 1f / 60f
+    // Célébration de victoire : se cabre en criant, ailes grandes ouvertes, puis sauts de joie.
+    private var celebT = -1f
+    private var rear = 0f
+    private var cheer = 0f
+    private var hopsDone = 0
 
     /** Réaction passagère (appui sur le compagnon, arrivée, etc.). */
     fun react(e: Expression, seconds: Float = 2f, hop: Boolean = true, hopScale: Float = 1f) {
@@ -134,6 +139,17 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         burstLeft = seconds
         if (hop && hopT < 0f) { hopT = 0f; hopHeight = 0.16f * hopScale }
     }
+
+    /** Pose de victoire (environ 3,4 s) : cabré et cri de joie, puis trois sauts. */
+    fun celebrate() {
+        celebT = 0f
+        hopsDone = 0
+        burst = Expression.FIER
+        burstLeft = 1.2f
+        if (sk.kind == 0) shakeT = 0f
+    }
+
+    val celebrating: Boolean get() = celebT >= 0f
 
     val expression: Expression get() = burst ?: mood
 
@@ -156,6 +172,26 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                 if (sk.kind == 0) shakeT = 0f
             }
         }
+        // Déroulé de la célébration.
+        var rearTarget = 0f
+        var cheerTarget = 0f
+        if (celebT >= 0f) {
+            celebT += dt
+            val c = celebT
+            rearTarget = if (c < 1.15f) 1f else 0f
+            cheerTarget = if (c < 2.9f) 1f else 0f
+            val hopAt = floatArrayOf(1.2f, 1.85f, 2.5f)
+            if (hopsDone < 3 && c >= hopAt[hopsDone]) {
+                hopT = 0f
+                hopHeight = 0.16f * (if (hopsDone == 2) 1.55f else 1.2f)
+                if (sk.kind == 0) shakeT = 0f
+                hopsDone++
+                burst = Expression.JOIE; burstLeft = 1.4f
+            }
+            if (c > 3.4f) celebT = -1f
+        }
+        rear = approach(rear, rearTarget, if (rearTarget > rear) 5f else 4f, dt)
+        cheer = approach(cheer, cheerTarget, 4f, dt)
         val e = expression
         val f = FACES.getValue(e)
         eyeOpen = approach(eyeOpen, f.eyeOpen, 6f, dt)
@@ -199,9 +235,9 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         breathRate = approach(breathRate, 1.9f + 1.3f * max(tiredAmt, walkAmt), 2f, dt)
         breathAmp = approach(breathAmp, 0.022f + 0.023f * tiredAmt, 2f, dt)
         breathPhase += dt * breathRate
-        wagRate = approach(wagRate, 1.7f + 7.3f * happyAmt, 3f, dt)
+        wagRate = approach(wagRate, 1.7f + 7.3f * happyAmt + 4f * cheer, 3f, dt)
         wagPhase += dt * wagRate
-        flapRate = approach(flapRate, 1.3f + 6.7f * max(happyAmt, surpriseAmt), 3f, dt)
+        flapRate = approach(flapRate, 1.3f + 6.7f * max(happyAmt, surpriseAmt) + 5f * cheer, 3f, dt)
         flapPhase += dt * flapRate
         wavePhase += dt * (1.8f + 3.2f * walkAmt)
 
@@ -215,7 +251,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         val breath = sin(breathPhase) * breathAmp
         val excited = max(happyAmt, surpriseAmt)
         val flap = (0.04f + 0.16f * excited + sin(flapPhase) * (0.05f + 0.25f * excited)) * still +
-            (0.08f + sin(phase) * 0.1f) * walkAmt
+            (0.08f + sin(phase) * 0.1f) * walkAmt + rear * 0.55f + sin(flapPhase) * 0.2f * cheer
         val nod = sin(phase * 2f) * 0.05f * walkAmt
         var seg0Yaw = 0f
 
@@ -224,8 +260,9 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
             val k = sk.rank[i]
             when (sk.role[i]) {
                 Role.ROOT -> {
-                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight) * height
+                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + rear * 0.1f) * height
                     sk.roll[i] = sin(phase) * 0.03f * walkAmt + sin(t * 0.5f) * 0.012f * still
+                    if (sk.kind == 1) sk.pitch[i] = rear * 0.38f + air * 0.1f * cheer
                     if (sk.kind == 0) egg(i, t, phase)
                 }
                 Role.SPINE -> {
@@ -235,45 +272,48 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                 Role.CHEST -> {
                     sk.yaw[i] = -sin(phase) * 0.08f * walkAmt
                     sk.roll[i] = -sin(phase) * 0.03f * walkAmt
-                    sk.pitch[i] = 0.06f * proudAmt - 0.05f * tiredAmt + air * 0.08f
+                    sk.pitch[i] = 0.06f * proudAmt - 0.05f * tiredAmt + air * 0.08f + rear * 0.12f
                     sk.sy[i] = 1f + breath; sk.sz[i] = 1f + breath
                 }
                 Role.NECK -> {
-                    sk.pitch[i] = headPitch * 0.45f + lookPitch * 0.4f + nod
+                    sk.pitch[i] = headPitch * 0.45f + lookPitch * 0.4f + nod + rear * 0.14f
                     sk.yaw[i] = lookYaw * 0.4f + sin(phase) * 0.05f * walkAmt
                     sk.ty[i] = breath * height * 0.1f
                 }
                 Role.HEAD -> {
                     sk.pitch[i] = (if (sk.kind == 2) headPitch else headPitch * 0.55f) + lookPitch * 0.6f - nod * 0.8f
                     sk.yaw[i] = (if (sk.kind == 2) lookYaw else lookYaw * 0.6f) - seg0Yaw
-                    sk.roll[i] = sin(t * 2.2f) * 0.08f * excited
+                    sk.roll[i] = sin(t * 2.2f) * 0.08f * excited + sin(t * 7f) * 0.07f * cheer * (1f - rear)
+                    if (sk.kind == 2) sk.pitch[i] += rear * 0.35f
                 }
                 Role.TAIL -> {
                     val grow = 1f + 0.5f * k
                     sk.yaw[i] = sin(wagPhase - k * 0.8f) * (0.08f + 0.1f * happyAmt) * grow * still +
                         sin(phase - k * 0.8f) * (0.12f + 0.06f * k) * walkAmt
-                    sk.pitch[i] = sin(t * 0.9f - k * 0.5f) * 0.03f - 0.06f * tiredAmt * grow + 0.04f * happyAmt
+                    sk.pitch[i] = sin(t * 0.9f - k * 0.5f) * 0.03f - 0.06f * tiredAmt * grow + 0.04f * happyAmt +
+                        0.1f * cheer - 0.12f * rear
                 }
                 Role.LEG_UP -> {
                     val off = if (k == 0 || k == 3) 0f else PI.toFloat()
                     val front = k < 2
-                    sk.pitch[i] = sin(phase + off) * 0.42f * walkAmt + air * (if (front) 0.35f else -0.3f)
+                    sk.pitch[i] = sin(phase + off) * 0.42f * walkAmt + air * (if (front) 0.35f else -0.3f) +
+                        rear * (if (front) 0.75f else -0.38f) + (if (front) sin(t * 9f + k * PI.toFloat()) * 0.18f * rear else 0f)
                 }
                 Role.LEG_LOW -> {
                     val off = if (k == 0 || k == 3) 0f else PI.toFloat()
-                    sk.pitch[i] = -max(0f, cos(phase + off)) * 0.8f * walkAmt - air * 0.6f
+                    sk.pitch[i] = -max(0f, cos(phase + off)) * 0.8f * walkAmt - air * 0.6f - (if (k < 2) 0.7f else 0f) * rear
                 }
                 Role.WING_L -> sk.roll[i] = flap
                 Role.WING_R -> sk.roll[i] = -flap
                 Role.SEG -> {
-                    val y = sin(wavePhase - k * 0.7f) * (0.05f + 0.13f * walkAmt)
+                    val y = sin(wavePhase - k * 0.7f) * (0.05f + 0.13f * walkAmt + 0.12f * cheer)
                     sk.yaw[i] = y
                     sk.pitch[i] = cos(wavePhase * 0.5f - k * 0.5f) * 0.035f
                     if (k == 0) seg0Yaw = y
                 }
                 Role.MOUTH -> {
                     sk.sx[i] = mouthWide; sk.sz[i] = mouthWide
-                    sk.sy[i] = mouthOpen + abs(sin(breathPhase)) * 0.5f * tiredAmt
+                    sk.sy[i] = mouthOpen + abs(sin(breathPhase)) * 0.5f * tiredAmt + rear * 0.9f
                 }
                 Role.EYE_L, Role.EYE_R -> {
                     sk.sx[i] = eyeScale; sk.sz[i] = eyeScale; sk.sy[i] = eyeScale * eyeOpen * blink

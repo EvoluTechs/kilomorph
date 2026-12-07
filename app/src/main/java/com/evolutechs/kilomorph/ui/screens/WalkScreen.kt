@@ -79,6 +79,15 @@ import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import com.evolutechs.kilomorph.ui.components.ConfettiLayer
+import com.evolutechs.kilomorph.ui.components.buzz
+import com.evolutechs.kilomorph.ui.components.rememberConfetti
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val WALK_MS = 11_000
@@ -137,6 +146,40 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         }
     }
     val done = p >= 1f && (!recap.evolved || evolution == 2)
+    val view = LocalView.current
+    val confetti = rememberConfetti(replay)
+    var banner by remember(replay) { mutableStateOf<Pair<String, String>?>(null) }
+    val arrived = p >= 1f
+    // Arrivée : vibration, canons à confettis de chaque côté, bannière.
+    LaunchedEffect(arrived, replay) {
+        if (!arrived) return@LaunchedEffect
+        view.buzz(true)
+        confetti.burst(0.0f, 0.66f, 80, angleDeg = -62f, spreadDeg = 34f, power = 1.1f)
+        confetti.burst(1.0f, 0.66f, 80, angleDeg = -118f, spreadDeg = 34f, power = 1.1f)
+        banner = "Arrivée !" to "+${Fmt.int(run.xp)} XP · ${Fmt.km(run.km)}"
+        if (!recap.evolved) {
+            delay(1250); view.buzz(false)
+            delay(650); view.buzz(false)
+            delay(650); view.buzz(true)
+            confetti.burst(0.5f, -0.02f, 70, angleDeg = 90f, spreadDeg = 160f, power = 0.35f)
+        }
+    }
+    LaunchedEffect(evolution, replay) {
+        if (evolution != 2) return@LaunchedEffect
+        view.buzz(true)
+        confetti.burst(0.5f, 0.45f, 160, angleDeg = -90f, spreadDeg = 360f, power = 0.75f)
+        banner = "Évolution !" to "${species.label} devient ${Progression.stageNames[recap.stageAfter - 1]}"
+        delay(1200); view.buzz(false)
+        delay(650); view.buzz(false)
+        delay(650); view.buzz(true)
+        confetti.burst(0.0f, 0.66f, 60, angleDeg = -62f, spreadDeg = 34f, power = 1.05f)
+        confetti.burst(1.0f, 0.66f, 60, angleDeg = -118f, spreadDeg = 34f, power = 1.05f)
+    }
+    // Le récapitulatif laisse d'abord le compagnon fêter son arrivée.
+    var showRecap by remember(replay) { mutableStateOf(false) }
+    LaunchedEffect(done, replay) {
+        if (done) { delay(2100); showRecap = true }
+    }
     // Éclair blanc au moment de l'évolution.
     val flash = remember(replay) { Animatable(0f) }
     LaunchedEffect(evolution) {
@@ -164,6 +207,9 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
             )
         }
         if (flash.value > 0.01f) Box(Modifier.fillMaxSize().alpha(flash.value).background(Color.White))
+        banner?.let { b ->
+            key(b) { Banner(b.first, b.second, Modifier.align(Alignment.TopCenter).padding(top = 170.dp)) }
+        }
 
         // En-tête.
         Row(
@@ -210,21 +256,40 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                     style = MaterialTheme.typography.titleLarge.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
                 )
             }
-            if (!done) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
-            AnimatedVisibility(done, enter = fadeIn() + slideInVertically { it / 4 }) {
-                Recap(species, recap, newBadges, onReplay = { replay++ }, onClose = onClose)
+            if (!showRecap) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
+            AnimatedVisibility(showRecap, enter = fadeIn() + slideInVertically { it / 4 }) {
+                Recap(
+                    species, recap, newBadges, onReplay = { replay++ }, onClose = onClose,
+                    onReward = {
+                        view.buzz(true)
+                        confetti.burst(0.5f, 0.72f, 55, angleDeg = -90f, spreadDeg = 80f, power = 0.8f)
+                    },
+                    onTick = { view.buzz(false) },
+                )
             }
         }
+        ConfettiLayer(confetti)
     }
 }
 
 /** Récapitulatif d'arrivée, dont les lignes apparaissent l'une après l'autre. */
 @Composable
-private fun Recap(species: Species, recap: RunRecap, newBadges: List<Badge>, onReplay: () -> Unit, onClose: () -> Unit) {
+private fun Recap(
+    species: Species, recap: RunRecap, newBadges: List<Badge>,
+    onReplay: () -> Unit, onClose: () -> Unit, onReward: () -> Unit, onTick: () -> Unit,
+) {
     var shown by remember { mutableIntStateOf(0) }
     val total = 2 + (if (recap.evolved) 1 else 0) + recap.challenges.size + newBadges.size
+    val levelUp = recap.levelAfter > recap.levelBefore
+    val firstBadge = 1 + (if (recap.evolved) 1 else 0) + recap.challenges.size
     LaunchedEffect(Unit) {
-        while (shown < total) { delay(380); shown++ }
+        // Une ligne après l'autre ; les badges et le passage de niveau sont fêtés.
+        while (shown < total) {
+            val row = shown
+            delay(if (row >= firstBadge && row < firstBadge + newBadges.size) 650 else 420)
+            shown++
+            if ((row == 0 && levelUp) || (row >= firstBadge && row < firstBadge + newBadges.size)) onReward() else if (row < total - 1) onTick()
+        }
     }
     var level by remember { mutableStateOf(recap.levelProgressBefore) }
     LaunchedEffect(Unit) { delay(300); level = recap.levelProgressAfter }
@@ -235,10 +300,11 @@ private fun Recap(species: Species, recap: RunRecap, newBadges: List<Badge>, onR
         // Niveau.
         Reveal(shown > i++) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (recap.levelAfter > recap.levelBefore) "Niveau ${recap.levelBefore} → ${recap.levelAfter} !" else "Niveau ${recap.levelAfter}",
-                    style = MaterialTheme.typography.titleSmall.copy(color = if (recap.levelAfter > recap.levelBefore) Km.Lime else Km.Text),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Niveau", style = MaterialTheme.typography.titleSmall)
+                    LevelNumber(recap.levelBefore, recap.levelAfter)
+                    if (levelUp) Text("Niveau supérieur !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                }
                 ProgressBar(levelAnim, "Progression vers le niveau ${recap.levelAfter + 1}", height = 8.dp, track = Km.Line2)
                 Text("Encore ${Fmt.km(recap.kmToNextLevel)} avant le niveau ${recap.levelAfter + 1}.", style = MaterialTheme.typography.bodySmall)
             }
@@ -263,7 +329,7 @@ private fun Recap(species: Species, recap: RunRecap, newBadges: List<Badge>, onR
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    BadgeMedal(b, unlocked = true, size = 52.dp)
+                    Pop { BadgeMedal(b, unlocked = true, size = 52.dp) }
                     Column(Modifier.weight(1f)) {
                         Text("Nouveau badge !", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                         Text(b.title, style = MaterialTheme.typography.titleMedium)
@@ -279,6 +345,66 @@ private fun Recap(species: Species, recap: RunRecap, newBadges: List<Badge>, onR
             }
         }
     }
+}
+
+/** Bannière qui surgit (ressort), reste un instant, puis s'efface. */
+@Composable
+private fun Banner(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    val scale = remember { Animatable(0.2f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { alpha.animateTo(1f, tween(160)) }
+        scale.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow))
+        delay(1500)
+        launch { scale.animateTo(1.12f, tween(450)) }
+        alpha.animateTo(0f, tween(450))
+    }
+    Column(
+        modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.displaySmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Km.Bg.copy(alpha = 0.78f)).padding(horizontal = 22.dp, vertical = 6.dp),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.titleMedium.copy(color = Km.Text, fontWeight = FontWeight.Bold),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Km.Bg.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Le numéro de niveau défile jusqu'au nouveau, avec un petit bond à chaque palier. */
+@Composable
+private fun LevelNumber(from: Int, to: Int) {
+    var n by remember { mutableIntStateOf(from) }
+    val bump = remember { Animatable(1f) }
+    LaunchedEffect(Unit) {
+        delay(350)
+        while (n < to) {
+            delay(220)
+            n++
+            bump.snapTo(1.55f)
+            launch { bump.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium)) }
+        }
+    }
+    Text(
+        "$n",
+        style = MaterialTheme.typography.titleLarge.copy(color = if (n > from) Km.Lime else Km.Text, fontWeight = FontWeight.Bold),
+        modifier = Modifier.graphicsLayer { scaleX = bump.value; scaleY = bump.value },
+    )
+}
+
+/** Apparition en ressort, légère rotation (médailles). */
+@Composable
+private fun Pop(content: @Composable () -> Unit) {
+    val s = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { s.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = Spring.StiffnessMediumLow)) }
+    Box(Modifier.graphicsLayer { scaleX = s.value; scaleY = s.value; rotationZ = (1f - s.value) * -40f }) { content() }
 }
 
 @Composable
