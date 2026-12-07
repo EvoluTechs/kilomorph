@@ -281,7 +281,7 @@ class TrailScene(
         val ey = p[1] + 2.6f - orbit * 0.9f
         val jit = shake * 0.06f
         val lx = p[0] + tx * 3f * (1f - orbit) + sin(t * 37f) * jit
-        val ly = p[1] + 0.9f + sin(t * 41f + 1f) * jit
+        val ly = p[1] + 0.9f - 1.3f * orbit + sin(t * 41f + 1f) * jit
         val lz = p[2] + tz * 3f * (1f - orbit) + cos(t * 33f) * jit
         if (!camReady) {
             eye[0] = ex; eye[1] = ey; eye[2] = ez; look[0] = lx; look[1] = ly; look[2] = lz
