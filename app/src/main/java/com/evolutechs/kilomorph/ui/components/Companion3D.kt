@@ -78,6 +78,10 @@ fun Companion3D(
     mood: Expression = Expression.NEUTRE,
     look: Look = Look(),
     onTap: (() -> Unit)? = null,
+    /** Hauteur de la vue (par défaut carrée). */
+    height: Dp = size,
+    /** Cadrage « vedette » : compagnon en grand, debout sur son île comme sur un socle. */
+    hero: Boolean = false,
 ) {
     val label = "${species.label} : ${species.description}"
     val use3D = spin && !Gl3D.failed
@@ -92,8 +96,9 @@ fun Companion3D(
     val scene = remember(model) { model?.let { CompanionScene(it, seed = species.ordinal * 10 + 3, speciesId = species.id) } }
     LaunchedEffect(scene, mood) { scene?.mood = mood }
     LaunchedEffect(scene, look) { scene?.look = look }
+    LaunchedEffect(scene, hero) { scene?.hero = hero }
 
-    Box(modifier.size(size).semantics { contentDescription = label }) {
+    Box(modifier.size(size, height).semantics { contentDescription = label }) {
         if (use3D) {
             if (scene != null) key(scene) {
                 AndroidView(

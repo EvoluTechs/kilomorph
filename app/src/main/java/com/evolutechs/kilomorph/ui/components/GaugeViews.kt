@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.GaugeKind
 import com.evolutechs.kilomorph.data.Gauges
@@ -63,26 +64,26 @@ val GaugeKind.short: String
  */
 @Composable
 fun VerticalGauges(gauges: Gauges, height: Dp, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         GaugeKind.entries.forEach { k ->
             val value = gauges[k]
             val shown by animateFloatAsState(value / 100f, tween(1100, easing = FastOutSlowInEasing), label = k.name)
             Column(
-                Modifier.widthIn(min = 40.dp).semantics(mergeDescendants = true) { contentDescription = "${k.label} : $value %" },
+                Modifier.widthIn(min = 30.dp).semantics(mergeDescendants = true) { contentDescription = "${k.label} : $value %" },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     "${(shown * 100).toInt()}",
-                    style = MaterialTheme.typography.labelLarge.copy(color = k.color, fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(color = k.color, fontWeight = FontWeight.Bold),
                 )
                 Box(
-                    Modifier.width(18.dp).height(height).clip(RoundedCornerShape(9.dp)).background(Km.Line2),
+                    Modifier.width(10.dp).height(height).clip(RoundedCornerShape(5.dp)).background(Km.Line2),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(shown.coerceIn(0f, 1f)).clip(RoundedCornerShape(9.dp)).background(k.color))
+                    Box(Modifier.fillMaxWidth().fillMaxHeight(shown.coerceIn(0f, 1f)).clip(RoundedCornerShape(5.dp)).background(k.color))
                 }
-                Text(k.short, style = MaterialTheme.typography.labelSmall.copy(color = Km.Text), maxLines = 1, softWrap = false)
+                Text(k.short, style = MaterialTheme.typography.labelSmall.copy(color = Km.Text, fontSize = 10.sp), maxLines = 1, softWrap = false)
             }
         }
     }

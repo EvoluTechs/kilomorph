@@ -82,29 +82,28 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Pill("${species.element} · forme ${gauges.average} %", species.accent)
                 Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
             }
-            // Le compagnon en grand, ses trois jauges de forme juste à sa droite.
+            // Le compagnon en vedette, debout sur son île comme sur un socle ; les jauges, discrètes, en haut à droite.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                // Le compagnon occupe presque toute la largeur ; le panneau des jauges se pose
-                // sur le bord droit de son île, sans réduire le compagnon.
-                val side = minOf(340.dp, maxWidth - 64.dp)
-                Box(Modifier.fillMaxWidth().height(side)) {
+                val w = maxWidth
+                val h = minOf(w * 1.22f, 500.dp)
+                Box(Modifier.fillMaxWidth().height(h)) {
                     Companion3D(
-                        species, side, modifier = Modifier.align(Alignment.CenterStart),
+                        species, w, modifier = Modifier.align(Alignment.Center),
                         mood = moodFor(gauges), look = state.look, onTap = { talking = !talking },
+                        height = h, hero = true,
                     )
                     Column(
                         Modifier
-                            .align(Alignment.CenterEnd)
-                            .clip(RoundedCornerShape(16.dp))
+                            .align(Alignment.TopEnd)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Km.Glass)
                             .clickable(role = Role.Button, onClickLabel = "Voir la forme du compagnon") { goTo(2) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text("Forme", style = MaterialTheme.typography.labelMedium.copy(color = Km.Muted))
-                        VerticalGauges(gauges, height = side * 0.42f)
-                        Text("${gauges.average} %", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+                        Text("Forme ${gauges.average} %", style = MaterialTheme.typography.labelSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+                        VerticalGauges(gauges, height = 72.dp)
                     }
                 }
             }

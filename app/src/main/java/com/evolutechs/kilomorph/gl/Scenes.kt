@@ -26,6 +26,21 @@ class CompanionScene(
 ) : GlScene {
     /** Cosmétiques portés (changés depuis l'interface, appliqués à l'image suivante). */
     @Volatile var look = Look()
+    /**
+     * Cadrage « vedette » (accueil) : caméra plus basse et plus proche, le compagnon remplit
+     * l'essentiel de la hauteur de la vue et son île lui sert de socle.
+     */
+    @Volatile var hero = false
+    /** Rayon horizontal du compagnon au repos (pour qu'il ne sorte pas de la vue en se tournant). */
+    private val reach: Float = run {
+        val v = model.vertices.duplicate().order(java.nio.ByteOrder.nativeOrder())
+        var r = 0f
+        for (i in 0 until model.creatureCount) {
+            val x = v.getFloat(i * model.stride); val z = v.getFloat(i * model.stride + 8)
+            r = max(r, x * x + z * z)
+        }
+        sqrt(r).coerceAtLeast(model.height * 0.25f)
+    }
     private val hats = HatSlot(model, speciesId)
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
@@ -100,15 +115,31 @@ class CompanionScene(
         life.update(t, dt, walk, phase)
 
         program.begin(width, height)
-        Matrix.perspectiveM(proj, 0, 30f, width.toFloat() / max(1, height), 0.1f, 100f)
-        val l = sqrt(0.12f * 0.12f + 0.38f * 0.38f + 1f)
-        val dist = model.dist
-        Matrix.setLookAtM(
-            view, 0,
-            0.12f / l * dist, model.lookY + 0.38f / l * dist, 1f / l * dist,
-            0f, model.lookY, 0f,
-            0f, 1f, 0f,
-        )
+        val aspect = width.toFloat() / max(1, height)
+        Matrix.perspectiveM(proj, 0, 30f, aspect, 0.1f, 100f)
+        if (hero) {
+            // Le compagnon occupe ~60 % de la hauteur, pieds aux ~3/4 : le bas montre l'île en socle.
+            val tanH = 0.2679f // tan(15°)
+            val h = model.height
+            val dist = max(h / (0.6f * 2f * tanH), 2f * reach / (0.9f * 2f * tanH * aspect))
+            val targetY = h * 0.5f - 0.1f * dist * tanH
+            val l = sqrt(0.1f * 0.1f + 0.24f * 0.24f + 1f)
+            Matrix.setLookAtM(
+                view, 0,
+                0.1f / l * dist, targetY + 0.24f / l * dist, 1f / l * dist,
+                0f, targetY, 0f,
+                0f, 1f, 0f,
+            )
+        } else {
+            val l = sqrt(0.12f * 0.12f + 0.38f * 0.38f + 1f)
+            val dist = model.dist
+            Matrix.setLookAtM(
+                view, 0,
+                0.12f / l * dist, model.lookY + 0.38f / l * dist, 1f / l * dist,
+                0f, model.lookY, 0f,
+                0f, 1f, 0f,
+            )
+        }
         program.camera(proj, view)
         program.fog(0f, 0f, 0f)
         mesh.bind()
