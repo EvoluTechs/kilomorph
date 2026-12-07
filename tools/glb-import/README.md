@@ -39,3 +39,18 @@ Genres d'animation (Rig.kt) : 1 quadrupède (taureau), 3 bipède (citrouille, ra
 squelette, robot), 4 flottant (fantôme, faucheuse, dragonnet sur son nuage), 5 dandineur
 (esprit, poupée : pieds sans jambes). Rang des bras : pair = gauche, impair = droite ;
 0-1 bras libre, 2-3 lanterne (pendule), 4-5 tient un objet.
+
+## Décors des biomes (deco.py)
+
+`deco.py` lit des GLB de décor (arbres, bâtiments…), les allège (réduction quadrique ; pour les
+feuillages faits de milliers de petites feuilles, on en garde une partie, agrandies), les pose au
+sol, les ramène à une hauteur de 1 et les colorie face par face (couleur du matériau ou de la
+texture). Il écrit `tools/companion-render/props.js`, que `trail.js` utilise (`glb:<nom>` dans
+les arbres d'un biome, `landmarks` pour les bâtiments). Aperçu : `props-preview.html`.
+
+Sources (non versionnées, trop lourdes) : `/mnt/project-files/deco/<biome>/`.
+
+    python3 deco.py ../companion-render/props.js \
+      arbre_orange=araxhs-low-poly-6022.glb:700 arbre_rose=araxhs-low-poly-5992.glb:700 \
+      arbre_mauve=araxhs-low-poly-6037.glb:700 moulin=quaternius-windmill-1426.glb:2500 \
+      cabane=pixellabs-wooden-cabin-5032.glb:3000

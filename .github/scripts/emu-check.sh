@@ -46,23 +46,9 @@ run() {
   adb logcat -d > $OUT/${name}_logcat.txt
   grep -E "FATAL|AndroidRuntime|kilomorph|GLThread|Exception" $OUT/${name}_logcat.txt | head -80
 }
-# Grand Voyage : accueil et carte dans plusieurs biomes (décalage de km de test).
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
-home raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)"
-home esprit "$(eq hat_bonnet_vert aura_foret ile_automne emote_supersaut)$(off 3600)"
-adb shell am start -n $PKG/.MainActivity --ez kilomorph.journey true; sleep 4; nodialog
-adb exec-out screencap -p > $OUT/carte_toundra.png
-adb shell input swipe 540 1900 540 500 400; sleep 2
-adb exec-out screencap -p > $OUT/carte_toundra_bas.png
-adb shell input swipe 540 1900 540 500 400; sleep 2
-adb exec-out screencap -p > $OUT/carte_toundra_fin.png
-# Balades : une par biome ; certaines franchissent l'entrée d'un nouveau biome.
-prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -181.4)"; run brumes_entree 10.0 1000
-prefs taureau "$(eq hat_cornes aura_braise ile_volcan emote_toupie)$(off 163.6)"; run automne 10.0 1000
+# Prairie et ses décors (cabane, moulin, arbres importés, bornes, panneaux), puis deux autres biomes.
+prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -200)"; run prairie 10.0 1000
 prefs dragonnet "$(eq hat_couronne_givre aura_arcenciel ile_nuit emote_toupie)$(off 467.6)"; run desert_entree 10.0 1000
-prefs robot "$(eq hat_fete_bleu aura_givre ile_hiver emote_danse)$(off 1263.6)"; run canyon 10.0 1000
-prefs esprit "$(eq hat_bonnet_vert aura_foret ile_automne emote_supersaut)$(off 2263.6)"; run jungle 10.0 1000
-prefs poupee "$(eq hat_noel aura_givre ile_hiver emote_salto)$(off 3168.6)"; run toundra_entree 10.0 1000
 prefs faucheuse "$(eq hat_haut_forme aura_arcenciel ile_desert emote_supersaut)$(off 5263.6)"; run volcan 10.0 1000
-prefs citrouille "$(eq hat_sorciere aura_neon ile_nuit emote_toupie)$(off 6963.6)"; run cimes 10.0 1000
 exit 0

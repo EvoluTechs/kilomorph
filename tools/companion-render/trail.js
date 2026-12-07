@@ -6,9 +6,18 @@ var TRAIL_BIOMES = {
   prairie: {
     seed: 7, grass: [0x6FA84E, 0x5E9A45, 0x7DB457, 0x669F49], dry: 0x93A95A, rock: 0x8C8F88, mud: 0x8F8A5A,
     pathCol: 0xD9BC8A, relief: 0.9, walls: 6, water: 'lake', waterCol: 0x4E9FC4, lakes: [[-21, -58, 11]],
-    trees: [['conifer', 0.6], ['round', 0.4]], treeCount: 260, rocks: 60, rockCols: [0x9A9C94, 0x7E817A],
+    trees: [['conifer', 0.3], ['round', 0.25], ['glb:arbre_rose', 0.15], ['glb:arbre_orange', 0.15], ['glb:arbre_mauve', 0.15]],
+    treeCount: 230, rocks: 60, rockCols: [0x9A9C94, 0x7E817A],
     flowers: [0xF49AC1, 0xFFE27A, 0xFFFFFF, 0xC7A6FF], flowerCount: 220,
     mountains: 'snowy', mountCols: [0x6E7F8E, 0x7D8B98], cap: 0xF2F6FA,
+    // Décors GLB (props.js) le long du chemin : avancement (0-1), côté, écart au chemin, hauteur, rotation en plus.
+    landmarks: [
+      { prop: 'cabane', at: 0.22, side: 1, off: 6.5, h: 4.6, turn: 0 },
+      { prop: 'moulin', at: 0.55, side: 1, off: 12, h: 9.5, turn: 0.6 },
+      { prop: 'cabane', at: 0.86, side: -1, off: 9, h: 4.2, turn: 0.4 },
+    ],
+    fences: [[0.16, 0.28, 1], [0.48, 0.6, -1]], hay: [[0.5, 1, 7.5], [0.6, 1, 8.5], [0.64, 1, 6.5]], benches: [[0.4, 1]],
+    signs: [0.08, 0.7], wood: 0x8A6A48,
   },
   brumes: {
     seed: 11, grass: [0x3F7A4A, 0x37703F, 0x467F4E, 0x3A7445], dry: 0x6E7D52, rock: 0x6F756F, mud: 0x5E5A44,
@@ -175,6 +184,52 @@ function buildTrail(T, biomeId) {
     g.add(new T.Mesh(geo, M(B.pathCol)));
   })();
 
+  var lens = [0];
+  for (var i = 1; i < path.length; i++) lens.push(lens[i - 1] + path[i].distanceTo(path[i - 1]));
+  var total = lens[lens.length - 1];
+  function idx(d) { for (var i = 1; i < lens.length; i++) if (lens[i] >= d) return i; return path.length - 1; }
+  function at(d) { return path[idx(d)]; }
+  // Point au bord du chemin : avancement f (0-1 de la balade), côté (+1 / -1), écart.
+  // yaw : rotation qui tourne l'avant (+z) d'un objet vers le chemin.
+  function beside(f, side, off) {
+    var i = Math.min(path.length - 2, idx(total * f / 10.5 * 10)), a = path[i], b = path[i + 1];
+    var tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1;
+    tx /= l; tz /= l;
+    var nx = -tz * side, nz = tx * side;
+    return { x: a.x + nx * off, z: a.z + nz * off, yaw: Math.atan2(-nx, -nz), tx: tx, tz: tz, nx: nx, nz: nz, i: i };
+  }
+  // Décors GLB importés (TRAIL_PROPS, généré par tools/glb-import/deco.py).
+  var propGeo = {};
+  function prop(name, x, zz, h, yaw, sink) {
+    var P = (typeof TRAIL_PROPS !== 'undefined') && TRAIL_PROPS[name];
+    if (!P) return null;
+    if (!propGeo[name]) {
+      var geo = new T.BufferGeometry(), col = [];
+      geo.setAttribute('position', new T.Float32BufferAttribute(P.p, 3));
+      P.c.forEach(function (hx) { var c = new T.Color(hx); for (var k = 0; k < 3; k++) col.push(c.r, c.g, c.b); });
+      geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      propGeo[name] = geo;
+    }
+    var m = new T.Mesh(propGeo[name], new T.MeshStandardMaterial({ color: 0xFFFFFF, vertexColors: true, flatShading: true, roughness: 0.9 }));
+    // Posé au point le plus bas de son emprise : pas de coin qui flotte au-dessus d'une pente.
+    var r = Math.max(P.w, P.d) * h * 0.45, y = height(x, zz);
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { y = Math.min(y, height(x + o[0] * r, zz + o[1] * r)); });
+    m.position.set(x, y - (sink || 0.05) * h, zz);
+    m.rotation.y = yaw || 0;
+    m.scale.setScalar(h);
+    g.add(m);
+    return m;
+  }
+  var blockers = [];
+  (B.landmarks || []).forEach(function (L) {
+    var q = beside(L.at, L.side, L.off);
+    if (lakeDip(q.x, q.z) > 0.05) q = beside(L.at, -L.side, L.off); // jamais dans un lac
+    if (prop(L.prop, q.x, q.z, L.h, q.yaw + (L.turn || 0), 0.03)) {
+      var P = TRAIL_PROPS[L.prop];
+      blockers.push({ x: q.x, z: q.z, r: Math.max(P.w, P.d) * L.h * 0.75 + 1 });
+    }
+  });
+
   // Eau : lacs, lave ou glace.
   var waterEm = B.water === 'lava' ? 1.1 : B.water === 'ice' ? 0.12 : 0.18;
   LAKES.forEach(function (L) {
@@ -211,6 +266,10 @@ function buildTrail(T, biomeId) {
     if (Math.abs(x - pathX(z)) < minD) return false;
     if (lakeDip(x, z) > 0.12) return false;
     if (B.water === 'river' && Math.abs(x - riverX(z)) < 1.6) return false;
+    for (var k = 0; k < blockers.length; k++) {
+      var bl = blockers[k];
+      if ((x - bl.x) * (x - bl.x) + (z - bl.z) * (z - bl.z) < bl.r * bl.r) return false;
+    }
     return true;
   }
 
@@ -218,6 +277,10 @@ function buildTrail(T, biomeId) {
   function tree(kind, x, zz, s) {
     var y = height(x, zz);
     var trunk = 0x6B4A33;
+    if (kind.indexOf('glb:') === 0) {
+      prop(kind.slice(4), x, zz, (2.6 + rnd() * 1.0) * s, rnd() * 6.28, 0.04);
+      return;
+    }
     switch (kind) {
       case 'conifer': {
         var gc = rnd() < 0.5 ? 0x2E6B45 : 0x3B7D4F;
@@ -335,7 +398,7 @@ function buildTrail(T, biomeId) {
   for (var t = 0; t < B.treeCount; t++) {
     var x = -44 + rnd() * 88, zz = -146 + rnd() * 164;
     var kind = pick(B.trees);
-    var minD = kind === 'fern' || kind === 'bush' ? 2.0 : 3.2;
+    var minD = kind === 'fern' || kind === 'bush' ? 2.0 : kind.indexOf('glb:') === 0 ? 4.6 : 3.2;
     if (B.wallSharp) minD = Math.max(minD, 5);
     if (!free(x, zz, minD)) continue;
     tree(kind, x, zz, 0.8 + rnd() * 0.7);
@@ -414,17 +477,72 @@ function buildTrail(T, biomeId) {
     put(new T.ConeGeometry(ir * 0.25, ir * 0.6, 7), 0x2E6B45, ix + ir * 0.3, iy + ir * 0.35, iz);
   }
 
-  // Fanions des kilomètres (10) et arche d'arrivée.
-  var lens = [0];
-  for (var i = 1; i < path.length; i++) lens.push(lens[i - 1] + path[i].distanceTo(path[i - 1]));
-  var total = lens[lens.length - 1];
-  function at(d) { for (var i = 1; i < lens.length; i++) if (lens[i] >= d) return path[i]; return path[path.length - 1]; }
+  // Éléments communs à tous les biomes.
+  var wood = B.wood || 0x7A5A3E;
+  // Bornes kilométriques (10) : pierre blanche, tête rouge ; la 10e a la tête dorée.
   for (var k = 1; k <= 10; k++) {
-    var p = at(total * k / 10.5), side2 = k % 2 ? 1 : -1;
-    var px = p.x + side2 * 1.3, py = height(px, p.z);
-    put(new T.CylinderGeometry(0.04, 0.05, 1.6, 5), 0xE8E2D4, px, py + 0.8, p.z);
-    put(new T.BoxGeometry(0.04, 0.32, 0.5), k === 10 ? 0xFFB35C : 0xC6F432, px, py + 1.42, p.z - 0.25, 0.35);
+    var q = beside(k / 10, k % 2 ? 1 : -1, 1.35), py = height(q.x, q.z);
+    var body = put(new T.BoxGeometry(0.42, 0.55, 0.2), 0xF2EFE6, q.x, py + 0.27, q.z);
+    body.rotation.y = q.yaw;
+    var head = put(new T.CylinderGeometry(0.21, 0.21, 0.205, 10, 1, false, 0, Math.PI), k === 10 ? 0xFFB35C : 0xD8443C, q.x, py + 0.545, q.z, 0.12);
+    head.rotation.set(0, q.yaw + Math.PI / 2, Math.PI / 2);
+    head.rotateY(Math.PI / 2);
+    var band = put(new T.BoxGeometry(0.43, 0.06, 0.21), 0xC6F432, q.x, py + 0.4, q.z, 0.3);
+    band.rotation.y = q.yaw;
   }
+  // Panneaux indicateurs en bois (deux flèches).
+  (B.signs || [0.1, 0.65]).forEach(function (f, n) {
+    var q = beside(f, n % 2 ? -1 : 1, 1.9), py = height(q.x, q.z);
+    put(new T.CylinderGeometry(0.06, 0.07, 2.0, 6), wood, q.x, py + 1.0, q.z);
+    // Flèches en biais (vers l'avant et vers l'arrière, côté campagne) : lisibles depuis le chemin.
+    [[1.65, 1, 0xF2E3C2], [1.3, -1, 0xC6F432]].forEach(function (a) {
+      var dir = a[1], gx = q.tx * dir * 0.6 + q.nx * -0.8, gz = q.tz * dir * 0.6 + q.nz * -0.8;
+      var bx = q.x + gx * 0.38, bz = q.z + gz * 0.38;
+      var board = put(new T.BoxGeometry(0.62, 0.2, 0.05), a[2], bx, py + a[0], bz, a[2] === 0xC6F432 ? 0.25 : 0);
+      board.rotation.y = Math.atan2(-gz, gx);
+      var tip = put(new T.ConeGeometry(0.14, 0.2, 3), a[2], q.x + gx * 0.78, py + a[0], q.z + gz * 0.78, a[2] === 0xC6F432 ? 0.25 : 0);
+      tip.rotation.set(0, Math.atan2(-gz, gx), -Math.PI / 2);
+    });
+  });
+  // Clôtures en bois le long du chemin.
+  (B.fences || []).forEach(function (F) {
+    var a = beside(F[0], F[2], 1.8).i, b = beside(F[1], F[2], 1.8).i, prev = null;
+    for (var i = a; i <= b; i += 3) {
+      var p0 = path[i], p1 = path[Math.min(path.length - 1, i + 1)];
+      var tx = p1.x - p0.x, tz = p1.z - p0.z, l = Math.hypot(tx, tz) || 1;
+      var x = p0.x - tz / l * F[2] * 1.8, z = p0.z + tx / l * F[2] * 1.8, y = height(x, z);
+      put(new T.BoxGeometry(0.1, 0.8, 0.1), wood, x, y + 0.38, z);
+      if (prev) {
+        var dx = x - prev.x, dz = z - prev.z, dl = Math.hypot(dx, dz);
+        [0.32, 0.62].forEach(function (hh) {
+          var rail = put(new T.BoxGeometry(0.05, 0.07, dl), 0xA07E58, (x + prev.x) / 2, (y + prev.y) / 2 + hh, (z + prev.z) / 2);
+          rail.rotation.y = Math.atan2(dx, dz);
+          rail.rotation.x = -Math.atan2(y - prev.y, dl);
+        });
+      }
+      prev = { x: x, y: y, z: z };
+    }
+  });
+  // Bottes de foin.
+  (B.hay || []).forEach(function (H) {
+    var q = beside(H[0], H[1], H[2]), py = height(q.x, q.z);
+    var bale = put(new T.CylinderGeometry(0.55, 0.55, 0.9, 10), 0xE2C26A, q.x, py + 0.5, q.z);
+    bale.rotation.set(0, rnd() * 3, Math.PI / 2);
+    var ring = put(new T.CylinderGeometry(0.4, 0.4, 0.92, 10), 0xC9A752, q.x, py + 0.5, q.z);
+    ring.rotation.copy(bale.rotation);
+  });
+  // Bancs.
+  (B.benches || []).forEach(function (Bn) {
+    var q = beside(Bn[0], Bn[1], 2.3), py = height(q.x, q.z);
+    var seat = put(new T.BoxGeometry(1.3, 0.08, 0.4), 0xA07E58, q.x, py + 0.45, q.z);
+    seat.rotation.y = q.yaw;
+    var back = put(new T.BoxGeometry(1.3, 0.35, 0.06), 0xA07E58, q.x - q.nx * 0.2, py + 0.72, q.z - q.nz * 0.2);
+    back.rotation.y = q.yaw;
+    [-0.55, 0.55].forEach(function (o) {
+      put(new T.BoxGeometry(0.08, 0.45, 0.4), wood, q.x + q.tx * o, py + 0.22, q.z + q.tz * o).rotation.y = q.yaw;
+    });
+  });
+  // Arche d'arrivée.
   var end = at(total * 10 / 10.5);
   [-1, 1].forEach(function (s) { put(new T.CylinderGeometry(0.09, 0.1, 2.6, 6), 0xE8E2D4, end.x + s * 1.4, end.y + 1.3, end.z - 0.6); });
   put(new T.BoxGeometry(3.0, 0.45, 0.12), 0xC6F432, end.x, end.y + 2.55, end.z - 0.6, 0.4);
