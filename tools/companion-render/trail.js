@@ -479,8 +479,9 @@ function buildTrail(T, biomeId) {
 
   // Éléments communs à tous les biomes.
   var wood = B.wood || 0x7A5A3E;
-  // Bornes kilométriques (10) : pierre blanche, tête rouge ; la 10e a la tête dorée.
-  for (var k = 1; k <= 10; k++) {
+  // Bornes kilométriques (1 à 9) : pierre blanche, tête rouge. Au 10e km, l'arche d'arrivée
+  // (une borne à cet endroit masquerait le compagnon quand la caméra tourne autour de lui).
+  for (var k = 1; k <= 9; k++) {
     var q = beside(k / 10, k % 2 ? 1 : -1, 1.35), py = height(q.x, q.z);
     var body = put(new T.BoxGeometry(0.42, 0.55, 0.2), 0xF2EFE6, q.x, py + 0.27, q.z);
     body.rotation.y = q.yaw;
