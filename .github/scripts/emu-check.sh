@@ -11,6 +11,8 @@ adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml ver
 run() {
   name=$1; km=$2; xp=$3
   adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity
+  sleep 8
   adb logcat -c
   adb shell am start -n $PKG/.MainActivity --ed kilomorph.walk_km $km --ei kilomorph.walk_xp $xp
   t=0
