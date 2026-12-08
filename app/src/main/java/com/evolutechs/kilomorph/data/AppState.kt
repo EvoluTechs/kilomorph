@@ -7,7 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.evolutechs.kilomorph.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/** NONE : accueil pas fini ; DEMO : chiffres d'exemple ; AUTHORIZED : compte Strava relié (jetons sur le téléphone). */
 enum class StravaStatus { NONE, DEMO, AUTHORIZED }
 
 /**
@@ -30,14 +36,43 @@ const val EXTRA_SHOP = "kilomorph.shop"
 
 /** État de l'app, sauvegardé dans les préférences du téléphone. */
 class AppState(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.getSharedPreferences("kilomorph", Context.MODE_PRIVATE)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    init {
+        Strava.loadDebug(prefs)
+    }
 
     var species by mutableStateOf(Species.fromId(prefs.getString("species", null)))
         private set
-    var strava by mutableStateOf(
-        runCatching { StravaStatus.valueOf(prefs.getString("strava", "NONE")!!) }.getOrDefault(StravaStatus.NONE)
-    )
+    var strava by mutableStateOf(loadStatus())
         private set
+
+    /** Statut enregistré ; une ancienne autorisation sans jetons (versions 0.1 à 0.18) repasse en démo. */
+    private fun loadStatus(): StravaStatus {
+        val s = runCatching { StravaStatus.valueOf(prefs.getString("strava", "NONE")!!) }.getOrDefault(StravaStatus.NONE)
+        return if (s == StravaStatus.AUTHORIZED && !StravaStore.connected(prefs)) StravaStatus.DEMO else s
+    }
+
+    /** Vraies sorties Strava (vide en mode démo). */
+    var stravaRuns by mutableStateOf(StravaStore.runs(prefs))
+        private set
+    /** Connexion ou synchronisation Strava en cours. */
+    var stravaBusy by mutableStateOf(false)
+        private set
+    /** Dernier message à montrer sur la connexion Strava (erreur ou import). */
+    var stravaMessage by mutableStateOf<String?>(
+        if (prefs.getBoolean(StravaStore.LOST, false)) "L’accès à Strava a été retiré : reconnecte-toi." else null,
+    )
+    val stravaName: String get() = prefs.getString(StravaStore.NAME, "") ?: ""
+    val stravaLastSync: Long get() = prefs.getLong(StravaStore.LAST_SYNC, 0)
+    /** Vraies données Strava (sinon chiffres de démo). */
+    val real: Boolean get() = strava == StravaStatus.AUTHORIZED
+
+    /** Courses à pied comptées, dans l'ordre : vraies sorties Strava ou courses de démo. */
+    val runs: List<RunMetrics>
+        get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } else demoRuns
     var performanceMode by mutableStateOf(prefs.getBoolean("perf", false))
         private set
     var onboardingStep by mutableStateOf(if (species == null) 0 else 2)
@@ -144,24 +179,12 @@ class AppState(context: Context) {
     var records by mutableStateOf(loadRecords())
         private set
 
-    private fun loadRecords(): Records {
-        if (prefs.contains("rec_km")) {
-            return Records(
-                prefs.getFloat("rec_km", 0f).toDouble().takeIf { it > 0 },
-                prefs.getInt("rec_dplus", -1).takeIf { it >= 0 },
-                prefs.getInt("rec_pace", -1).takeIf { it > 0 },
-            )
-        }
-        // Première ouverture de cette version : records tirés des courses déjà enregistrées.
-        return demoRuns.fold(Records()) { r, run -> r.with(run) }.also { saveRecords(it) }
-    }
+    private fun loadRecords(): Records =
+        // Première ouverture de la version 0.18 : records tirés des courses déjà enregistrées.
+        Records.read(prefs) ?: demoRuns.fold(Records()) { r, run -> r.with(run) }.also { saveRecords(it) }
 
     private fun saveRecords(r: Records) {
-        prefs.edit()
-            .putFloat("rec_km", (r.km ?: 0.0).toFloat())
-            .putInt("rec_dplus", r.elevation ?: -1)
-            .putInt("rec_pace", r.paceSec ?: -1)
-            .apply()
+        Records.write(prefs.edit(), r).apply()
     }
 
     fun resetRecords() {
@@ -170,10 +193,11 @@ class AppState(context: Context) {
     }
 
     /** Jauges de forme (km, D+, allure), recalculées à partir des courses. */
-    val gauges: Gauges get() = GaugeRules.current(demoRuns)
+    val gauges: Gauges get() = GaugeRules.current(runs)
     /** Décalage de test (vérifications sur émulateur) pour placer le compagnon dans un autre biome. */
     private val demoOffsetKm: Double = prefs.getString("demo_offset_km", null)?.toDoubleOrNull() ?: 0.0
-    val totalKm: Double get() = Demo.totalKm + demoExtraKm + demoOffsetKm
+    val totalKm: Double
+        get() = (if (real) stravaRuns.sumOf { it.gameKm } else Demo.totalKm + demoExtraKm) + demoOffsetKm
     /** Position sur le Grand Voyage (10 000 km). */
     val journey: JourneySpot get() = Journey.spot(totalKm)
     /** Onglet à ouvrir (vérifications sur émulateur), puis remis à null. */
@@ -182,9 +206,21 @@ class AppState(context: Context) {
     var shopSlot: String? = null
     /** Carte du Grand Voyage ouverte. */
     var journeyOpen by mutableStateOf(false)
-    val weekKm: Double get() = Demo.weekKm + demoExtraKm
-    val lastActivity: Activity
-        get() = demoRuns.lastOrNull()?.let { Activity("Course détectée (démo)", it.km, "Run", "à l’instant") } ?: Demo.lastActivity
+    val weekKm: Double
+        get() = if (real) Weeks.mondayEpoch().let { m -> stravaRuns.filter { it.start >= m }.sumOf { it.gameKm } } else Demo.weekKm + demoExtraKm
+    /** Semaines d'affilée avec au moins une sortie. */
+    val streakWeeks: Int
+        get() = if (real) Weeks.streak(stravaRuns.filter { it.counted }.map { it.start }) else Demo.streakWeeks
+    /** Dernière sortie (null si aucune sortie Strava récente). */
+    val lastActivity: Activity?
+        get() = if (real) {
+            stravaRuns.lastOrNull()?.let {
+                val title = prefs.getString(StravaStore.LAST_TITLE, null)?.takeIf { t -> t.isNotBlank() } ?: if (it.running) "Course" else "Marche"
+                Activity(title, it.km, if (it.running) "Run" else it.sport, Weeks.whenLabel(it.start), it.manual)
+            }
+        } else {
+            demoRuns.lastOrNull()?.let { Activity("Course détectée (démo)", it.km, "Run", "à l’instant") } ?: Demo.lastActivity
+        }
 
     private fun loadDemoRuns(): List<RunMetrics> {
         prefs.getString("demo_runs3", null)?.let { saved ->
@@ -205,6 +241,7 @@ class AppState(context: Context) {
     /** Statistiques utilisées pour les badges (courses à pied seulement, hors saisies manuelles). */
     val stats: RunStats
         get() {
+            if (real) return RunStats(totalKm, stravaRuns.filter { it.counted && it.running }.map { it.km }, streakWeeks)
             val past = Demo.history.filter { !it.manual && (it.sport == "Run" || it.sport == "TrailRun") }.map { it.km }
             return RunStats(totalKm, past + demoRuns.map { it.km }, Demo.streakWeeks)
         }
@@ -246,13 +283,14 @@ class AppState(context: Context) {
 
     /** Balade de la course qui vient d'être ajoutée (la dernière), avec ses jauges avant et après. */
     private fun walkFor(km: Double, xp: Int): WalkRun {
-        val last = demoRuns.lastOrNull()
+        val runs = runs
+        val last = runs.lastOrNull()
         val before = (totalKm - km).coerceAtLeast(0.0)
         val weekBefore = (weekKm - km).coerceAtLeast(0.0)
         if (last == null || kotlin.math.abs(last.km - km) > 0.05) return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges)
-        val hist = GaugeRules.history(demoRuns)
+        val hist = GaugeRules.history(runs)
         return WalkRun(
-            km, xp, before, weekBefore, run = last, previous = demoRuns.getOrNull(demoRuns.size - 2),
+            km, xp, before, weekBefore, run = last, previous = runs.getOrNull(runs.size - 2),
             gaugesBefore = hist.getOrNull(hist.size - 2) ?: Gauges.FULL, gaugesAfter = hist.last(),
         )
     }
@@ -279,6 +317,12 @@ class AppState(context: Context) {
     }
 
     fun restart() {
+        if (real) {
+            val ctx = app
+            scope.launch(Dispatchers.IO) { StravaSync.disconnect(ctx) }
+        }
+        stravaRuns = emptyList()
+        stravaMessage = null
         species = null
         strava = StravaStatus.NONE
         onboardingStep = 0
@@ -316,13 +360,99 @@ class AppState(context: Context) {
         }
         val data = intent?.data ?: return
         if (data.scheme == "kilomorph" && data.path == "/strava") {
+            intent?.setData(null)
             val code = data.getQueryParameter("code")
-            if (code != null) {
-                // L'échange du code contre un jeton se fera côté serveur (le secret
-                // client ne doit jamais être dans l'app). On garde le code en attendant.
-                prefs.edit().putString("strava_code", code).apply()
-                updateStrava(StravaStatus.AUTHORIZED)
+            if (code == null) {
+                stravaMessage = if (data.getQueryParameter("error") == "access_denied") "Connexion Strava annulée." else "Strava n’a pas répondu comme prévu."
+                return
             }
+            connectStrava(code, data.getQueryParameter("scope"))
+        }
+    }
+
+    /** Relit ce que la synchronisation de fond a pu changer (sorties, records, statut). */
+    fun reload() {
+        strava = loadStatus()
+        stravaRuns = StravaStore.runs(prefs)
+        records = loadRecords()
+        if (real) announceBadges(initial = false)
+    }
+
+    /**
+     * Badges gagnés par de vraies sorties : annoncés à la fin de la balade suivante. À l'import
+     * des 30 premiers jours, ceux déjà mérités sont notés sans annonce.
+     */
+    private fun announceBadges(initial: Boolean) {
+        val unlocked = Badges.unlocked(stats).map { it.id }
+        val known = prefs.getStringSet("badges_known", null)
+        if (initial || known == null) {
+            prefs.edit().putStringSet("badges_known", unlocked.toSet()).apply()
+            return
+        }
+        val fresh = unlocked.filter { it !in known }
+        if (fresh.isEmpty()) return
+        newBadges = (newBadges + fresh.mapNotNull { Badges.byId(it) }).distinctBy { it.id }
+        prefs.edit()
+            .putStringSet("badges_known", known + fresh)
+            .putString("new_badges", newBadges.joinToString(",") { it.id })
+            .apply()
+    }
+
+    private fun connectStrava(code: String, scope: String?) {
+        if (stravaBusy) return
+        stravaBusy = true
+        stravaMessage = "Connexion à Strava…"
+        this.scope.launch {
+            val r = withContext(Dispatchers.IO) { StravaSync.connect(app, code, scope) }
+            stravaBusy = false
+            if (r.error != null) {
+                stravaMessage = r.error
+                return@launch
+            }
+            prefs.edit().remove(StravaStore.LOST).apply()
+            updateStrava(StravaStatus.AUTHORIZED)
+            stravaRuns = StravaStore.runs(prefs)
+            announceBadges(initial = true)
+            val n = r.added.size
+            stravaMessage = when (n) {
+                0 -> "Strava est relié ! Ta prochaine sortie fera avancer ${species?.label ?: "ton compagnon"}."
+                1 -> "Strava est relié : 1 sortie des 30 derniers jours importée."
+                else -> "Strava est relié : $n sorties des 30 derniers jours importées."
+            }
+        }
+    }
+
+    /**
+     * Cherche les nouvelles sorties (au retour dans l'app, ou à la demande). Une nouvelle course
+     * envoie la notification ; si les notifications sont coupées, la balade s'ouvre directement.
+     */
+    fun syncStrava(manual: Boolean = false) {
+        if (!real || stravaBusy) return
+        if (!manual && System.currentTimeMillis() - stravaLastSync < 10 * 60_000) return
+        stravaBusy = true
+        if (manual) stravaMessage = "Synchronisation…"
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { StravaSync.sync(app) }
+            stravaBusy = false
+            reload()
+            stravaMessage = r.error ?: if (manual) {
+                if (r.added.isEmpty()) "Aucune nouvelle sortie." else "${r.added.size} nouvelle(s) sortie(s) !"
+            } else null
+            val newest = r.added.lastOrNull()
+            if (newest != null && (!notificationsOn || RunNotifier.needsPermission(app))) walk = walkFor(newest.km, newest.xp)
+        }
+    }
+
+    /** Débranche Strava (accès révoqué chez Strava) et repasse en mode démo. */
+    fun disconnectStrava() {
+        stravaBusy = true
+        scope.launch {
+            withContext(Dispatchers.IO) { StravaSync.disconnect(app) }
+            stravaBusy = false
+            stravaRuns = emptyList()
+            prefs.edit().remove("badges_known").apply()
+            updateStrava(StravaStatus.DEMO)
+            stravaMessage = "Strava est débranché. Tu repasses en mode démo."
         }
     }
 }
@@ -330,7 +460,21 @@ class AppState(context: Context) {
 object Strava {
     const val REDIRECT_URI = "kilomorph://kilomorph.app/strava"
     val clientId: String get() = BuildConfig.STRAVA_CLIENT_ID
-    val configured: Boolean get() = clientId.isNotBlank()
+    /** Serveur Kilomorph (hébergement OVH) qui garde le Client Secret. */
+    val serverUrl: String get() = debugServer ?: BuildConfig.SERVER_URL
+    /** API Strava (remplaçable par un faux Strava dans les vérifications sur émulateur). */
+    val apiBase: String get() = debugApi ?: "https://www.strava.com/api/v3"
+
+    @Volatile private var debugServer: String? = null
+    @Volatile private var debugApi: String? = null
+
+    /** Versions de test seulement : adresses de remplacement lues dans les préférences. */
+    fun loadDebug(p: android.content.SharedPreferences) {
+        if (!BuildConfig.DEBUG) return
+        debugServer = p.getString("debug_server", null)
+        debugApi = p.getString("debug_strava_api", null)
+    }
+    val configured: Boolean get() = clientId.isNotBlank() && serverUrl.isNotBlank()
 
     fun authorizeUri(): Uri = Uri.parse("https://www.strava.com/oauth/mobile/authorize").buildUpon()
         .appendQueryParameter("client_id", clientId)
@@ -344,6 +488,6 @@ object Strava {
         "Ouvre strava.com/settings/api avec le compte Strava d’EvoluTechs (abonnement Strava requis).",
         "Crée l’application : nom Kilomorph, catégorie « Training », site kilomorph.app.",
         "Domaine de rappel (Authorization Callback Domain) : kilomorph.app",
-        "Envoie le Client ID à Claude. Le Client Secret reste privé : il ira sur le serveur, jamais dans l’app.",
+        "Envoie le Client ID à Claude. Le Client Secret reste privé : il va dans config.php sur le serveur OVH, jamais dans l’app.",
     )
 }

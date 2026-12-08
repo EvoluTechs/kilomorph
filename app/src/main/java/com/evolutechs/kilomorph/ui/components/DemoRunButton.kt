@@ -24,6 +24,10 @@ fun DemoRunButton(state: AppState, modifier: Modifier = Modifier) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         state.detectDemoRun(ctx)
     }
+    if (state.real) {
+        StravaSyncButton(state, modifier)
+        return
+    }
     Column(modifier) {
         PrimaryButton("Détection +10 km", Modifier.fillMaxWidth()) {
             if (state.notificationsOn && Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx)) {
@@ -34,6 +38,26 @@ fun DemoRunButton(state: AppState, modifier: Modifier = Modifier) {
         }
         Text(
             "Mode démo : simule une nouvelle course Strava de 10 km. Touche la notification pour voir ton compagnon avancer sur le chemin.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** Avec Strava relié : synchronisation à la demande (sinon toutes les 30 minutes environ). */
+@Composable
+fun StravaSyncButton(state: AppState, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        PrimaryButton(if (state.stravaBusy) "Synchronisation…" else "Synchroniser Strava", Modifier.fillMaxWidth()) {
+            state.syncStrava(manual = true)
+        }
+        val last = state.stravaLastSync
+        Text(
+            state.stravaMessage ?: if (last > 0) {
+                "Dernière vérification : " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE).format(java.util.Date(last)) +
+                    ". Tes nouvelles sorties arrivent toutes seules, avec une notification."
+            } else {
+                "Tes nouvelles sorties arrivent toutes seules, avec une notification."
+            },
             style = MaterialTheme.typography.bodySmall,
         )
     }

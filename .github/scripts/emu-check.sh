@@ -68,6 +68,40 @@ home coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)"
 home coureur_trail ""
 home coureur_route "$(eq hat_couronne_givre ile_nuit emote_toupie)"
 home coureuse_trail "$(eq hat_helice ile_aurore emote_danse)"
+# Strava : connexion (retour d'autorisation simulé), import des 30 derniers jours, puis nouvelle
+# course trouvée par la vérification de fond, avec sa notification. Faux Strava sur l'hôte (10.0.2.2).
+python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
+MOCK=$!
+sleep 2
+prefs coureuse_route "<string name=\\\"debug_server\\\">http://10.0.2.2:8765</string><string name=\\\"debug_strava_api\\\">http://10.0.2.2:8765/api/v3</string>"
+adb logcat -c
+adb shell am force-stop $PKG
+adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
+adb shell "am start -a android.intent.action.VIEW -d 'kilomorph://kilomorph.app/strava?state=&code=test&scope=read,activity:read_all' $PKG"
+sleep 4
+adb exec-out screencap -p > $OUT/strava_connexion.png
+sleep 8; nodialog
+adb exec-out screencap -p > $OUT/strava_accueil.png
+adb shell input swipe 540 1700 540 600 500; sleep 3
+adb exec-out screencap -p > $OUT/strava_accueil_b.png
+adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 4; sleep 6
+adb exec-out screencap -p > $OUT/strava_profil.png
+adb shell input swipe 540 1700 540 600 500; sleep 3
+adb exec-out screencap -p > $OUT/strava_profil_b.png
+adb shell input swipe 540 1700 540 600 500; sleep 3
+adb exec-out screencap -p > $OUT/strava_profil_c.png
+adb shell cmd jobscheduler run -f $PKG 4201; sleep 12
+adb shell cmd statusbar expand-notifications; sleep 3
+adb exec-out screencap -p > $OUT/strava_notification.png
+adb shell cmd statusbar collapse
+adb shell dumpsys jobscheduler | grep -A4 "$PKG" | head -30 > $OUT/strava_job.txt
+adb shell dumpsys notification --noredact | grep -B2 -A12 "pkg=$PKG" | head -60 > $OUT/strava_notif.txt
+adb shell run-as $PKG cat shared_prefs/kilomorph.xml > $OUT/strava_prefs.xml
+adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 0; sleep 6
+adb exec-out screencap -p > $OUT/strava_accueil_apres.png
+adb logcat -d > $OUT/strava_logcat.txt
+grep -E "FATAL|AndroidRuntime|StravaSync|kilomorph" $OUT/strava_logcat.txt | head -40
+kill $MOCK
 # Boutique : compagnons, chapeaux, îles, célébrations (vrais visuels) ; écran Compagnon (objets).
 prefs coureuse_trail "$(eq hat_helice ile_aurore emote_danse)<set name=\\\"owned\\\"><string>hat_fete_rose</string><string>ile_desert</string><string>emote_toupie</string></set>"
 tab boutique_compagnons 3

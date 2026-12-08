@@ -120,9 +120,12 @@ fun OnboardingScreen(state: AppState) {
             Info(Icons.Lock, null, "Lecture seule de tes activités. Rien n’est publié sur Strava.")
             Info(Icons.Target, null, "Les saisies manuelles ne comptent pas : seules les sorties enregistrées font progresser.")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                state.stravaMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = Km.Lime), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                }
                 if (Strava.configured) {
-                    PrimaryButton("Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    PrimaryButton(if (state.stravaBusy) "Connexion…" else "Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
+                        if (!state.stravaBusy) ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
                 } else {
                     PrimaryButton("Découvrir en mode démo") { state.updateStrava(StravaStatus.DEMO) }

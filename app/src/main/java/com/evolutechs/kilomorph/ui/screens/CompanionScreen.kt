@@ -44,7 +44,7 @@ import com.evolutechs.kilomorph.ui.theme.Km
 fun CompanionScreen(state: AppState) {
     val species = state.species ?: return
     val gauges = state.gauges
-    val runs = state.demoRuns
+    val runs = state.runs
     val last = runs.lastOrNull()
     val previous = runs.getOrNull(runs.size - 2)
 

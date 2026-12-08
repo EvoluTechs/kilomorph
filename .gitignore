@@ -11,3 +11,6 @@ captures/
 *.jks
 !app/test-debug.keystore
 __pycache__/
+
+# Configuration du serveur Strava (Client Secret) : jamais dans le dépôt.
+server/kilomorph/config.php

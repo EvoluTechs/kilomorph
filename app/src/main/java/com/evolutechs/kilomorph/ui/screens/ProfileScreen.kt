@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.BuildConfig
 import com.evolutechs.kilomorph.data.AppState
-import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
@@ -60,7 +59,7 @@ fun ProfileScreen(state: AppState) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Km.Glass).padding(12.dp)) {
                 Text(species.label, style = MaterialTheme.typography.titleLarge)
                 Text("Niveau ${state.level} · ${Fmt.km(state.totalKm)}", style = MaterialTheme.typography.bodySmall)
-                Text("Série de ${Demo.streakWeeks} semaines", style = MaterialTheme.typography.bodySmall)
+                Text("Série de ${state.streakWeeks} semaine${if (state.streakWeeks > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -75,14 +74,22 @@ fun ProfileScreen(state: AppState) {
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Connexion Strava", style = MaterialTheme.typography.titleMedium)
             val status = when (state.strava) {
-                StravaStatus.AUTHORIZED -> "Compte Strava autorisé. L’import des sorties arrivera avec le serveur Kilomorph."
+                StravaStatus.AUTHORIZED ->
+                    "Relié" + (if (state.stravaName.isNotBlank()) " au compte de ${state.stravaName}" else "") +
+                        " : ${state.stravaRuns.size} sortie(s) comptée(s). Lecture seule, rien n’est publié sur Strava."
                 else -> "Mode démo : les chiffres affichés sont des exemples."
             }
             Text(status, style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize))
-            if (state.strava != StravaStatus.AUTHORIZED) {
+            if (state.strava == StravaStatus.AUTHORIZED) {
+                var confirmOff by remember { mutableStateOf(false) }
+                OutlineButton(if (confirmOff) "Confirmer : débrancher Strava" else "Débrancher Strava") {
+                    if (confirmOff) state.disconnectStrava() else confirmOff = true
+                }
+            } else {
+                state.stravaMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(color = Km.Lime)) }
                 if (Strava.configured) {
-                    PrimaryButton("Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    PrimaryButton(if (state.stravaBusy) "Connexion…" else "Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
+                        if (!state.stravaBusy) ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
                 } else {
                     Text("L’appli développeur Strava n’est pas encore créée. Étapes :", style = MaterialTheme.typography.titleSmall)
@@ -109,7 +116,7 @@ fun ProfileScreen(state: AppState) {
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
-            Text("Nouvelle course", style = MaterialTheme.typography.titleMedium)
+            Text(if (state.real) "Mes sorties Strava" else "Nouvelle course", style = MaterialTheme.typography.titleMedium)
             DemoRunButton(state, Modifier.fillMaxWidth())
         }
 

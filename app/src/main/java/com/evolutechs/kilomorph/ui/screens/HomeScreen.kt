@@ -150,7 +150,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             AnimatedVisibility(talking, enter = fadeIn(), exit = fadeOut()) {
                 Text(
                     when {
-                        state.demoRuns.size < 2 -> "Encore ${Fmt.km(nextKm - state.totalKm)} et je passe niveau ${level + 1} !"
+                        state.runs.size < 2 -> "Encore ${Fmt.km(nextKm - state.totalKm)} et je passe niveau ${level + 1} !"
                         gauges.average >= 85 -> "Je suis en pleine forme, on continue comme ça !"
                         gauges.average < 45 -> "Je suis un peu à plat… une belle sortie me remonterait !"
                         else -> "Fais mieux que la dernière fois et mes jauges remontent !"
@@ -184,7 +184,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
-            Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
+            Stat("Série", "${state.streakWeeks} sem.", Modifier.weight(1f))
             Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
         }
 
@@ -210,7 +210,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
         BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth(), color = Km.Glass)
 
         val act = state.lastActivity
-        KmCard(Modifier.fillMaxWidth(), color = Km.Glass) {
+        if (act != null) KmCard(Modifier.fillMaxWidth(), color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A1D0E)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Strava, contentDescription = null, tint = Km.Strava, modifier = Modifier.size(20.dp))

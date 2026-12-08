@@ -15,13 +15,17 @@ android {
         applicationId = "com.evolutechs.kilomorph"
         minSdk = 26 // Health Connect et SceneView
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.18.0-alpha.1"
+        versionCode = 22
+        versionName = "0.19.0-alpha.1"
 
-        // Identifiant public de l'appli développeur Strava (vide = mode démo).
-        val stravaClientId = (project.findProperty("STRAVA_CLIENT_ID") as String?)
-            ?: System.getenv("STRAVA_CLIENT_ID") ?: ""
-        buildConfigField("String", "STRAVA_CLIENT_ID", "\"$stravaClientId\"")
+        // Connexion Strava (vide = mode démo) : identifiant public de l'appli développeur Strava
+        // et adresse du serveur Kilomorph qui garde le Client Secret. Le CI les fournit par
+        // variables d'environnement ; sinon valeurs de gradle.properties.
+        fun cfg(env: String, prop: String): String =
+            System.getenv(env)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: (project.findProperty(prop) as String?)?.trim() ?: ""
+        buildConfigField("String", "STRAVA_CLIENT_ID", "\"${cfg("STRAVA_CLIENT_ID", "kilomorph.stravaClientId")}\"")
+        buildConfigField("String", "SERVER_URL", "\"${cfg("KILOMORPH_SERVER_URL", "kilomorph.serverUrl").trimEnd('/')}\"")
     }
 
     // Clé de signature des versions de test, fixe pour pouvoir installer

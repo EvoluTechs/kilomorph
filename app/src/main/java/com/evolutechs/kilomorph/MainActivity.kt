@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.evolutechs.kilomorph.data.RunNotifier
 import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.StravaSync
 import com.evolutechs.kilomorph.ui.KilomorphApp
 import com.evolutechs.kilomorph.ui.theme.KilomorphTheme
 
@@ -37,6 +38,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        state.reload()
         state.handleIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Ce que la vérification de fond a trouvé, puis une vérification si la dernière date un peu.
+        state.reload()
+        if (state.real) {
+            StravaSync.schedule(applicationContext)
+            state.syncStrava()
+        }
     }
 }

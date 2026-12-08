@@ -25,6 +25,23 @@ data class Records(val km: Double? = null, val elevation: Int? = null, val paceS
         maxOf(elevation ?: 0, r.elevation),
         if (paceSec == null) r.paceSec else minOf(paceSec, r.paceSec),
     )
+
+    companion object {
+        /** Records enregistrés (préférences rec_*), null s'ils n'ont jamais été enregistrés. */
+        fun read(p: android.content.SharedPreferences): Records? {
+            if (!p.contains("rec_km")) return null
+            return Records(
+                p.getFloat("rec_km", 0f).toDouble().takeIf { it > 0 },
+                p.getInt("rec_dplus", -1).takeIf { it >= 0 },
+                p.getInt("rec_pace", -1).takeIf { it > 0 },
+            )
+        }
+
+        fun write(e: android.content.SharedPreferences.Editor, r: Records): android.content.SharedPreferences.Editor =
+            e.putFloat("rec_km", (r.km ?: 0.0).toFloat())
+                .putInt("rec_dplus", r.elevation ?: -1)
+                .putInt("rec_pace", r.paceSec ?: -1)
+    }
 }
 
 /** Les trois jauges de forme du compagnon. */
