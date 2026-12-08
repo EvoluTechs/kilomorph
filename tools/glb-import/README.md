@@ -50,7 +50,10 @@ les arbres d'un biome, `landmarks` pour les bâtiments). Aperçu : `props-previe
 
 Sources (non versionnées, trop lourdes) : `/mnt/project-files/deco/<biome>/`.
 
-    python3 deco.py ../companion-render/props.js \
-      arbre_orange=araxhs-low-poly-6022.glb:700 arbre_rose=araxhs-low-poly-5992.glb:700 \
-      arbre_mauve=araxhs-low-poly-6037.glb:700 moulin=quaternius-windmill-1426.glb:2500 \
-      cabane=pixellabs-wooden-cabin-5032.glb:3000
+    ./build-props.sh        # tous les décors (liste, budgets de triangles et teintes dedans)
+
+Syntaxe de deco.py : `nom=fichier.glb:triangles[:teinte]` (teintes : `rouge` pour la roche du
+canyon, `noir` pour le bois calciné). Dans `trail.js`, `PROP_H` donne la hauteur de chaque décor
+semé ; un biome les utilise via `trees` (`glb:<nom>`), `rockProps`, `scatter`, `landmarks`,
+`lakeProps`, `oasisTrees`, `reedProp`. Les décors modélisés à la main (lanterne, tente, cheminée
+de fée, glace, roche de lave, geyser, nuage, île flottante, temple, pont) sont dans `big()`.

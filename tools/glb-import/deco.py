@@ -5,7 +5,8 @@ triangles, posé au sol (y = 0), centré, ramené à une hauteur de 1, puis colo
 (couleur du matériau, ou couleur de la texture au centre de la face) : le rendu à facettes
 s'accorde ainsi aux paysages procéduraux.
 
-Usage : python3 deco.py <sortie props.js> nom=fichier.glb:triangles [nom=fichier.glb:triangles ...]
+Usage : python3 deco.py <sortie props.js> nom=fichier.glb:triangles[:teinte] [...]
+Teintes : rouge (roche du canyon), noir (bois calciné des Terres de Feu).
 """
 import io, json, os, struct, sys
 import numpy as np
@@ -180,7 +181,17 @@ def sample(tex, W):
     return acc / len(pts)
 
 
-def build(path, target):
+def tint(C, mode):
+    """Recolore selon la luminosité de chaque face (garde le modelé, change la matière)."""
+    lum = (C * np.array([0.3, 0.59, 0.11])).sum(1, keepdims=True)
+    if mode == 'rouge':
+        return np.clip(np.array([0.78, 0.36, 0.22]) * (0.55 + 0.9 * lum), 0, 1)
+    if mode == 'noir':
+        return np.clip(np.array([0.16, 0.13, 0.12]) + 0.22 * lum, 0, 1)
+    raise ValueError('teinte inconnue : ' + mode)
+
+
+def build(path, target, mode=None):
     groups = load(path)
     total = sum(len(g[1]) for g in groups)
     Vs, Cs = [], []
@@ -202,6 +213,8 @@ def build(path, target):
         Cs.append(C)
     V = np.concatenate(Vs)
     C = np.concatenate(Cs)
+    if mode:
+        C = tint(C, mode)
     lo, hi = V.min(0), V.max(0)
     V[:, 0] -= (lo[0] + hi[0]) / 2
     V[:, 2] -= (lo[2] + hi[2]) / 2
@@ -217,8 +230,12 @@ if __name__ == '__main__':
     props = {}
     for spec in sys.argv[2:]:
         name, rest = spec.split('=', 1)
-        path, target = rest.rsplit(':', 1)
-        props[name] = build(path, int(target))
+        parts = rest.split(':')
+        mode = None
+        if not parts[-1].isdigit():
+            mode = parts.pop()
+        path, target = ':'.join(parts[:-1]), parts[-1]
+        props[name] = build(path, int(target), mode)
         print(name, len(props[name]['c']), 'triangles, largeur', props[name]['w'], 'profondeur', props[name]['d'])
     with open(out, 'w') as f:
         f.write('// Généré par tools/glb-import/deco.py : décors GLB des biomes (triangles, couleur par face).\n')

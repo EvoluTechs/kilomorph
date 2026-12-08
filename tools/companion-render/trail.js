@@ -10,6 +10,25 @@
 // la course (une course reprend là où la précédente s'est arrêtée), le décor lointain (montagnes)
 // suit la caméra, et les bornes km et l'arche sont placées selon la vraie position.
 var TRAIL_STAGES = 4, STAGE_LZ = 132, STAGE_KM = 10;
+
+// Hauteur (min, max) des décors GLB de props.js quand ils sont semés (arbres, plantes, rochers…).
+var PROP_H = {
+  arbre_orange: [2.6, 3.6], arbre_rose: [2.6, 3.6], arbre_mauve: [2.6, 3.6],
+  sapin_brume1: [3.2, 4.6], sapin_brume2: [3.4, 4.8], sapin_brume3: [3.0, 4.2],
+  roc_mousse1: [0.6, 1.1], roc_mousse2: [0.5, 0.9], roc_mousse3: [0.6, 1.1],
+  champi1: [0.35, 0.6], champi2: [0.35, 0.55], souche: [0.45, 0.65],
+  saule1: [3.0, 4.0], saule2: [3.0, 4.0], roseau: [0.7, 1.0], nenuphar: [0.08, 0.12],
+  arbre_auto1: [3.0, 4.0], arbre_auto2: [3.2, 4.2], arbre_auto3: [3.0, 3.8], sapin_auto1: [3.4, 4.4], sapin_auto2: [3.4, 4.6],
+  meule: [1.4, 1.8], citrouille_deco: [0.4, 0.6],
+  cactus_fleur: [1.8, 2.4], cactus_rond: [0.8, 1.1], cactus1: [1.6, 2.2], cactus2: [0.7, 1.0],
+  palmier1: [3.6, 4.6], palmier2: [3.0, 3.8], palmier3: [2.8, 3.6], colonne1: [0.9, 1.3], colonne2: [2.0, 2.8],
+  bambou1: [0.8, 1.1], bambou2: [2.6, 3.6], buisson_j1: [1.0, 1.5], buisson_j2: [1.0, 1.4], palmier_j: [3.6, 4.6],
+  sapin_neige1: [3.2, 4.4], sapin_neige2: [3.4, 4.6], sapin_neige3: [3.4, 4.6],
+  roc_neige1: [0.6, 1.1], roc_neige2: [0.5, 0.9], roc_neige3: [0.6, 1.0], souche_neige: [0.45, 0.65],
+  arbre_brule1: [2.8, 3.8], arbre_brule2: [2.8, 3.8], arbre_brule3: [3.0, 4.0],
+  buisson_neige1: [1.0, 1.3], buisson_neige2: [0.9, 1.2], herbe1: [0.3, 0.45], herbe2: [0.4, 0.6], fleur: [0.2, 0.3],
+  rondin1: [0.45, 0.6], rondin2: [0.45, 0.6],
+};
 var TRAIL_BIOMES = {
   prairie: {
     seed: 7, grass: [0x6FA84E, 0x5E9A45, 0x7DB457, 0x669F49], dry: 0x93A95A, rock: 0x8C8F88, mud: 0x8F8A5A,
@@ -26,62 +45,96 @@ var TRAIL_BIOMES = {
     ],
     fences: [[0.16, 0.28, 1], [0.48, 0.6, -1]], hay: [[0.5, 1, 7.5], [0.6, 1, 8.5], [0.64, 1, 6.5]], benches: [[0.4, 1]],
     signs: [0.08, 0.7], wood: 0x8A6A48,
+    scatter: [['glb:herbe1', 40, 2, 30], ['glb:herbe2', 30, 2, 30], ['glb:fleur', 25, 1.6, 12], ['glb:rondin1', 3, 4, 20]],
   },
   brumes: {
     seed: 11, grass: [0x3F7A4A, 0x37703F, 0x467F4E, 0x3A7445], dry: 0x6E7D52, rock: 0x6F756F, mud: 0x5E5A44,
     pathCol: 0xB59C74, relief: 1.1, walls: 7, water: 'lake', waterCol: 0x4D7F8F, lakes: [[24, -96, 7]],
-    trees: [['tallpine', 0.75], ['mushroom', 0.1], ['conifer', 0.15]], treeCount: 300, rocks: 70, rockCols: [0x7B8079, 0x5F655E],
+    trees: [['tallpine', 0.4], ['glb:sapin_brume1', 0.18], ['glb:sapin_brume2', 0.14], ['glb:sapin_brume3', 0.14], ['mushroom', 0.06], ['conifer', 0.08]],
+    treeCount: 280, rocks: 70, rockCols: [0x7B8079, 0x5F655E], rockProps: ['roc_mousse1', 'roc_mousse2', 'roc_mousse3'],
     flowers: [0xB8F2E6, 0xE7D7FF, 0xFFFFFF], flowerCount: 120, glowFlowers: 0.5,
     mountains: 'snowy', mountCols: [0x55656F, 0x5E6E78], cap: 0xDDE6EC,
+    scatter: [['glb:champi1', 30, 1.5, 10], ['glb:champi2', 12, 2, 18], ['glb:souche', 8, 3, 25], ['glb:rondin1', 4, 3, 20], ['glb:rondin2', 4, 3, 20], ['glb:herbe2', 30, 2, 25]],
+    pathProps: [['lanterne', 0.16, 1.9]],
   },
   lacs: {
     seed: 23, grass: [0x74B05A, 0x68A650, 0x80BA60, 0x6CAA52], dry: 0x9DB466, rock: 0x93978F, mud: 0x8C9A6A,
     pathCol: 0xE2CC9C, relief: 0.6, walls: 4, water: 'lake', waterCol: 0x3FA7D6,
     lakes: [[-20, -30, 9], [22, -70, 10], [-24, -105, 12], [18, 0, 6]],
-    trees: [['round', 0.55], ['birch', 0.3], ['conifer', 0.15]], treeCount: 200, rocks: 45, rockCols: [0xA4A79F, 0x8C9089],
-    flowers: [0xFFFFFF, 0xFFE27A, 0x9FD3FF], flowerCount: 200, reeds: true,
+    trees: [['round', 0.3], ['birch', 0.2], ['glb:saule1', 0.2], ['glb:saule2', 0.2], ['conifer', 0.1]], treeCount: 190, rocks: 45, rockCols: [0xA4A79F, 0x8C9089],
+    flowers: [0xFFFFFF, 0xFFE27A, 0x9FD3FF], flowerCount: 200, reeds: true, reedProp: 'roseau',
+    lakeProps: { lily: 9, boats: ['barque', 'barque', 'barque_voile'], dock: 'ponton' },
+    scatter: [['glb:herbe1', 35, 2, 30], ['glb:herbe2', 25, 2, 30], ['glb:fleur', 20, 1.6, 12]],
     mountains: 'snowy', mountCols: [0x7088A0, 0x8094AA], cap: 0xFFFFFF,
   },
   automne: {
     seed: 31, grass: [0xA9A04E, 0x9C9446, 0xB3A855, 0xA39A4B], dry: 0xB39A62, rock: 0x8E8679, mud: 0x8A7650,
     pathCol: 0xD8B07A, relief: 1.4, walls: 7, water: 'lake', waterCol: 0x4F92B0, lakes: [[23, -44, 8]],
-    trees: [['autumn', 0.8], ['conifer', 0.2]], treeCount: 300, rocks: 50, rockCols: [0x948C80, 0x7C7468],
+    trees: [['autumn', 0.45], ['glb:arbre_auto1', 0.15], ['glb:arbre_auto2', 0.13], ['glb:arbre_auto3', 0.1], ['glb:sapin_auto1', 0.09], ['glb:sapin_auto2', 0.08]],
+    treeCount: 270, rocks: 50, rockCols: [0x948C80, 0x7C7468],
     flowers: [0xE0532E, 0xF2A33A, 0xC9302C], flowerCount: 260, leafFlowers: true,
     mountains: 'plain', mountCols: [0x7A6E7E, 0x857A88], cap: 0xEFE6EA,
+    landmarks: [
+      { prop: 'meule', at: 0.3, side: 1, off: 7, h: 1.7 }, { prop: 'meule', at: 0.62, side: -1, off: 8, h: 1.6 },
+      { prop: 'meule', at: 0.45, side: -1, off: 9, h: 1.8 }, { prop: 'meule', at: 0.8, side: 1, off: 6.5, h: 1.6 },
+    ],
+    hay: [[0.32, 1, 5], [0.36, 1, 6.5], [0.6, -1, 5.5], [0.66, -1, 7]], fences: [[0.2, 0.34, 1], [0.55, 0.7, -1]], benches: [[0.5, 1]],
+    scatter: [['glb:citrouille_deco', 14, 1.8, 8], ['glb:rondin1', 4, 3, 20], ['glb:rondin2', 4, 3, 20], ['glb:souche', 5, 3, 25]],
+    wood: 0x7A5A3E,
   },
   desert: {
     seed: 41, grass: [0xE3C27E, 0xDDB975, 0xE8C989, 0xD9B46E], dry: 0xEBCF94, rock: 0xB98C5E, mud: 0x7FA650,
     pathCol: 0xC99A5E, relief: 1.6, dunes: true, walls: 4, water: 'lake', waterCol: 0x3AB0C2, lakes: [[-19, -74, 7]], oasis: true,
-    trees: [['cactus', 0.8], ['bush', 0.2]], treeCount: 140, rocks: 40, rockCols: [0xC49A6C, 0xA97D52],
+    trees: [['cactus', 0.3], ['glb:cactus1', 0.2], ['glb:cactus2', 0.15], ['glb:cactus_fleur', 0.15], ['glb:cactus_rond', 0.1], ['bush', 0.1]],
+    treeCount: 140, rocks: 40, rockCols: [0xC49A6C, 0xA97D52], oasisTrees: ['glb:palmier1', 'glb:palmier2', 'glb:palmier3'],
     flowers: [0xF2C14E, 0xE76F51], flowerCount: 50,
+    landmarks: [
+      { prop: 'colonne2', at: 0.25, side: 1, off: 7, h: 2.6 }, { prop: 'p:tente', at: 0.5, side: -1, off: 8, h: 1.2, r: 3 },
+      { prop: 'colonne1', at: 0.28, side: 1, off: 9.5, h: 1.1, turn: 1.2 }, { prop: 'p:tente', at: 0.78, side: 1, off: 9, h: 1.1, r: 3 },
+      { prop: 'colonne2', at: 0.65, side: -1, off: 10, h: 2.2 }, { prop: 'colonne1', at: 0.4, side: 1, off: 6, h: 1.0, turn: 0.4 },
+    ],
     mountains: 'mesa', mountCols: [0xC97B4E, 0xB86B42], cap: 0xD99A66,
   },
   canyon: {
     seed: 53, grass: [0xC0663F, 0xB45C38, 0xC97048, 0xAD5634], dry: 0xD08A5A, rock: 0x9E4E2E, mud: 0x8E5A3C,
     pathCol: 0xE3B07E, relief: 0.8, walls: 16, wallSharp: true, water: 'river', waterCol: 0x3F9CB8, lakes: [],
-    trees: [['cactus', 0.45], ['bush', 0.35], ['dead', 0.2]], treeCount: 110, rocks: 110, rockCols: [0xA8573A, 0x8C4630, 0xC06A44],
+    trees: [['cactus', 0.3], ['glb:cactus1', 0.15], ['bush', 0.3], ['dead', 0.15], ['p:cheminee', 0.1]], treeCount: 110, rocks: 110, rockCols: [0xA8573A, 0x8C4630, 0xC06A44],
     flowers: [0xF4D35E], flowerCount: 30,
+    // L'arche rouge enjambe le chemin (écart 0, tournée en travers).
+    landmarks: [{ prop: 'arche_rouge', at: 0.45, side: 1, off: 0, h: 10, turn: 1.5708 }, { prop: 'arche_rouge', at: 0.7, side: 1, off: 0, h: 9.5, turn: 1.5708 }],
+    bridges: [0.3, 0.8],
     mountains: 'mesa', mountCols: [0xB5583A, 0xA24C32], cap: 0xCF7A50,
   },
   jungle: {
     seed: 67, grass: [0x2F8A3E, 0x27803A, 0x379445, 0x2A8540], dry: 0x5E8A3E, rock: 0x6C7A62, mud: 0x5D6B3A,
     pathCol: 0x9C7A4E, relief: 1.2, walls: 8, water: 'lake', waterCol: 0x2E9C8E, lakes: [[22, -62, 9]],
-    trees: [['palm', 0.4], ['jungle', 0.45], ['fern', 0.15]], treeCount: 300, rocks: 40, rockCols: [0x6E7D66, 0x58664F],
+    trees: [['palm', 0.15], ['glb:palmier_j', 0.2], ['jungle', 0.33], ['glb:bambou2', 0.12], ['glb:buisson_j1', 0.08], ['glb:buisson_j2', 0.06], ['fern', 0.06]],
+    treeCount: 290, rocks: 40, rockCols: [0x6E7D66, 0x58664F],
     flowers: [0xFF4F79, 0xFFB627, 0xB86BFF, 0xFF7A3D], flowerCount: 260,
+    landmarks: [{ prop: 'p:temple', at: 0.55, side: 1, off: 15, h: 1.1, r: 7 }, { prop: 'p:temple', at: 0.35, side: -1, off: 17, h: 0.9, r: 6 }],
+    scatter: [['glb:bambou1', 25, 1.8, 12], ['glb:herbe2', 30, 2, 25], ['fern', 20, 2, 10]],
     mountains: 'plain', mountCols: [0x3E6E52, 0x4A7A5C], cap: 0x5E8E6A,
   },
   toundra: {
     seed: 79, grass: [0xEEF3F7, 0xE2EAF0, 0xF6F9FB, 0xDCE6EE], dry: 0xC9D2D8, rock: 0x8D98A3, mud: 0xA9C2D2,
     pathCol: 0xB8AFA3, relief: 1.0, walls: 7, water: 'ice', waterCol: 0x9ED6EC, lakes: [[-21, -58, 11], [20, -110, 8]],
-    trees: [['snowpine', 0.85], ['dead', 0.15]], treeCount: 230, rocks: 70, rockCols: [0x9AA6B2, 0x7F8B97],
+    trees: [['snowpine', 0.35], ['glb:sapin_neige1', 0.2], ['glb:sapin_neige2', 0.15], ['glb:sapin_neige3', 0.13], ['glb:buisson_neige1', 0.07], ['glb:buisson_neige2', 0.05], ['dead', 0.05]],
+    treeCount: 220, rocks: 70, rockCols: [0x9AA6B2, 0x7F8B97], rockProps: ['roc_neige1', 'roc_neige2', 'roc_neige3'],
     flowers: [], flowerCount: 0,
+    landmarks: [
+      { prop: 'igloo', at: 0.4, side: 1, off: 8, h: 2.1 }, { prop: 'bonhomme', at: 0.62, side: -1, off: 3.2, h: 1.5, turn: 0.3 },
+      { prop: 'igloo', at: 0.75, side: -1, off: 9, h: 2.3 }, { prop: 'bonhomme', at: 0.3, side: 1, off: 3.4, h: 1.4, turn: -0.3 },
+    ],
+    scatter: [['glb:souche_neige', 5, 3, 25], ['p:glace', 12, 3, 22]],
     mountains: 'snowy', mountCols: [0x9AAAB8, 0xA8B6C2], cap: 0xFFFFFF, bigMountains: 1.3,
   },
   volcan: {
     seed: 89, grass: [0x3A3433, 0x433B39, 0x332E2D, 0x4A403C], dry: 0x5A4A42, rock: 0x2A2625, mud: 0x6B2A1A,
     pathCol: 0x7D6A5C, relief: 1.3, walls: 8, water: 'lava', waterCol: 0xFF5A1F, lakes: [[-21, -58, 10], [22, -100, 7]],
-    trees: [['dead', 0.6], ['crystal', 0.4]], treeCount: 120, crystalCols: [0xFF7A2E, 0xFFB03A], rocks: 110, rockCols: [0x2E2A29, 0x3B3533],
+    trees: [['dead', 0.25], ['glb:arbre_brule1', 0.2], ['glb:arbre_brule2', 0.18], ['glb:arbre_brule3', 0.1], ['crystal', 0.27]],
+    treeCount: 130, crystalCols: [0xFF3B2E, 0xFF7A2E, 0xC81E3A, 0xFFB03A], rocks: 110, rockCols: [0x2E2A29, 0x3B3533],
     flowers: [0xFF6A1F, 0xFFA02E], flowerCount: 160, glowFlowers: 1.2,
+    scatter: [['p:roche_lave', 22, 2.2, 25], ['p:geyser', 3, 7, 22]],
     mountains: 'volcano', mountCols: [0x2E2828, 0x3A3232], cap: 0xFF5A1F,
   },
   cimes: {
@@ -89,6 +142,9 @@ var TRAIL_BIOMES = {
     pathCol: 0xE9E2D2, relief: 1.2, walls: 9, water: 'lake', waterCol: 0x7FC8F0, lakes: [[-22, -80, 8]],
     trees: [['crystal', 0.5], ['conifer', 0.5]], treeCount: 170, crystalCols: [0x8FE3FF, 0xC9A6FF, 0xFFFFFF], rocks: 80, rockCols: [0xB3BAC6, 0x98A0AE],
     flowers: [0xFFFFFF, 0xC9A6FF, 0x8FE3FF], flowerCount: 160, glowFlowers: 0.6,
+    // Portails de pierre en travers du chemin.
+    landmarks: [{ prop: 'portail2', at: 0.3, side: 1, off: 0, h: 5 }, { prop: 'portail1', at: 0.6, side: 1, off: 0, h: 4.6 }, { prop: 'portail2', at: 0.75, side: 1, off: 0, h: 5.2 }],
+    scatter: [['p:nuage', 14, 3, 16], ['p:ile', 5, 12, 30], ['glb:herbe1', 25, 2, 25]],
     mountains: 'snowy', mountCols: [0x8A96AA, 0x98A3B6], cap: 0xFFFFFF, bigMountains: 1.6, floating: true,
   },
 };
@@ -242,7 +298,7 @@ function buildTrail(T, biomeId, stage) {
   }
   // Décors GLB importés (TRAIL_PROPS, généré par tools/glb-import/deco.py).
   var propGeo = {};
-  function prop(name, x, zz, h, yaw, sink) {
+  function prop(name, x, zz, h, yaw, sink, yAbs) {
     var P = (typeof TRAIL_PROPS !== 'undefined') && TRAIL_PROPS[name];
     if (!P) return null;
     if (!propGeo[name]) {
@@ -256,7 +312,7 @@ function buildTrail(T, biomeId, stage) {
     // Posé au point le plus bas de son emprise : pas de coin qui flotte au-dessus d'une pente.
     var r = Math.max(P.w, P.d) * h * 0.45, y = height(x, zz);
     [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { y = Math.min(y, height(x + o[0] * r, zz + o[1] * r)); });
-    m.position.set(x, y - (sink || 0.05) * h, zz);
+    m.position.set(x, yAbs != null ? yAbs : y - (sink || 0.05) * h, zz);
     m.rotation.y = yaw || 0;
     m.scale.setScalar(h);
     g.add(m);
@@ -275,11 +331,14 @@ function buildTrail(T, biomeId, stage) {
   }
   var blockers = [];
   forStage(B.landmarks, false, function (L) {
-    return { prop: L.prop, at: 1 - L.at, side: -L.side, off: L.off, h: L.h, turn: (L.turn || 0) + 0.8 };
+    return { prop: L.prop, at: 1 - L.at, side: -L.side, off: L.off, h: L.h, r: L.r, turn: (L.turn || 0) + (L.off > 0 ? 0.8 : 0) };
   }).forEach(function (L) {
     var q = beside(L.at, L.side, L.off);
     if (lakeDip(q.x, q.z) > 0.05) q = beside(L.at, -L.side, L.off); // jamais dans un lac
-    if (prop(L.prop, q.x, q.z, L.h, q.yaw + (L.turn || 0), 0.03)) {
+    if (L.prop.indexOf('p:') === 0) {
+      big(L.prop.slice(2), q.x, q.z, L.h, q.yaw + (L.turn || 0));
+      if (L.off > 0) blockers.push({ x: q.x, z: q.z, r: L.r || L.h * 0.9 + 1 });
+    } else if (prop(L.prop, q.x, q.z, L.h, q.yaw + (L.turn || 0), 0.03) && L.off > 0) {
       var P = TRAIL_PROPS[L.prop];
       blockers.push({ x: q.x, z: q.z, r: Math.max(P.w, P.d) * L.h * 0.75 + 1 });
     }
@@ -301,7 +360,7 @@ function buildTrail(T, biomeId, stage) {
     if (B.oasis) {
       for (var pI = 0; pI < 6; pI++) {
         var a2 = pI / 6 * 6.28 + rnd() * 0.4, px = L.x + Math.cos(a2) * L.r * 1.05, pz = L.z + Math.sin(a2) * L.r * 1.25;
-        tree('palm', px, pz, 1 + rnd() * 0.3);
+        tree(B.oasisTrees ? B.oasisTrees[pI % B.oasisTrees.length] : 'palm', px, pz, 1 + rnd() * 0.3);
       }
     }
   });
@@ -333,9 +392,11 @@ function buildTrail(T, biomeId, stage) {
     var y = height(x, zz);
     var trunk = 0x6B4A33;
     if (kind.indexOf('glb:') === 0) {
-      prop(kind.slice(4), x, zz, (2.6 + rnd() * 1.0) * s, rnd() * 6.28, 0.04);
+      var nm = kind.slice(4), hr = PROP_H[nm] || [2.6, 3.6];
+      prop(nm, x, zz, (hr[0] + rnd() * (hr[1] - hr[0])) * Math.min(1.15, Math.max(0.85, s)), rnd() * 6.28, 0.04);
       return;
     }
+    if (kind.indexOf('p:') === 0) { big(kind.slice(2), x, zz, s, rnd() * 6.28); return; }
     switch (kind) {
       case 'conifer': {
         var gc = rnd() < 0.5 ? 0x2E6B45 : 0x3B7D4F;
@@ -450,6 +511,105 @@ function buildTrail(T, biomeId, stage) {
       }
     }
   }
+  // Décors modélisés ici, dans le même style à facettes (pas de GLB disponible).
+  function big(kind, x, zz, s, yaw) {
+    var y = height(x, zz), grp = new T.Group();
+    function add(geo, col, px, py, pz, em) { var m = new T.Mesh(geo, M(col, em)); m.position.set(px, py, pz); grp.add(m); return m; }
+    switch (kind) {
+      case 'lanterne': { // lanterne de pierre (Brumes) : socle, fût, foyer lumineux, toit
+        var st = 0x8E948C, st2 = 0x7A8079;
+        add(new T.CylinderGeometry(0.42, 0.48, 0.18, 6), st2, 0, 0.09, 0);
+        add(new T.CylinderGeometry(0.13, 0.16, 0.75, 6), st, 0, 0.55, 0);
+        add(new T.CylinderGeometry(0.34, 0.3, 0.12, 6), st2, 0, 0.98, 0);
+        add(new T.BoxGeometry(0.42, 0.36, 0.42), 0xFFD27A, 0, 1.22, 0, 0.9);
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { add(new T.BoxGeometry(0.08, 0.38, 0.08), st, o[0] * 0.2, 1.22, o[1] * 0.2); });
+        add(new T.ConeGeometry(0.5, 0.36, 6), st, 0, 1.58, 0);
+        add(new T.IcosahedronGeometry(0.08, 0), st2, 0, 1.8, 0);
+        break;
+      }
+      case 'tente': { // tente du désert, toile rayée
+        add(new T.ConeGeometry(1.5, 1.7, 4), 0xE9D8B4, 0, 0.85, 0).rotation.y = Math.PI / 4;
+        add(new T.ConeGeometry(1.52, 0.35, 4), 0xC8553D, 0, 0.92, 0).rotation.y = Math.PI / 4;
+        add(new T.BoxGeometry(0.6, 0.8, 0.05), 0x3A2A22, 0, 0.4, 1.02);
+        add(new T.CylinderGeometry(0.04, 0.04, 2.1, 5), 0x6B4A33, 0, 1.05, 0);
+        add(new T.CylinderGeometry(0.5, 0.5, 0.05, 8), 0x8C6A4A, 1.6, 0.03, 0.9);
+        break;
+      }
+      case 'cheminee': { // cheminée de fée (Canyon) : colonne de grès à étages, chapeau sombre
+        var hh = 0, rr = 0.75;
+        var cols = [0xC0663F, 0xB45C38, 0xCF7A50, 0xA9542F];
+        for (var k = 0; k < 4; k++) {
+          var sh = 0.8 + rnd() * 0.6;
+          add(new T.CylinderGeometry(rr * 0.85, rr, sh, 7), cols[k % 4], 0, hh + sh / 2, 0).rotation.y = rnd() * 3;
+          hh += sh; rr *= 0.82;
+        }
+        add(new T.CylinderGeometry(rr * 1.9, rr * 1.4, 0.35, 7), 0x6E3A28, 0, hh + 0.17, 0);
+        break;
+      }
+      case 'glace': { // blocs de glace (Toundra)
+        var n = 2 + Math.floor(rnd() * 3);
+        for (var k = 0; k < n; k++) {
+          var bs = 0.4 + rnd() * 0.6;
+          var b = add(new T.BoxGeometry(bs, bs * (1 + rnd()), bs * 0.8), rnd() < 0.5 ? 0xBFE8F7 : 0xA6DCF2, (rnd() - 0.5) * 1.2, bs * 0.45, (rnd() - 0.5) * 1.2, 0.12);
+          b.rotation.set((rnd() - 0.5) * 0.6, rnd() * 3, (rnd() - 0.5) * 0.6);
+        }
+        break;
+      }
+      case 'roche_lave': { // rocher noir fendu de lave (Terres de Feu)
+        var rs = 0.6 + rnd() * 0.6;
+        add(new T.IcosahedronGeometry(rs, 0), 0x2A2423, 0, rs * 0.5, 0).rotation.set(rnd() * 3, rnd() * 3, 0);
+        for (var k = 0; k < 4; k++) {
+          var a = rnd() * 6.28;
+          add(new T.OctahedronGeometry(rs * 0.22, 0), 0xFF6A1F, Math.cos(a) * rs * 0.78, rs * (0.2 + rnd() * 0.6), Math.sin(a) * rs * 0.78, 1.3).scale.set(1, 0.4, 1);
+        }
+        break;
+      }
+      case 'geyser': { // geyser de vapeur au cratère rougeoyant
+        add(new T.CylinderGeometry(0.9, 1.6, 0.7, 7), 0x3B3533, 0, 0.35, 0);
+        add(new T.CylinderGeometry(0.55, 0.55, 0.06, 7), 0xFF8A2E, 0, 0.72, 0, 1.4);
+        for (var k = 0; k < 6; k++) add(new T.IcosahedronGeometry(0.4 + k * 0.17, 0), k < 2 ? 0xF2EEE8 : 0xD9D4CE, (rnd() - 0.5) * 0.3 * k, 1.1 + k * 0.75, (rnd() - 0.5) * 0.3 * k, 0.05);
+        break;
+      }
+      case 'nuage': { // petit nuage qui flotte près du chemin (Cimes)
+        var cy = 2.6 + rnd() * 2.6;
+        for (var k = 0; k < 5; k++) add(new T.IcosahedronGeometry(0.5 + rnd() * 0.45, 1), 0xFFFFFF, (k - 2) * 0.55, cy + rnd() * 0.3, (rnd() - 0.5) * 0.5, 0.12).scale.set(1, 0.7, 1);
+        break;
+      }
+      case 'ile': { // île flottante (Cimes) : roc renversé, prairie, petit arbre et cristal
+        var ir = 1.6 + rnd() * 1.4, iy = 4 + rnd() * 5;
+        add(new T.ConeGeometry(ir, ir * 1.7, 7), 0x8A8F9A, 0, iy - ir * 0.85, 0).rotation.x = Math.PI;
+        add(new T.CylinderGeometry(ir, ir * 0.97, 0.45, 7), 0x7FA88E, 0, iy + 0.22, 0);
+        add(new T.ConeGeometry(ir * 0.3, ir * 0.9, 7), 0x2E6B45, ir * 0.35, iy + 0.45 + ir * 0.45, 0);
+        add(new T.OctahedronGeometry(ir * 0.18, 0), 0x8FE3FF, -ir * 0.4, iy + 0.45 + ir * 0.2, ir * 0.2, 0.6).scale.set(0.6, 1.6, 0.6);
+        break;
+      }
+      case 'temple': { // temple à degrés envahi par la jungle (repère)
+        var c1 = 0x7E8A72, c2 = 0x8C9480;
+        for (var k = 0; k < 4; k++) add(new T.BoxGeometry(7 - k * 1.5, 1.2, 7 - k * 1.5), k % 2 ? c1 : c2, 0, 0.6 + k * 1.2, 0);
+        add(new T.BoxGeometry(1.8, 1.6, 1.8), c2, 0, 5.6, 0);
+        add(new T.BoxGeometry(0.7, 1.0, 0.05), 0x2A2A22, 0, 5.4, 0.92);
+        for (var k = 0; k < 8; k++) add(new T.BoxGeometry(1.4, 0.3, 0.5), c1, 0, 0.15 + k * 0.6, 3.6 - k * 0.42);
+        for (var k = 0; k < 6; k++) add(new T.IcosahedronGeometry(0.5 + rnd() * 0.4, 0), 0x2F8A3E, (rnd() - 0.5) * 6, 1 + rnd() * 3.5, (rnd() - 0.5) * 6);
+        break;
+      }
+      default: return null;
+    }
+    grp.position.set(x, y - 0.03, zz);
+    grp.rotation.y = yaw || 0;
+    grp.scale.setScalar(s || 1);
+    g.add(grp);
+    return grp;
+  }
+  // Pont de pierre en dos d'âne au-dessus de la rivière, de x0 à x1 (z constant).
+  function bridge(x0, x1, zz) {
+    var n = 9, len = x1 - x0, y0 = height(x0, zz), y1 = height(x1, zz);
+    for (var k = 0; k < n; k++) {
+      var t = (k + 0.5) / n, x = x0 + len * t, y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 0.9;
+      var seg = put(new T.BoxGeometry(len / n + 0.05, 0.3, 1.5), k % 2 ? 0x9A8E80 : 0xA89C8C, x, y, zz);
+      seg.rotation.z = Math.cos(t * Math.PI) * 0.9 * Math.PI / len * 0.9;
+      [-1, 1].forEach(function (sd) { put(new T.BoxGeometry(len / n + 0.05, 0.25, 0.15), 0x8A7E70, x, y + 0.25, zz + sd * 0.7); });
+    }
+  }
   var treeN = Math.round(B.treeCount * LZ / 164);
   for (var t = 0; t < treeN; t++) {
     var x = -44 + rnd() * 88, zz = zB + rnd() * LZ;
@@ -464,6 +624,7 @@ function buildTrail(T, biomeId, stage) {
     for (var r = 0; r < 26; r++) {
       var a = rnd() * 6.28, rx = L.x + Math.cos(a) * L.r * (1.0 + rnd() * 0.2), rz = L.z + Math.sin(a) * L.r * 1.25 * (1.0 + rnd() * 0.2);
       if (Math.abs(rx - pathX(rz)) < 1.6) continue;
+      if (B.reedProp && r % 2) { prop(B.reedProp, rx, rz, 0.7 + rnd() * 0.3, rnd() * 6.28, 0, WATER_Y - 0.05); continue; }
       put(new T.CylinderGeometry(0.03, 0.04, 0.9, 4), 0x6E8F3E, rx, WATER_Y + 0.45, rz);
       put(new T.CylinderGeometry(0.06, 0.06, 0.22, 5), 0x6B4A33, rx, WATER_Y + 0.9, rz);
     }
@@ -473,10 +634,51 @@ function buildTrail(T, biomeId, stage) {
   for (var r = 0; r < rockN; r++) {
     var rx = -40 + rnd() * 80, rz = zB + rnd() * LZ;
     if (!free(rx, rz, 1.8)) continue;
+    if (B.rockProps && rnd() < 0.6) { tree('glb:' + B.rockProps[Math.floor(rnd() * B.rockProps.length)], rx, rz, 0.8 + rnd() * 0.5); continue; }
     var rs = 0.25 + rnd() * (B.wallSharp ? 1.2 : 0.6);
     var rc = B.rockCols[Math.floor(rnd() * B.rockCols.length)];
     put(new T.IcosahedronGeometry(rs, 0), rc, rx, height(rx, rz) + rs * 0.3, rz).rotation.set(rnd() * 3, rnd() * 3, 0);
   }
+  // Petits décors semés : [genre, nombre par étape, écart mini au chemin, écart maxi].
+  (B.scatter || []).forEach(function (S) {
+    for (var n = 0; n < S[1]; n++) {
+      var sz = zA - rnd() * LZ, sd = rnd() < 0.5 ? -1 : 1;
+      var sx = pathX(sz) + sd * (S[2] + rnd() * (S[3] - S[2]));
+      if (Math.abs(sx) > 44 || !free(sx, sz, S[2] * 0.8)) continue;
+      tree(S[0], sx, sz, 0.85 + rnd() * 0.35);
+    }
+  });
+  // Décors posés le long du chemin à intervalle régulier (lanternes…) : [genre, intervalle (0-1), écart].
+  (B.pathProps || []).forEach(function (S) {
+    for (var f = S[1] * (0.5 + 0.5 * (stage % 2)), n = 0; f < 0.98; f += S[1], n++) {
+      var q = beside(f, n % 2 ? 1 : -1, S[2]);
+      if (!free(q.x, q.z, S[2] * 0.7)) continue;
+      big(S[0], q.x, q.z, 1, q.yaw);
+    }
+  });
+  // Lacs : nénuphars, barques, ponton.
+  if (B.lakeProps) LAKES.forEach(function (L, li) {
+    var LP = B.lakeProps;
+    for (var n = 0; n < (LP.lily || 0); n++) {
+      var a = rnd() * 6.28, rr = L.r * (0.35 + rnd() * 0.6);
+      prop('nenuphar', L.x + Math.cos(a) * rr, L.z + Math.sin(a) * rr * 1.25, 0.09 + rnd() * 0.04, rnd() * 6.28, 0, WATER_Y - 0.01);
+    }
+    if (LP.boats && rnd() < 0.75) {
+      var bn = LP.boats[Math.floor(rnd() * LP.boats.length)], ba = rnd() * 6.28, br = L.r * 0.45;
+      prop(bn, L.x + Math.cos(ba) * br, L.z + Math.sin(ba) * br, bn === 'barque' ? 0.55 : 1.7, rnd() * 6.28, 0, WATER_Y - (bn === 'barque' ? 0.2 : 0.45));
+    }
+    if (LP.dock && (li + stage) % 2 === 0) {
+      // Ponton : part de la rive côté chemin, vers le centre du lac ; plancher juste au-dessus de l'eau.
+      var px0 = pathX(L.z), dx = L.x - px0, dl = Math.abs(dx) || 1, len = 6.5, h = len / 2.78;
+      var cx = L.x - dx / dl * (L.r * 1.25 - len * 0.38);
+      prop(LP.dock, cx, L.z, h, Math.atan2(dx / dl, 0), 0, WATER_Y + 0.22 - h * 0.49);
+    }
+  });
+  // Ponts de pierre au-dessus de la rivière (à côté du chemin).
+  if (B.water === 'river') (B.bridges || []).forEach(function (f) {
+    var q = beside(f, 1, 0), zz = q.z, x0 = pathX(zz) + 1.0, x1 = riverX(zz) + 1.9;
+    bridge(x0, x1, zz);
+  });
   // Fleurs (ou feuilles mortes, braises…) le long du chemin.
   for (var f = 0; f < B.flowerCount; f++) {
     var pz = zA - rnd() * LZ, side = rnd() < 0.5 ? -1 : 1;
