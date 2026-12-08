@@ -701,6 +701,8 @@ class AppState(context: Context) {
 
 object Strava {
     const val REDIRECT_URI = "kilomorph://kilomorph.app/strava"
+    /** Politique de confidentialité, à côté du serveur sur l'hébergement OVH. */
+    const val PRIVACY_URL = "https://evolutechs.fr/kilomorph/confidentialite.html"
     val clientId: String get() = BuildConfig.STRAVA_CLIENT_ID
     /** Serveur Kilomorph (hébergement OVH) qui garde le Client Secret. */
     val serverUrl: String get() = debugServer ?: BuildConfig.SERVER_URL

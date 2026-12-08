@@ -212,8 +212,8 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
         val act = state.lastActivity
         if (act != null) KmCard(Modifier.fillMaxWidth(), color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A1D0E)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Strava, contentDescription = null, tint = Km.Strava, modifier = Modifier.size(20.dp))
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Km.LimeDark), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Flag, contentDescription = null, tint = Km.Lime, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text("${act.title} · ${Fmt.km(act.km)}", style = MaterialTheme.typography.titleSmall)
@@ -224,6 +224,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 }
                 Text("+${Fmt.int(act.xp)} XP", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
             }
+            if (state.real) com.evolutechs.kilomorph.ui.components.PoweredByStrava()
         }
 
         // Défi de la semaine (calculé sur les sorties), ouvre l'onglet Défis.

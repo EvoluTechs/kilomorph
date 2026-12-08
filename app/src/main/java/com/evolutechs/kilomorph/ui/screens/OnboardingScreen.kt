@@ -137,8 +137,8 @@ fun OnboardingScreen(state: AppState) {
                     Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = Km.Lime), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 }
                 if (Strava.configured) {
-                    PrimaryButton(if (state.stravaBusy) "Connexion…" else "Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
-                        if (!state.stravaBusy) ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    com.evolutechs.kilomorph.ui.components.StravaConnectButton(state.stravaBusy) {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
                 } else {
                     PrimaryButton("Découvrir en mode démo") { state.updateStrava(StravaStatus.DEMO) }

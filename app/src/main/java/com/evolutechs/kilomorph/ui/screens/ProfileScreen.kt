@@ -92,6 +92,7 @@ fun ProfileScreen(state: AppState) {
             }
             Text(status, style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize))
             if (state.strava == StravaStatus.AUTHORIZED) {
+                com.evolutechs.kilomorph.ui.components.PoweredByStrava()
                 var confirmOff by remember { mutableStateOf(false) }
                 OutlineButton(if (confirmOff) "Confirmer : débrancher Strava" else "Débrancher Strava") {
                     if (confirmOff) state.disconnectStrava() else confirmOff = true
@@ -99,8 +100,8 @@ fun ProfileScreen(state: AppState) {
             } else {
                 state.stravaMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall.copy(color = Km.Lime)) }
                 if (Strava.configured) {
-                    PrimaryButton(if (state.stravaBusy) "Connexion…" else "Se connecter avec Strava", color = Km.Strava, textColor = Km.Text) {
-                        if (!state.stravaBusy) ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    com.evolutechs.kilomorph.ui.components.StravaConnectButton(state.stravaBusy) {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
                 } else {
                     Text("L’appli développeur Strava n’est pas encore créée. Étapes :", style = MaterialTheme.typography.titleSmall)
@@ -137,6 +138,13 @@ fun ProfileScreen(state: AppState) {
             OutlineButton("Recommencer l’accueil") { state.restart() }
         }
 
+        Text(
+            "Politique de confidentialité",
+            style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
+            modifier = Modifier.clickable(role = Role.Button) {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(Strava.PRIVACY_URL)))
+            },
+        )
         Text(
             "Kilomorph ${BuildConfig.VERSION_NAME} · version de test",
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -289,5 +297,6 @@ private fun RecentRunsCard(state: AppState) {
         if (runs.size > 5) {
             OutlineButton(if (all) "Voir moins" else "Voir les ${runs.size} sorties") { all = !all }
         }
+        if (state.real) com.evolutechs.kilomorph.ui.components.PoweredByStrava()
     }
 }
