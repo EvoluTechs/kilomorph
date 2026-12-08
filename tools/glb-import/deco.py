@@ -6,7 +6,7 @@ triangles, posé au sol (y = 0), centré, ramené à une hauteur de 1, puis colo
 s'accorde ainsi aux paysages procéduraux.
 
 Usage : python3 deco.py <sortie props.js> nom=fichier.glb:triangles[:teinte] [...]
-Teintes : rouge (roche du canyon), noir (bois calciné des Terres de Feu).
+Teintes : rouge (roche du canyon), noir (bois calciné des Terres de Feu), f=RRGGBB (feuillage seul).
 """
 import io, json, os, struct, sys
 import numpy as np
@@ -35,7 +35,7 @@ def lin2srgb(c):
 
 
 def load(path):
-    """Renvoie une liste de groupes (P, I, UV ou None, couleur sRGB ou None, texture ou None)."""
+    """Renvoie une liste de groupes (P, I, UV ou None, couleur sRGB, texture RGBA ou None, découpe alpha)."""
     d = open(path, 'rb').read()
     jl = struct.unpack('<I', d[12:16])[0]
     G = json.loads(d[20:20 + jl])
@@ -62,7 +62,7 @@ def load(path):
             img = G['images'][G['textures'][ti]['source']]
             bv = G['bufferViews'][img['bufferView']]
             o = b0 + bv.get('byteOffset', 0)
-            t = Image.open(io.BytesIO(d[o:o + bv['byteLength']])).convert('RGB')
+            t = Image.open(io.BytesIO(d[o:o + bv['byteLength']])).convert('RGBA')
             t.thumbnail((512, 512))
             texs[ti] = np.asarray(t, dtype=np.float64) / 255.0
         return texs[ti]
@@ -88,7 +88,7 @@ def load(path):
                 if 'baseColorTexture' in pbr and 'TEXCOORD_0' in prim['attributes']:
                     uv = acc(prim['attributes']['TEXCOORD_0']).astype(np.float64)
                     tex = texture(pbr['baseColorTexture']['index'])
-                groups.append((P, I, uv, col, tex))
+                groups.append((P, I, uv, col, tex, mat.get('alphaMode') == 'MASK'))
         for c in n.get('children', []):
             walk(c, M)
 
@@ -97,7 +97,7 @@ def load(path):
     return groups
 
 
-def decimate(P, I, UV, target, tmp='/tmp/_deco'):
+def decimate(P, I, UV, target, tmp='/tmp/_deco', keep_border=True):
     import pymeshlab
     os.makedirs(tmp, exist_ok=True)
     ms = pymeshlab.MeshSet()
@@ -121,7 +121,7 @@ def decimate(P, I, UV, target, tmp='/tmp/_deco'):
     ms.meshing_merge_close_vertices()
     if len(I) > target:
         ms.meshing_decimation_quadric_edge_collapse_with_texture(targetfacenum=int(target), qualitythr=0.5,
-                                                                 preserveboundary=True, optimalplacement=True)
+                                                                 preserveboundary=keep_border, optimalplacement=True)
     m = ms.current_mesh()
     W = m.wedge_tex_coord_matrix().reshape(-1, 3, 2).copy()
     W[..., 1] = 1 - W[..., 1]
@@ -169,16 +169,81 @@ def thin(P, I, target, seed=3):
     return np.concatenate(out)
 
 
-def sample(tex, W):
-    """Couleur moyenne de la texture sur chaque face (centre + milieux des sommets)."""
+def sample(tex, W, alpha=False):
+    """Couleur moyenne de la texture sur chaque face (centre + milieux des sommets).
+    Avec alpha=True : moyenne des seuls pixels opaques, et part opaque de la face."""
     h, w, _ = tex.shape
-    pts = [W.mean(1)] + [(W[:, k] * 0.6 + W.mean(1) * 0.4) for k in range(3)]
-    acc = 0
+    fr = (0.6, 0.9) if alpha else (0.6,)
+    pts = [W.mean(1)] + [(W[:, k] * f + W.mean(1) * (1 - f)) for f in fr for k in range(3)]
+    acc, cov = 0, 0
     for p in pts:
         u = np.mod(p[:, 0], 1.0) * (w - 1)
         v = np.mod(p[:, 1], 1.0) * (h - 1)
-        acc = acc + tex[v.astype(int), u.astype(int)]
-    return acc / len(pts)
+        px = tex[v.astype(int), u.astype(int)]
+        a = (px[:, 3:4] > 0.5) if alpha else 1
+        acc = acc + px[:, :3] * a
+        cov = cov + a
+    if not alpha:
+        return acc / len(pts)
+    return acc / np.maximum(cov, 1), cov[:, 0] / len(pts)
+
+
+def opaque_color(tex):
+    m = tex[..., 3] > 0.5
+    return tex[..., :3][m].mean(0)
+
+
+def puffs(P, I, comp, target, base, seed=5):
+    """Feuillage en cartes à découpe alpha (centaines de plans portant une grappe de feuilles) :
+    les cartes sont regroupées en touffes, chaque touffe devient un volume à facettes (enveloppe
+    convexe de quelques points), à la manière des arbres « low poly »."""
+    from scipy.spatial import ConvexHull
+    rng = np.random.default_rng(seed)
+    n = comp.max() + 1
+    cen = np.array([P[I[comp == k]].reshape(-1, 3).mean(0) for k in range(n)])
+    k = int(np.clip(target // 34, 3, 24))
+    C = cen[rng.choice(n, k, replace=False)]
+    for _ in range(25):
+        lab = ((cen[:, None] - C[None]) ** 2).sum(2).argmin(1)
+        C = np.array([cen[lab == j].mean(0) if (lab == j).any() else C[j] for j in range(k)])
+    tris, cols = [], []
+    for j in range(k):
+        cards = np.where(lab == j)[0]
+        if len(cards) == 0:
+            continue
+        pts = []
+        for c in cards:
+            v = P[np.unique(I[comp == c])]
+            m = v.mean(0)
+            pts.append(m + (v - m) * 0.75)
+        pts = np.concatenate(pts)
+        # points les plus éloignés : une enveloppe à ~16 sommets, soit ~28 faces.
+        sel = [int(((pts - pts.mean(0)) ** 2).sum(1).argmax())]
+        dist = ((pts - pts[sel[0]]) ** 2).sum(1)
+        for _ in range(min(15, len(pts) - 1)):
+            sel.append(int(dist.argmax()))
+            dist = np.minimum(dist, ((pts - pts[sel[-1]]) ** 2).sum(1))
+        q = pts[sel]
+        try:
+            h = ConvexHull(q)
+        except Exception:
+            continue
+        ctr = q.mean(0)
+        for f in h.simplices:
+            t = q[f]
+            nrm = np.cross(t[1] - t[0], t[2] - t[0])
+            if np.dot(nrm, t.mean(0) - ctr) < 0:
+                t = t[::-1]
+            tris.append(t)
+        shade = base * (0.88 + 0.24 * rng.random())
+        cols += [np.clip(shade * (0.94 + 0.12 * rng.random()), 0, 1) for _ in h.simplices]
+    return np.array(tris), np.array(cols)
+
+
+def tint_to(C, rgb):
+    lum = (C * np.array([0.3, 0.59, 0.11])).sum(1, keepdims=True)
+    ref = (rgb * np.array([0.3, 0.59, 0.11])).sum()
+    return np.clip(rgb * lum / max(ref, 1e-3), 0, 1)
 
 
 def tint(C, mode):
@@ -192,11 +257,37 @@ def tint(C, mode):
 
 
 def build(path, target, mode=None):
+    leaf = None
+    if mode and mode.startswith('f'):
+        # Teinte du seul feuillage (cartes à découpe alpha), ex. f=E07A2E pour l'automne.
+        leaf, mode = np.array([int(mode[2 + 2 * k:4 + 2 * k], 16) / 255 for k in range(3)]), None
     groups = load(path)
-    total = sum(len(g[1]) for g in groups)
+    # Le feuillage découpé (cartes alpha) pèse triple dans le partage du budget : l'écorce se
+    # réduit bien, les touffes ont besoin de faces pour rester rondes.
+    wt = [len(g[1]) * (3 if g[5] and g[2] is not None and g[4] is not None else 1) for g in groups]
+    total = sum(wt)
     Vs, Cs = [], []
-    for P, I, UV, col, tex in groups:
-        t = max(12, int(target * len(I) / total))
+    for (P, I, UV, col, tex, cut), w in zip(groups, wt):
+        t = max(12, int(target * w / total))
+        if cut and tex is not None and UV is not None:
+            comp = components(P, I)
+            base = opaque_color(tex) * col if leaf is None else leaf
+            if comp.max() + 1 > 150:
+                tri, C = puffs(P, I, comp, t, base)
+            else:
+                # Découpe alpha : on retire les faces presque transparentes, puis on réduit.
+                _, cov = sample(tex, UV[I], alpha=True)
+                I = I[cov >= 0.3]
+                V, F, W = decimate(P, I, UV, t, keep_border=False)
+                tri = V[F]
+                C, cov = sample(tex, W, alpha=True)
+                C[cov == 0] = base
+                C = C * col
+                if leaf is not None:
+                    C = tint_to(C, leaf)
+            Vs.append(tri.reshape(-1, 3))
+            Cs.append(C)
+            continue
         comp = components(P, I) if UV is None else None
         if comp is not None and comp.max() + 1 > 150 and len(I) / (comp.max() + 1) < 6:
             # Feuillage : beaucoup de petites pièces, qu'une réduction classique effacerait.
@@ -206,7 +297,7 @@ def build(path, target, mode=None):
             V, F, W = decimate(P, I, UV, t)
             tri = V[F]
         if W is not None and tex is not None:
-            C = sample(tex, W) * col
+            C = sample(tex, W)[:, :3] * col
         else:
             C = np.tile(col, (len(F), 1))
         Vs.append(tri.reshape(-1, 3))

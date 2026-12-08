@@ -79,3 +79,17 @@ articulations du GLB sur les 17 os du squelette bipède (2 os par sommet), color
 triangle (pas de texture : KMM4 à couleurs par sommet ; les triangles sont coupés aux limites de
 couleur pour des bords nets) et ajoute les pièces de la tenue (boîtes et cylindres fixés sur un
 os). Les tenues sont dans `OUTFITS`. `export-external.js` utilise maintenant playwright.
+
+## Stylized Nature MegaKit (v0.23.0)
+
+Pack Quaternius (CC0, version gratuite « Standard », 68 modèles), livré en .gltf avec textures à
+découpe alpha (feuillages en cartes). `gltf2glb.py` le convertit en GLB autonomes (textures 256 px),
+rangés dans `/mnt/project-files/deco/megakit/`. Les décors tirés du pack portent le préfixe `nk_`
+dans `build-props.sh`, `PROP_H` et les biomes de `trail.js`.
+
+`deco.py` traite les matériaux `alphaMode: MASK` (le rendu de l'app n'a pas de transparence) :
+- plus de 150 cartes de feuilles : elles sont regroupées en touffes (k-moyennes) et chaque touffe
+  devient une enveloppe convexe à facettes (`puffs`) ;
+- sinon (sapins, fougères, fleurs) : les faces presque transparentes sont retirées, le reste est
+  réduit sans garder les bords ;
+- teinte `f=RRGGBB` : recolore le seul feuillage (ex. `nk_arbre5_auto`, `nk_tordu_vert`).
