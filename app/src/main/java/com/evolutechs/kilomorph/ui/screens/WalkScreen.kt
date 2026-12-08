@@ -87,6 +87,9 @@ import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
@@ -127,18 +130,25 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         if (!use3D) return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val stages = (window.firstStage..window.lastStage).map { j ->
-                    Models.load(ctx, window.stageModel(j)) to -(j - window.firstStage) * TrailWindow.STAGE_LZ
-                }
+                coroutineScope {
+                    // Étapes, décor lointain et compagnon chargés en parallèle.
+                    val stageJobs = (window.firstStage..window.lastStage).map { j ->
+                        async { Models.load(ctx, window.stageModel(j)) to -(j - window.firstStage) * TrailWindow.STAGE_LZ }
+                    }
+                    val sky = async { runCatching { Models.load(ctx, "${biome.trailId}_sky") }.getOrNull() }
+                    val common = async { runCatching { Models.load(ctx, "trail_common") }.getOrNull() }
+                    val walker = async { Models.load(ctx, species.id) }
+                    val stages = stageJobs.awaitAll()
                 val route = TrailRoute(
                     stages,
-                    runCatching { Models.load(ctx, "${biome.trailId}_sky") }.getOrNull(),
-                    runCatching { Models.load(ctx, "trail_common") }.getOrNull(),
+                    sky.await(),
+                    common.await(),
                     window.z(window.fromKm), window.z(window.toKm),
                     window.markerKms.map { window.z(it.toDouble()) }.toFloatArray(),
                     window.markerKms.toIntArray(),
                 )
-                Models3D(route, Models.load(ctx, species.id))
+                Models3D(route, walker.await())
+                }
             }.getOrNull()
         }
         if (value == null) Gl3D.failed = true
@@ -198,6 +208,12 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         if (use3D) {
             if (scene != null) key(scene) {
                 AndroidView(factory = { c -> GlView(c, scene) { Gl3D.failed = true } }, modifier = Modifier.fillMaxSize())
+            } else {
+                Text(
+                    "Le paysage arrive…",
+                    style = MaterialTheme.typography.titleSmall.copy(color = onSky.copy(alpha = 0.7f)),
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
         } else {
             Landscape({ p * 2f }, listOf(Moment.AUBE, Moment.JOUR, Moment.SOIR), Modifier.fillMaxWidth().height(420.dp))
