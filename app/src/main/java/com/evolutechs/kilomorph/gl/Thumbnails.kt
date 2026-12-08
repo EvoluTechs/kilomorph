@@ -40,13 +40,13 @@ object Thumbnails {
     /** Chapeau seul, vu de trois quarts, légèrement d'en haut. */
     suspend fun hat(id: String): Bitmap? = render("hat:$id") {
         val m = Accessories.hat(id, HatAnchor(0f, 0f, 0f, 1f), 0) ?: return@render null
-        draw(m, 0, m.count, null, floatArrayOf(0.55f, 0.75f, 1f))
+        draw(m, 0, m.count, null, floatArrayOf(0.55f, 0.75f, 1f), 1.02f)
     }
 
     /** Île de [speciesId] avec le thème [islandId] (sans le compagnon). */
     suspend fun island(ctx: Context, speciesId: String, islandId: String): Bitmap? = render("ile:$speciesId:$islandId") {
         val m = Models.load(ctx, speciesId)
-        draw(m, m.decorStart, m.decorCount, Accessories.island(islandId), floatArrayOf(0.3f, 0.75f, 1f))
+        draw(m, m.decorStart, m.decorCount, Accessories.island(islandId), floatArrayOf(0.3f, 0.9f, 1f), 0.68f)
     }
 
     private suspend fun render(key: String, block: () -> Bitmap?): Bitmap? {
@@ -60,7 +60,7 @@ object Thumbnails {
     }
 
     /** Dessine les sommets [first, first + count) de [model], cadrés sur leur boîte englobante. */
-    private fun draw(model: KmmModel, first: Int, count: Int, tint: FloatArray?, dir: FloatArray): Bitmap {
+    private fun draw(model: KmmModel, first: Int, count: Int, tint: FloatArray?, dir: FloatArray, zoom: Float): Bitmap {
         val p = program!!
         // Boîte englobante des sommets dessinés.
         val v = model.vertices.duplicate().order(ByteOrder.nativeOrder())
@@ -75,7 +75,8 @@ object Thumbnails {
         val cx = (lo[0] + hi[0]) / 2; val cy = (lo[1] + hi[1]) / 2; val cz = (lo[2] + hi[2]) / 2
         val r = 0.5f * sqrt((hi[0] - lo[0]).let { it * it } + (hi[1] - lo[1]).let { it * it } + (hi[2] - lo[2]).let { it * it })
         val l = sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
-        val dist = r / 0.2588f * 1.02f // sin(15°) : demi-angle du champ de 30°
+        // sin(15°) : demi-angle du champ de 30° ; zoom < 1 serre le cadrage (île plate vue d'en haut).
+        val dist = r / 0.2588f * zoom
         val proj = FloatArray(16); val view = FloatArray(16); val m = FloatArray(16)
         Matrix.perspectiveM(proj, 0, 30f, 1f, dist * 0.05f, dist * 4f)
         Matrix.setLookAtM(view, 0, cx + dir[0] / l * dist, cy + dir[1] / l * dist, cz + dir[2] / l * dist, cx, cy, cz, 0f, 1f, 0f)

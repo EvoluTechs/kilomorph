@@ -25,6 +25,8 @@ tab() {
   sleep 9
   nodialog
   adb exec-out screencap -p > $OUT/$1_a.png
+  sleep 4
+  adb exec-out screencap -p > $OUT/$1_a2.png
   adb shell input swipe 540 1700 540 600 500; sleep 3
   adb exec-out screencap -p > $OUT/$1_b.png
   adb shell input swipe 540 1700 540 600 500; sleep 3
@@ -78,7 +80,7 @@ prefs raton "$(off -187)"; run court 3.0 300
 prefs coureuse_trail "$(off 1100)"; run canyon 10.0 1000
 # Premier lancement : choix parmi les 4 coureurs.
 adb shell pm clear $PKG
-adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
+adb shell am start -n $PKG/.MainActivity; sleep 20; nodialog
 adb exec-out screencap -p > $OUT/onboarding.png
 # Version alpha (R8, signée autrement, non débogable) : installation propre, l'app démarre.
 REL=app/build/outputs/apk/release/app-release.apk
