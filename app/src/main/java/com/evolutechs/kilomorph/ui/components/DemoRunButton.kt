@@ -26,7 +26,7 @@ fun DemoRunButton(state: AppState, modifier: Modifier = Modifier) {
     }
     Column(modifier) {
         PrimaryButton("Détection +10 km", Modifier.fillMaxWidth()) {
-            if (Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx)) {
+            if (state.notificationsOn && Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx)) {
                 ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 state.detectDemoRun(ctx)

@@ -390,7 +390,7 @@ def export(m, o, name):
     u8 = lambda a: base64.b64encode(np.ascontiguousarray(a, dtype=np.uint8).tobytes()).decode()
     data = {'pos': f32(to_app(pos)), 'nor': f32(to_app(nor)), 'col': f32(col),
             'b0': u8(b0), 'b1': u8(b1), 'w': f32(w), 'count': int(len(pos)), 'bones': bones,
-            'kind': 3, 'eyeR': 0.0, 'headR': 0.12}
+            'kind': 6, 'eyeR': 0.0, 'headR': 0.12}
     os.makedirs('/tmp/rig', exist_ok=True)
     json.dump(data, open(f'/tmp/rig/{name}.json', 'w'))
     print(name, 'triangles', len(pos) // 3)

@@ -15,8 +15,8 @@ android {
         applicationId = "com.evolutechs.kilomorph"
         minSdk = 26 // Health Connect et SceneView
         targetSdk = 36
-        versionCode = 20
-        versionName = "0.17.0-alpha.1"
+        versionCode = 21
+        versionName = "0.18.0-alpha.1"
 
         // Identifiant public de l'appli développeur Strava (vide = mode démo).
         val stravaClientId = (project.findProperty("STRAVA_CLIENT_ID") as String?)

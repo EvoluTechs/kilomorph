@@ -18,6 +18,15 @@ data class RunMetrics(val km: Double, val elevation: Int, val paceSec: Int) {
     }
 }
 
+/** Records personnels (null = pas encore de course depuis la remise à zéro). */
+data class Records(val km: Double? = null, val elevation: Int? = null, val paceSec: Int? = null) {
+    fun with(r: RunMetrics) = Records(
+        maxOf(km ?: 0.0, r.km),
+        maxOf(elevation ?: 0, r.elevation),
+        if (paceSec == null) r.paceSec else minOf(paceSec, r.paceSec),
+    )
+}
+
 /** Les trois jauges de forme du compagnon. */
 enum class GaugeKind(val label: String, val what: String) {
     DISTANCE("Distance", "km parcourus"),

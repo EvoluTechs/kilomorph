@@ -10,6 +10,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -155,7 +156,7 @@ private class Legs(private val sk: Skeleton) {
      * [air] : 0 à 1 pendant un saut, [airLift] : hauteur du saut (unités du modèle) ;
      * [rear] : 0 à 1 quand il se cabre (pattes avant repliées contre le poitrail).
      */
-    fun solve(t: Float, phase: Float, walk: Float, strideScale: Float, air: Float, airLift: Float, rear: Float, run: Float) {
+    fun solve(t: Float, phase: Float, walk: Float, strideScale: Float, air: Float, airLift: Float, rear: Float, run: Float, athlete: Boolean = false) {
         val p = sk.pivot
         val w = sk.world
         val twoPi = (2 * PI).toFloat()
@@ -175,7 +176,28 @@ private class Legs(private val sk: Skeleton) {
             val lh = 0.32f * ll * (1f + 0.8f * run)
             val stance = 0.5f - 0.22f * run
             var fx: Float; var lift: Float; var fang: Float
-            if (u < stance) {
+            if (athlete) {
+                // Coureur humain : appui court sous le bassin, talon qui remonte vers la fesse
+                // juste après la poussée, puis genou qui revient devant (identique à la marche si run = 0).
+                val sA = this.stride * strideScale * (1f + 0.25f * run)
+                val lA = 0.32f * ll * (1f + 1.1f * run)
+                val stA = 0.5f - 0.14f * run
+                val front = 0.5f - 0.1f * run
+                if (u < stA) {
+                    val st = u / stA
+                    fx = sA * (front - st)
+                    val r0 = 0.7f - 0.1f * run
+                    val roll = smoothstep((st - r0) / (1f - r0))
+                    lift = (0.12f + 0.02f * run) * lA * roll
+                    fang = -(0.6f + 0.1f * run) * roll
+                } else {
+                    val sw = (u - stA) / (1f - stA)
+                    fx = sA * (front - 1f + smoothstep(sw))
+                    val arc = sin(PI.toFloat() * sw.toDouble().pow((1f - 0.55f * run).toDouble()).toFloat())
+                    lift = lA * arc + 0.12f * lA * (1f - sw) * (1f - smoothstep(sw * 3f))
+                    fang = -(0.6f + 0.1f * run + 0.35f * arc) * (1f - smoothstep(sw * 1.25f)) + 0.12f * arc * sw * (1f - run)
+                }
+            } else if (u < stance) {
                 val st = u / stance
                 fx = stride * (0.5f - st)
                 val roll = smoothstep((st - 0.7f) / 0.3f) // le talon se lève, les orteils restent posés
@@ -259,7 +281,10 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
      */
     var run = 0f
     /** Cadence maximale (cycles de pas par seconde) : au-delà, les pattes scintilleraient. */
-    val maxCadence: Float get() = when (sk.kind) { 4 -> 0.9f; 1, 5 -> 2.6f; else -> 2.3f }
+    val maxCadence: Float get() = when (sk.kind) { 4 -> 0.9f; 1, 5 -> 2.6f; 6 -> 2.5f; else -> 2.3f }
+    /** Coureur humain (genre 6) : bipède à la foulée de course réaliste. */
+    private val athlete = sk.kind == 6
+    private val biped = sk.kind == 3 || athlete
     private var happyAmt = 0f; private var surpriseAmt = 0f; private var tiredAmt = 0f; private var proudAmt = 0f
     private var breathPhase = 0f; private var breathRate = 1.9f; private var breathAmp = 0.022f
     private var wagPhase = 0f; private var wagRate = 1.7f
@@ -424,14 +449,18 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
             val k = sk.rank[i]
             when (sk.role[i]) {
                 Role.ROOT -> {
-                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + (if (sk.kind == 3) 0f else rear * 0.1f)) * height
+                    sk.ty[i] = (-cos(2f * phase) * 0.025f * walkAmt + air * hopHeight + (if (biped) 0f else rear * 0.1f)) * height
                     sk.roll[i] = sin(phase) * 0.03f * walkAmt + sin(t * 0.5f) * 0.012f * still
                     // Course : rebond à chaque foulée et buste penché en avant.
-                    if (sk.kind != 4) sk.ty[i] += abs(sin(phase)) * 0.07f * height * runAmt
-                    if (sk.kind == 3) {
-                        sk.pitch[i] -= 0.16f * runAmt
+                    if (athlete) {
+                        // Le corps est au plus bas à mi-appui, au plus haut pendant la phase de vol.
+                        sk.ty[i] += (-cos(2f * (phase - PI.toFloat() * 0.36f)) * 0.03f * height - 0.03f * legs.legLen) * runAmt
+                        sk.ty[i] += cos(2f * phase) * 0.025f * walkAmt * height * runAmt // annule le rebond de marche
+                    } else if (sk.kind != 4) sk.ty[i] += abs(sin(phase)) * 0.07f * height * runAmt
+                    if (biped) {
+                        sk.pitch[i] -= (if (athlete) 0.13f else 0.16f) * runAmt
                         // Bipède : bassin qui tourne avec les pas, genoux souples.
-                        sk.yaw[i] = sin(phase) * 0.1f * walkAmt
+                        sk.yaw[i] = sin(phase) * (0.1f + (if (athlete) 0.06f * runAmt else 0f)) * walkAmt
                         sk.ty[i] -= legs.legLen * (0.05f + 0.04f * walkAmt) * (1f - air)
                     }
                     if (sk.kind == 1) {
@@ -460,14 +489,15 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                     sk.sy[i] = 1f + breath * 0.6f; sk.sz[i] = 1f + breath * 0.6f
                 }
                 Role.CHEST -> {
-                    sk.yaw[i] = -sin(phase) * 0.08f * walkAmt
+                    // Les épaules tournent à l'inverse du bassin (plus fort en course pour un coureur).
+                    sk.yaw[i] = -sin(phase) * (0.08f + (if (athlete) 0.17f * runAmt else 0f)) * walkAmt
                     sk.roll[i] = -sin(phase) * 0.03f * walkAmt
                     sk.pitch[i] = 0.06f * proudAmt - 0.05f * tiredAmt + air * 0.08f + rear * 0.12f
                     sk.sy[i] = 1f + breath; sk.sz[i] = 1f + breath
                 }
                 Role.NECK -> {
-                    sk.pitch[i] = headPitch * 0.45f + lookPitch * 0.4f + nod + rear * 0.14f
-                    sk.yaw[i] = lookYaw * 0.4f + sin(phase) * 0.05f * walkAmt
+                    sk.pitch[i] = headPitch * 0.45f + lookPitch * 0.4f + nod + rear * 0.14f + (if (athlete) 0.06f * runAmt else 0f)
+                    sk.yaw[i] = lookYaw * 0.4f + sin(phase) * (0.05f + (if (athlete) 0.1f * runAmt else 0f)) * walkAmt
                     sk.ty[i] = breath * height * 0.1f
                 }
                 Role.HEAD -> {
@@ -475,6 +505,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                     sk.yaw[i] = (if (sk.kind == 2) lookYaw else lookYaw * 0.6f) - seg0Yaw
                     sk.roll[i] = sin(t * 2.2f) * 0.08f * excited + sin(t * 7f) * 0.07f * cheer * (1f - rear)
                     if (sk.kind == 2) sk.pitch[i] += rear * 0.35f
+                    if (athlete) sk.pitch[i] += 0.05f * runAmt // regard droit devant malgré le buste penché
                 }
                 Role.TAIL -> {
                     val grow = 1f + 0.5f * k
@@ -494,19 +525,24 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                 Role.ARM_UP -> {
                     val r = k % 2; val style = k / 2
                     val sign = if (r == 0) -1f else 1f
-                    val amp = when { sk.kind == 4 -> 0.15f; style == 0 -> 0.5f + 0.45f * runAmt; else -> 0.13f }
+                    val amp = when { sk.kind == 4 -> 0.15f; athlete && style == 0 -> 0.5f - 0.05f * runAmt; style == 0 -> 0.5f + 0.45f * runAmt; else -> 0.13f }
                     val raise = when (style) { 1 -> 0.9f; 2 -> 0.45f; else -> 1.9f }
                     armP[r] = sign * cos(phase) * amp * walkAmt + sin(t * 1.1f + r * 2f) * 0.05f * still +
                         sin(t * 7f + r * PI.toFloat()) * 0.2f * cheer * (1f - rear) * (if (style == 2) 0.3f else 1f) -
                         (if (sk.kind == 4) 0.3f * walkAmt else 0f)
                     armR[r] = -sign * (rear * raise + 0.25f * cheer + 0.06f * excited) + sin(t * 8f + r) * 0.2f * rear * (if (style == 2) 0.3f else 1f)
                     if (sk.kind == 4) armR[r] += -sign * (0.1f + sin(t * 1.4f + r) * 0.06f) * still
+                    // Coureur : bras ramenés un peu en arrière et légèrement écartés du buste.
+                    if (athlete && style == 0) { armP[r] -= 0.25f * runAmt; armR[r] -= sign * 0.1f * runAmt }
                     sk.pitch[i] = armP[r]; sk.roll[i] = armR[r]
                 }
                 Role.ARM_LOW -> {
                     val r = k % 2; val style = k / 2
-                    foreP[r] = (0.1f + 0.25f * max(0f, (if (r == 0) -1f else 1f) * cos(phase))) * walkAmt * (if (style == 0) 1f else 0.4f) +
+                    val swing = (if (r == 0) -1f else 1f) * cos(phase)
+                    foreP[r] = (0.1f + 0.25f * max(0f, swing)) * walkAmt * (if (style == 0) 1f else 0.4f) +
                         rear * (if (style == 2) 0.1f else 0.35f) + 0.15f * tiredAmt + (if (style == 0) 0.9f else 0.3f) * runAmt
+                    // Coureur : coude plié à angle droit, qui se ferme quand le bras passe devant.
+                    if (athlete && style == 0) foreP[r] += (0.45f + 0.2f * swing - (0.1f + 0.25f * max(0f, swing)) * walkAmt) * runAmt
                     sk.pitch[i] = foreP[r]
                 }
                 Role.FOOT -> if (sk.kind == 5) {
@@ -525,7 +561,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                         sk.pitch[i] = lanternP
                         sk.roll[i] = -armR[r] * 0.9f
                     } else if (style == 0) {
-                        sk.pitch[i] = 0.2f * walkAmt + 0.3f * rear
+                        sk.pitch[i] = 0.2f * walkAmt + 0.3f * rear + (if (athlete) 0.2f * runAmt else 0f)
                     }
                 }
                 Role.WING_L -> sk.roll[i] = flap
@@ -556,7 +592,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         // Pendant un salto, les pattes restent repliées (pas de cible au sol).
         val flipping = emotePitch > 0.05f && emotePitch < (2 * PI).toFloat() - 0.05f
         if (legs.n > 0 && !flipping) {
-            legs.solve(t, phase, walkAmt, strideScale, air, hopHeight * height * 0.85f + 0.15f * legs.legLen, if (sk.kind == 1) rear else 0f, runAmt)
+            legs.solve(t, phase, walkAmt, strideScale, air, hopHeight * height * 0.85f + 0.15f * legs.legLen, if (sk.kind == 1) rear else 0f, runAmt, athlete)
             sk.compute()
         }
     }

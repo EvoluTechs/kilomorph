@@ -44,6 +44,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd emu-out && zip -q ../emu-out.zip * && cd ..
+          cd emu-out && zip -q -r ../emu-out.zip . && cd ..
           gh release delete emu-shots --yes --cleanup-tag || true
           gh release create emu-shots emu-out.zip --target "$GITHUB_SHA" --prerelease --title "Captures émulateur" --notes "Captures de la balade de fin de course (CI)."

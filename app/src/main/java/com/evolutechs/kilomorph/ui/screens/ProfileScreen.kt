@@ -1,5 +1,18 @@
 package com.evolutechs.kilomorph.ui.screens
 
+import android.Manifest
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
+import com.evolutechs.kilomorph.data.RunNotifier
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -51,9 +64,13 @@ fun ProfileScreen(state: AppState) {
             }
         }
 
+        RecordsCard(state)
+
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             BadgesGrid(state.stats)
         }
+
+        NotificationsCard(state)
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Connexion Strava", style = MaterialTheme.typography.titleMedium)
@@ -106,5 +123,77 @@ fun ProfileScreen(state: AppState) {
             "Kilomorph ${BuildConfig.VERSION_NAME} · version de test",
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
         )
+    }
+}
+
+/** Records personnels : plus longue sortie, meilleur D+, meilleure allure ; remise à zéro en deux appuis. */
+@Composable
+private fun RecordsCard(state: AppState) {
+    var confirm by remember { mutableStateOf(false) }
+    val r = state.records
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Text("Mes records", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecordTile("Plus longue sortie", r.km?.let { Fmt.km(it) } ?: "—", Modifier.weight(1f))
+            RecordTile("Meilleur D+", r.elevation?.let { "${Fmt.int(it)} m" } ?: "—", Modifier.weight(1f))
+            RecordTile("Meilleure allure", r.paceSec?.let { Fmt.pace(it) } ?: "—", Modifier.weight(1f))
+        }
+        Text("Gardés d’une course à l’autre ; chaque nouvelle sortie peut les battre.", style = MaterialTheme.typography.bodySmall)
+        if (!confirm) {
+            OutlineButton("Réinitialiser mes records") { confirm = true }
+        } else {
+            Text("Remettre les 3 records à zéro ? Tes courses et tes jauges ne changent pas.", style = MaterialTheme.typography.bodySmall.copy(color = Km.Text))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineButton("Annuler", Modifier.weight(1f)) { confirm = false }
+                PrimaryButton("Remettre à zéro", Modifier.weight(1f)) { state.resetRecords(); confirm = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordTile(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Km.Bg).padding(10.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall.copy(color = Km.Muted), maxLines = 2)
+        Text(value, style = MaterialTheme.typography.titleMedium.copy(color = Km.Lime))
+    }
+}
+
+/** Réglage des notifications « nouvelle course » ; redemande l'accès au téléphone si besoin. */
+@Composable
+private fun NotificationsCard(state: AppState) {
+    val ctx = LocalContext.current
+    val openSettings = {
+        ctx.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        state.setNotifications(granted)
+        if (!granted) openSettings()
+    }
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Notifications", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (state.notificationsOn) "Une notification à chaque nouvelle course détectée." else "Coupées : la balade s’ouvre quand tu reviens dans l’app.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(
+                checked = state.notificationsOn,
+                onCheckedChange = { on ->
+                    when {
+                        !on -> state.setNotifications(false)
+                        Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx) -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        !NotificationManagerCompat.from(ctx).areNotificationsEnabled() -> { state.setNotifications(true); openSettings() }
+                        else -> state.setNotifications(true)
+                    }
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
+            )
+        }
     }
 }

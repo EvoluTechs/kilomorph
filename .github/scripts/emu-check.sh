@@ -6,6 +6,8 @@ PKG=com.evolutechs.kilomorph
 OUT=emu-out
 mkdir -p $OUT
 adb install -r $APK
+# Accès aux notifications déjà accordé (sinon la demande du premier lancement couvre les captures).
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 # Pas de fenêtre système « … isn't responding » par-dessus les captures (lanceur lent sur l'émulateur).
 adb shell settings put global hide_error_dialogs 1
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
@@ -73,6 +75,18 @@ tab boutique_chapeaux 3 CHAPEAU
 tab boutique_iles 3 ILE
 tab boutique_celebrations 3 EMOTE
 tab compagnon 2
+tab profil 4
+# Chapeaux sur la tête des coureurs : un lancement par chapeau, capture de l'accueil.
+mkdir -p $OUT/chapeaux
+for sp in coureuse_route coureur_trail; do
+  for h in hat_fete_rose hat_bonnet_rouge hat_fleurs hat_helice hat_haut_forme hat_sorciere hat_cornes hat_viking hat_couronne hat_aureole hat_noel; do
+    prefs $sp "$(eq $h '' '')"
+    adb shell am force-stop $PKG
+    adb shell am start -n $PKG/.MainActivity
+    sleep 7
+    adb exec-out screencap -p > $OUT/chapeaux/${sp}_$h.png
+  done
+done
 # Balades avec les coureurs (démarche, course, arrivée) ; un compagnon de la boutique gardé (acquis d'office).
 prefs coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)$(off -200)"; run prairie 10.0 1000
 prefs coureur_trail "$(eq '' '' emote_supersaut)$(off -190)"; run suite 10.0 1000

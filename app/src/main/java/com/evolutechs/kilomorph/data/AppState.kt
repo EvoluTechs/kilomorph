@@ -121,6 +121,54 @@ class AppState(context: Context) {
         prefs.edit().remove("eq_" + slot.name).apply()
     }
 
+    /** Notifications « nouvelle course » voulues (réglage du Profil). */
+    var notificationsOn by mutableStateOf(prefs.getBoolean("notif_on", true))
+        private set
+
+    fun setNotifications(on: Boolean) {
+        notificationsOn = on
+        prefs.edit().putBoolean("notif_on", on).apply()
+    }
+
+    /** Vrai une seule fois : demander l'accès aux notifications au premier lancement. */
+    fun firstNotificationAsk(): Boolean {
+        if (prefs.getBoolean("notif_asked", false)) return false
+        prefs.edit().putBoolean("notif_asked", true).apply()
+        return true
+    }
+
+    /**
+     * Records personnels, gardés à part des courses : plus longue sortie, meilleur D+, meilleure
+     * allure. Remis à zéro par le bouton du Profil ; les courses suivantes les reconstruisent.
+     */
+    var records by mutableStateOf(loadRecords())
+        private set
+
+    private fun loadRecords(): Records {
+        if (prefs.contains("rec_km")) {
+            return Records(
+                prefs.getFloat("rec_km", 0f).toDouble().takeIf { it > 0 },
+                prefs.getInt("rec_dplus", -1).takeIf { it >= 0 },
+                prefs.getInt("rec_pace", -1).takeIf { it > 0 },
+            )
+        }
+        // Première ouverture de cette version : records tirés des courses déjà enregistrées.
+        return demoRuns.fold(Records()) { r, run -> r.with(run) }.also { saveRecords(it) }
+    }
+
+    private fun saveRecords(r: Records) {
+        prefs.edit()
+            .putFloat("rec_km", (r.km ?: 0.0).toFloat())
+            .putInt("rec_dplus", r.elevation ?: -1)
+            .putInt("rec_pace", r.paceSec ?: -1)
+            .apply()
+    }
+
+    fun resetRecords() {
+        records = Records()
+        saveRecords(records)
+    }
+
     /** Jauges de forme (km, D+, allure), recalculées à partir des courses. */
     val gauges: Gauges get() = GaugeRules.current(demoRuns)
     /** Décalage de test (vérifications sur émulateur) pour placer le compagnon dans un autre biome. */
@@ -185,6 +233,7 @@ class AppState(context: Context) {
         val run = demoMetrics(demoRuns.size)
         val had = Badges.unlocked(stats).map { it.id }.toSet()
         demoRuns = demoRuns + run
+        records = records.with(run).also { saveRecords(it) }
         val fresh = Badges.unlocked(stats).filter { it.id !in had }
         newBadges = fresh
         prefs.edit()
@@ -192,7 +241,7 @@ class AppState(context: Context) {
             .putString("new_badges", fresh.joinToString(",") { it.id })
             .apply()
         val xp = Activity("", run.km, "Run", "").xp
-        if (!RunNotifier.notifyRun(context, sp, run.km, xp, fresh.firstOrNull()?.title)) walk = walkFor(run.km, xp)
+        if (!notificationsOn || !RunNotifier.notifyRun(context, sp, run.km, xp, fresh.firstOrNull()?.title)) walk = walkFor(run.km, xp)
     }
 
     /** Balade de la course qui vient d'être ajoutée (la dernière), avec ses jauges avant et après. */
@@ -240,6 +289,8 @@ class AppState(context: Context) {
         owned = emptySet()
         ownedSpecies = emptySet()
         equipped = emptyMap()
+        records = Records()
+        notificationsOn = true
         prefs.edit().clear().apply()
     }
 

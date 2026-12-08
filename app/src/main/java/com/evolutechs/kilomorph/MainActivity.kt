@@ -6,12 +6,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import com.evolutechs.kilomorph.data.RunNotifier
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.ui.KilomorphApp
 import com.evolutechs.kilomorph.ui.theme.KilomorphTheme
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
+    /** Accès aux notifications (Android 13+), demandé dès le premier lancement. */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) state.setNotifications(false)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,6 +27,9 @@ class MainActivity : ComponentActivity() {
         )
         state = AppState(applicationContext)
         state.handleIntent(intent)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(this) && state.firstNotificationAsk()) {
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             KilomorphTheme { KilomorphApp(state) }
         }
