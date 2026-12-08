@@ -2,6 +2,8 @@
 # Régénère tools/companion-render/props.js à partir des GLB de décor des biomes.
 # Sources (non versionnées) : /mnt/project-files/deco/<biome>/ (voir SOURCES-pixabay.md).
 D=${DECO:-/mnt/project-files/deco}
+# Stylized Nature MegaKit (Quaternius, CC0), converti en GLB par gltf2glb.py (préfixe nk_).
+M=$D/megakit
 cd "$(dirname "$0")"
 python3 deco.py ../companion-render/props.js \
   arbre_orange=$D/prairie/araxhs-low-poly-6022.glb:700 arbre_rose=$D/prairie/araxhs-low-poly-5992.glb:700 \
@@ -40,4 +42,16 @@ python3 deco.py ../companion-render/props.js \
   buisson_neige1=$D/commun/quaternius-bush-snow-757.glb:350 buisson_neige2=$D/commun/quaternius-bush-snow-758.glb:250 \
   herbe1=$D/commun/quaternius-grass-plant-1067.glb:64 herbe2=$D/commun/quaternius-grass-plant-1068.glb:64 \
   fleur=$D/commun/quaternius-flower-plant-1014.glb:80 \
-  rondin1=$D/commun/quaternius-wood-log-1520.glb:250 rondin2=$D/commun/quaternius-wood-log-1521.glb:200
+  rondin1=$D/commun/quaternius-wood-log-1520.glb:250 rondin2=$D/commun/quaternius-wood-log-1521.glb:200 \
+  nk_arbre1=$M/CommonTree_1.glb:360 nk_arbre2=$M/CommonTree_2.glb:360 nk_arbre3=$M/CommonTree_3.glb:340 \
+  nk_arbre4=$M/CommonTree_4.glb:340 nk_arbre5_auto=$M/CommonTree_5.glb:340:f=E0782E \
+  nk_pin1=$M/Pine_1.glb:380 nk_pin2=$M/Pine_2.glb:380 nk_pin3=$M/Pine_3.glb:380 nk_pin4=$M/Pine_4.glb:360 \
+  nk_pin5=$M/Pine_5.glb:320 nk_tordu2=$M/TwistedTree_2.glb:420 nk_tordu3=$M/TwistedTree_3.glb:420 \
+  nk_tordu_vert=$M/TwistedTree_1.glb:420:f=3E8E3A nk_mort1=$M/DeadTree_1.glb:260 nk_mort2=$M/DeadTree_2.glb:260 \
+  nk_mort3=$M/DeadTree_3.glb:260 nk_mort_noir4=$M/DeadTree_4.glb:260:noir nk_mort_noir5=$M/DeadTree_5.glb:260:noir \
+  nk_buisson=$M/Bush_Common.glb:130:f=5E9E46 nk_buisson_rouge=$M/Bush_Common.glb:130 nk_buisson_fleurs=$M/Bush_Common_Flowers.glb:160 \
+  nk_fleurs3=$M/Flower_3_Group.glb:130 nk_fleurs4=$M/Flower_4_Group.glb:170 nk_fougere=$M/Fern_1.glb:110 \
+  nk_plante1=$M/Plant_1_Big.glb:90 nk_trefle=$M/Clover_2.glb:80 \
+  nk_champi=$M/Mushroom_Common.glb:110 nk_polypore=$M/Mushroom_Laetiporus.glb:130 \
+  nk_roc1=$M/Rock_Medium_1.glb:90 nk_roc2=$M/Rock_Medium_2.glb:80 nk_roc3=$M/Rock_Medium_3.glb:90 \
+  nk_roc_rouge1=$M/Rock_Medium_1.glb:90:rouge nk_roc_rouge3=$M/Rock_Medium_3.glb:90:rouge
