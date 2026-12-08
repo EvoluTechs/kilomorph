@@ -64,10 +64,12 @@ run() {
 }
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
 # Accueil : les 4 coureurs gratuits (avec et sans chapeau), badges à gauche du compagnon.
+if [ "${GITHUB_REF_NAME:-}" != "emu/strava" ]; then
 home coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)"
 home coureur_trail ""
 home coureur_route "$(eq hat_couronne_givre ile_nuit emote_toupie)"
 home coureuse_trail "$(eq hat_helice ile_aurore emote_danse)"
+fi
 # Strava : connexion (retour d'autorisation simulé), import des 30 derniers jours, puis nouvelle
 # course trouvée par la vérification de fond, avec sa notification. Faux Strava sur l'hôte (10.0.2.2).
 python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
@@ -102,6 +104,8 @@ adb exec-out screencap -p > $OUT/strava_accueil_apres.png
 adb logcat -d > $OUT/strava_logcat.txt
 grep -E "FATAL|AndroidRuntime|StravaSync|kilomorph" $OUT/strava_logcat.txt | head -40
 kill $MOCK
+# Branche emu/strava : seulement la vérification Strava (plus rapide).
+if [ "${GITHUB_REF_NAME:-}" = "emu/strava" ]; then exit 0; fi
 # Boutique : compagnons, chapeaux, îles, célébrations (vrais visuels) ; écran Compagnon (objets).
 prefs coureuse_trail "$(eq hat_helice ile_aurore emote_danse)<set name=\\\"owned\\\"><string>hat_fete_rose</string><string>ile_desert</string><string>emote_toupie</string></set>"
 tab boutique_compagnons 3

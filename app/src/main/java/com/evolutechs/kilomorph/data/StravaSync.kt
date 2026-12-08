@@ -7,6 +7,7 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.annotation.WorkerThread
 import org.json.JSONArray
 import org.json.JSONObject
@@ -155,6 +156,8 @@ object StravaSync {
     /** Ensuite, on relit les 7 derniers jours (sorties envoyées en retard), sans doublon. */
     private const val RECHECK_DAYS = 7L
 
+    private const val TAG = "StravaSync"
+
     data class Result(val added: List<StravaRun> = emptyList(), val initial: Boolean = false, val error: String? = null)
 
     private class Http(val code: Int, val body: String)
@@ -224,6 +227,7 @@ object StravaSync {
             schedule(ctx)
             sync(ctx, initial = true)
         } catch (e: Exception) {
+            Log.w(TAG, "connexion", e)
             Result(error = "Pas de réseau : la connexion Strava n’a pas abouti.")
         }
     }
@@ -257,10 +261,12 @@ object StravaSync {
             }
             merge(ctx, p, fetched, names, initial, notify)
         } catch (e: Lost) {
+            Log.w(TAG, "accès retiré")
             StravaStore.clear(p.edit()).putBoolean(StravaStore.LOST, true).putString("strava", StravaStatus.DEMO.name).commit()
             cancel(ctx)
             Result(error = "L’accès à Strava a été retiré : reconnecte-toi depuis le Profil.")
         } catch (e: Exception) {
+            Log.w(TAG, "synchronisation", e)
             Result(error = "Synchronisation impossible pour l’instant (réseau).")
         }
     }
@@ -309,9 +315,9 @@ object StravaSync {
     private const val JOB_ID = 4201
 
     /** Vérification en arrière-plan toutes les 30 minutes environ (réseau requis). */
-    fun schedule(ctx: Context) {
-        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-        if (js.getPendingJob(JOB_ID) != null) return
+    fun schedule(ctx: Context) = runCatching {
+        val js = ctx.getSystemService(JobScheduler::class.java) ?: return@runCatching
+        if (js.getPendingJob(JOB_ID) != null) return@runCatching
         js.schedule(
             JobInfo.Builder(JOB_ID, ComponentName(ctx, StravaSyncJob::class.java))
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
@@ -319,7 +325,7 @@ object StravaSync {
                 .setPersisted(true)
                 .build(),
         )
-    }
+    }.onFailure { Log.w(TAG, "planification", it) }
 
     fun cancel(ctx: Context) {
         ctx.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
