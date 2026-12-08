@@ -17,16 +17,21 @@ data class Look(
     val emote: String? = null,
 )
 
-/** Où poser un chapeau sur la tête d'un compagnon (repère du modèle : x vers l'avant, y vers le haut). */
-data class HatAnchor(val x: Float, val y: Float, val z: Float, val size: Float)
+/**
+ * Où poser un chapeau sur la tête d'un compagnon (repère du modèle : x vers l'avant, y vers le haut).
+ * [depth] étire le chapeau d'avant en arrière (têtes humaines, plus longues que larges) ; [tall] le
+ * rehausse (cheveux qui dépassent sinon du bonnet).
+ */
+data class HatAnchor(val x: Float, val y: Float, val z: Float, val size: Float, val depth: Float = 1f, val tall: Float = 1f)
 
 object Accessories {
     /** Haut de la tête de chaque compagnon, relevé sur les modèles (tools/glb-import). */
     private val anchors = mapOf(
-        "coureuse_route" to HatAnchor(-0.02f, 0.955f, 0f, 0.17f),
-        "coureuse_trail" to HatAnchor(-0.02f, 0.955f, 0f, 0.17f),
-        "coureur_route" to HatAnchor(-0.01f, 0.955f, 0f, 0.15f),
-        "coureur_trail" to HatAnchor(-0.01f, 0.955f, 0f, 0.15f),
+        // Coureurs : chapeau enfoncé jusqu'au front (il couvre le bandeau), à la forme de la tête.
+        "coureuse_route" to HatAnchor(-0.019f, 0.948f, 0f, 0.185f, 1.2f, 1.4f),
+        "coureuse_trail" to HatAnchor(-0.019f, 0.948f, 0f, 0.185f, 1.2f, 1.4f),
+        "coureur_route" to HatAnchor(-0.014f, 0.948f, 0f, 0.165f, 1.2f, 1.45f),
+        "coureur_trail" to HatAnchor(-0.014f, 0.948f, 0f, 0.165f, 1.2f, 1.45f),
         "citrouille" to HatAnchor(-0.06f, 0.98f, 0f, 0.42f),
         "raton" to HatAnchor(0.02f, 0.79f, 0f, 0.30f),
         "squelette" to HatAnchor(-0.04f, 1.12f, 0f, 0.42f),
@@ -240,7 +245,7 @@ object Accessories {
             val s = a.size
             val sink = 0.1f * s
             for (t in 0 until n / 3) {
-                val v = FloatArray(9) { pos[t * 9 + it] }
+                val v = FloatArray(9) { pos[t * 9 + it] * (when (it % 3) { 0 -> a.depth; 1 -> a.tall; else -> 1f }) }
                 val ux = v[3] - v[0]; val uy = v[4] - v[1]; val uz = v[5] - v[2]
                 val wx = v[6] - v[0]; val wy = v[7] - v[1]; val wz = v[8] - v[2]
                 var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx
