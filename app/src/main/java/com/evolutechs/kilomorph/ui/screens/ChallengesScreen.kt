@@ -31,6 +31,8 @@ import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.components.ReferralCard
+import com.evolutechs.kilomorph.ui.components.FriendsSearch
+import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.components.shadowed
 import com.evolutechs.kilomorph.ui.theme.Km
@@ -123,18 +125,16 @@ private fun ChallengeList(state: AppState, tab: Int, color: Color, goTo: (Int) -
 }
 
 /**
- * Amis : Strava interdit de montrer les sorties d'un athlète à un autre, donc pas de duel en km
- * pour l'instant. On invite ses amis avec le parrainage.
+ * Amis : pseudo#code, recherche de joueurs, liste d'amis, parrainage. Strava interdit de
+ * montrer les sorties d'un athlète à un autre : on ne montre que pseudo et compagnon.
  */
 @Composable
 private fun FriendsTab(state: AppState) {
-    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
-        Text("Courir avec tes amis", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Invite tes amis avec ton code de parrainage : vous gagnez chacun des éclats. " +
-                "Les duels et ligues entre amis arrivent dans une prochaine version.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
+    if (state.pseudo == null || state.playerTag == null) PseudoCard(state)
+    if (state.playerTag != null) FriendsSearch(state)
+    Text(
+        "Tes amis voient ton pseudo et ton compagnon, jamais tes sorties Strava. Les duels arrivent dans une prochaine version.",
+        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+    )
     ReferralCard(state)
 }

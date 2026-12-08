@@ -91,24 +91,46 @@ adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_accueil_b.png
 adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 4; sleep 6
 adb exec-out screencap -p > $OUT/strava_profil.png
-# Code promo : saisie de BIENVENUE dans le champ (trouvé par uiautomator), validation au clavier.
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-adb shell cat /sdcard/ui.xml > $OUT/strava_profil_ui.xml || true
-xy=$(python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'class=\"android.widget.EditText\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', t); print((int(m[1])+int(m[3]))//2, (int(m[2])+int(m[4]))//2) if m else print('')" $OUT/strava_profil_ui.xml)
-echo "champ code : $xy"
-if [ -n "$xy" ]; then
-  adb shell input tap $xy; sleep 1
-  adb shell input text bienvenue; sleep 1
-  adb exec-out screencap -p > $OUT/strava_code_saisi.png
-  adb shell input keyevent 66; sleep 5
-  adb exec-out screencap -p > $OUT/strava_code_valide.png
-fi
+# uiautomator : trouve un champ (EDIT = le 1er, EDITLAST = le dernier) ou un texte, et touche-le.
+ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui.xml; }
+at() { python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+t = open(sys.argv[1]).read(); want = sys.argv[2]
+for m in re.finditer(r'<node [^>]*>', t):
+    n = m.group(0)
+    ok = ('class="android.widget.EditText"' in n) if want.startswith("EDIT") else ('text="%s"' % want in n)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if ok and b:
+        hit = "%d %d" % ((int(b[1]) + int(b[3])) // 2, (int(b[2]) + int(b[4])) // 2)
+        if want != "EDITLAST": break
+else:
+    pass
+print(hit if 'hit' in dir() else "")
+PY
+}
+tap() { ui; local xy; xy=$(at "$1"); echo "tap $1 : $xy"; [ -n "$xy" ] && adb shell input tap $xy; }
+# Code promo : saisie de BIENVENUE dans le dernier champ du Profil (le 1er est le pseudo).
+tap EDITLAST; sleep 1
+adb shell input text bienvenue; sleep 1
+adb exec-out screencap -p > $OUT/strava_code_saisi.png
+adb shell input keyevent 66; sleep 5
+adb exec-out screencap -p > $OUT/strava_code_valide.png
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_b.png
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_c.png
 adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 1; sleep 6
 adb exec-out screencap -p > $OUT/strava_defis.png
+# Amis : pseudo, puis recherche « ma » et ajout de Malik.
+tap Amis; sleep 3
+adb exec-out screencap -p > $OUT/amis_pseudo.png
+tap EDIT; sleep 1; adb shell input text Yannick; adb shell input keyevent 66; sleep 5
+adb exec-out screencap -p > $OUT/amis_apres_pseudo.png
+tap EDIT; sleep 1; adb shell input text ma; sleep 4
+adb shell input keyevent 4; sleep 1
+adb exec-out screencap -p > $OUT/amis_recherche.png
+tap "+ Ajouter"; sleep 4
+adb exec-out screencap -p > $OUT/amis_ajout.png
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_defis_b.png
 adb shell cmd jobscheduler run -f $PKG 4201; sleep 12

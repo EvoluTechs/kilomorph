@@ -10,6 +10,7 @@
  *   token   { code }                      -> jetons + athlète
  *   refresh { refresh_token }             -> nouveaux jetons
  *   revoke  { token, athlete_id? }        -> déconnexion
+ *   player, search, friends, friend_add, friend_remove { key, ... } -> pseudos et amis (social.php)
  *   bonus, redeem, claim { access_token, ... } -> codes promo et parrainage (voir bonus.php)
  * GET .../strava.php répond { ok, configured, db } pour vérifier l'installation.
  */
@@ -26,6 +27,7 @@ if (!defined('DB_DSN')) define('DB_DSN', DB_HOST !== '' ? 'mysql:host=' . DB_HOS
 const TABLE_ATHLETES = 'kilomorph_athletes';
 const KILOMORPH = true;
 require __DIR__ . '/bonus.php';
+require __DIR__ . '/social.php';
 
 function reply(array $body, int $status = 200): never
 {
@@ -77,6 +79,7 @@ function db(): ?PDO
             last_seen DATETIME NOT NULL
         )');
         bonus_schema($pdo);
+        social_schema($pdo);
     } catch (Throwable $e) {
         error_log('kilomorph: base indisponible : ' . $e->getMessage());
         $pdo = null;
@@ -164,6 +167,12 @@ switch ($route) {
         ]);
         forget((int)($input['athlete_id'] ?? 0));
         reply(['ok' => $status === 200], $status === 200 ? 200 : 502);
+    case 'player':
+    case 'search':
+    case 'friends':
+    case 'friend_add':
+    case 'friend_remove':
+        social_route($route, $input);
     case 'bonus':
     case 'redeem':
     case 'claim':

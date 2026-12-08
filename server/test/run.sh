@@ -76,4 +76,37 @@ for i in $(seq 1 10); do post /redeem '{"access_token":"ami2","code":"FAUX'$i'"}
 expect "trop d'essais" "$(post /redeem '{"access_token":"ami2","code":"BIENVENUE"}')" 429
 expect "bonus.php jamais servi (htaccess)" "$(grep -c 'bonus.php' kilomorph/.htaccess)" 1
 expect "tables préfixées" "$(q "select count(*) from sqlite_master where type='table' and name not like 'kilomorph_%' and name not like 'sqlite_%'")" 0
+
+# --- Pseudos et amis ---
+K1=$(printf 'a%.0s' {1..64}); K2=$(printf 'b%.0s' {1..64}); K3=$(printf 'c%.0s' {1..64})
+expect "joueur sans clé" "$(post '?r=player' '{"pseudo":"Yan"}')" 401
+expect "pseudo invalide" "$(post '?r=player' "{\"key\":\"$K1\",\"pseudo\":\"a b\"}")" 400
+expect "pseudo trop court" "$(post '?r=player' "{\"key\":\"$K1\",\"pseudo\":\"ab\"}")" 400
+expect "inscription" "$(post '?r=player' "{\"key\":\"$K1\",\"pseudo\":\"Yannick\",\"species\":\"coureuse_route\"}")" 200
+t1=$(php -r 'echo json_decode(file_get_contents($argv[1]))->tag;' "$tmp/out")
+[[ "$t1" =~ ^[A-Z2-9]{4}$ ]] || fail "code « $t1 »"
+expect "même clé, même code" "$(post '?r=player' "{\"key\":\"$K1\"}"; cat $tmp/out)" "\"pseudo\":\"Yannick\",\"tag\":\"$t1\""
+expect "même pseudo, autre joueur" "$(post '?r=player' "{\"key\":\"$K2\",\"pseudo\":\"yannick\"}")" 200
+t2=$(php -r 'echo json_decode(file_get_contents($argv[1]))->tag;' "$tmp/out")
+[[ "$t2" != "$t1" ]] || fail "deux fois le même code"
+expect "3e joueur" "$(post '?r=player' "{\"key\":\"$K3\",\"pseudo\":\"Élodie_92\"}")" 200
+expect "recherche sans pseudo" "$(post '?r=search' "{\"key\":\"$(printf 'd%.0s' {1..64})\",\"q\":\"yan\"}")" 403
+expect "recherche" "$(post '?r=search' "{\"key\":\"$K3\",\"q\":\"YAN\"}"; cat $tmp/out)" "\"pseudo\":\"Yannick\""
+expect "recherche 2 résultats" "$(php -r 'echo count(json_decode(file_get_contents($argv[1]))->players);' "$tmp/out")" 2
+expect "pas soi-même" "$(post '?r=search' "{\"key\":\"$K1\",\"q\":\"yan\"}"; php -r 'echo count(json_decode(file_get_contents($argv[1]))->players);' "$tmp/out")" 1
+expect "recherche pseudo#code" "$(post '?r=search' "{\"key\":\"$K3\",\"q\":\"yannick#${t1,,}\"}"; php -r 'echo count(json_decode(file_get_contents($argv[1]))->players);' "$tmp/out")" 1
+expect "recherche accents" "$(post '?r=search' "{\"key\":\"$K1\",\"q\":\"élo\"}"; cat $tmp/out)" '"tag"'
+expect "joker % sans effet" "$(post '?r=search' "{\"key\":\"$K1\",\"q\":\"%%\"}"; cat $tmp/out)" '"players":[]'
+expect "ajout ami" "$(post '?r=friend_add' "{\"key\":\"$K3\",\"pseudo\":\"Yannick\",\"tag\":\"#$t1\"}")" 200
+expect "ajout ami 2 fois" "$(post '?r=friend_add' "{\"key\":\"$K3\",\"pseudo\":\"Yannick\",\"tag\":\"$t1\"}")" 200
+expect "ami inconnu" "$(post '?r=friend_add' "{\"key\":\"$K3\",\"pseudo\":\"Personne\",\"tag\":\"ZZZZ\"}")" 404
+expect "soi-même en ami" "$(post '?r=friend_add' "{\"key\":\"$K1\",\"pseudo\":\"Yannick\",\"tag\":\"$t1\"}")" 400
+expect "liste d'amis" "$(post '?r=friends' "{\"key\":\"$K3\"}"; cat $tmp/out)" "{\"friends\":[{\"pseudo\":\"Yannick\",\"tag\":\"$t1\",\"species\":\"coureuse_route\",\"friend\":true}]}"
+expect "ami marqué dans la recherche" "$(post '?r=search' "{\"key\":\"$K3\",\"q\":\"yannick#$t1\"}"; cat $tmp/out)" '"friend":true'
+expect "changement de pseudo garde le code" "$(post '?r=player' "{\"key\":\"$K1\",\"pseudo\":\"YanRun\"}"; cat $tmp/out)" "\"pseudo\":\"YanRun\",\"tag\":\"$t1\""
+expect "retrait ami" "$(post '?r=friend_remove' "{\"key\":\"$K3\",\"pseudo\":\"YanRun\",\"tag\":\"$t1\"}")" 200
+expect "liste vide" "$(post '?r=friends' "{\"key\":\"$K3\"}"; cat $tmp/out)" '{"friends":[]}'
+expect "clé jamais stockée en clair" "$(q "select count(*) from kilomorph_players where key_hash = '$K1'")" 0
+expect "social.php jamais servi" "$(grep -c 'social.php' kilomorph/.htaccess)" 1
+expect "tables préfixées (2)" "$(q "select count(*) from sqlite_master where type='table' and name not like 'kilomorph_%' and name not like 'sqlite_%'")" 0
 echo "Serveur PHP : tous les tests passent"

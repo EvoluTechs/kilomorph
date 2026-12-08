@@ -47,6 +47,7 @@ import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.PromoCodeCard
+import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.theme.Km
@@ -67,6 +68,7 @@ fun ProfileScreen(state: AppState) {
             }
         }
 
+        PseudoCard(state)
         PromoCodeCard(state)
         ReferralCard(state)
 

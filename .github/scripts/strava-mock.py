@@ -34,6 +34,11 @@ reads = 0
 # Codes promo et parrainage : un filleul arrivé (300 éclats en attente), code promo BIENVENUE.
 pending = [{"id": 7, "amount": 300, "reason": "Un ami a rejoint Kilomorph avec ton code"}]
 used = set()
+# Joueurs : pseudo#code, recherche, amis.
+PLAYERS = [{"pseudo": "Malik", "tag": "7K2Q", "species": "taureau"}, {"pseudo": "Marion", "tag": "B4XZ", "species": "coureur_trail"},
+           {"pseudo": "Inès", "tag": "Q9PA", "species": "raton"}]
+me = {}
+friends = []
 
 
 class H(BaseHTTPRequestHandler):
@@ -60,6 +65,20 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, {"ok": True})
         global pending
         data = json.loads(body or "{}")
+        global me, friends
+        if route == "player":
+            me = {"pseudo": data.get("pseudo") or me.get("pseudo", "?"), "tag": "Y4N1", "species": data.get("species")}
+            return self.reply(200, dict(me, friend=False))
+        if route == "search":
+            q = data.get("q", "").split("#")[0].lower()
+            out = [dict(p, friend=p["pseudo"] in friends) for p in PLAYERS if p["pseudo"].lower().startswith(q)]
+            return self.reply(200, {"players": out})
+        if route == "friends":
+            return self.reply(200, {"friends": [dict(p, friend=True) for p in PLAYERS if p["pseudo"] in friends]})
+        if route in ("friend_add", "friend_remove"):
+            name = data.get("pseudo")
+            friends = [f for f in friends if f != name] + ([name] if route == "friend_add" else [])
+            return self.reply(200, {"ok": True})
         if route == "bonus":
             return self.reply(200, {"referral_code": "KM7F3K2Q", "referrals": 1, "referrals_max": 20, "referred": False,
                                     "can_be_referred": True, "referral_days": 30, "reward_referee": 300,

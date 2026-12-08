@@ -10,3 +10,6 @@ AcceptPathInfo On
 <Files "bonus.php">
   Require all denied
 </Files>
+<Files "social.php">
+  Require all denied
+</Files>

@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         Sounds.setForeground(true)
         // Ce que la vérification de fond a trouvé, puis une vérification si la dernière date un peu.
         state.reload()
+        state.syncPlayer()
         if (state.real) {
             StravaSync.schedule(applicationContext)
             state.syncStrava()

@@ -48,3 +48,17 @@ VALUES ('NOEL2026', 500, 100, 0, '2027-01-31 23:59:59', 1, 'Noël', NOW());
 `kilomorph_athletes`, `kilomorph_promo_codes`, `kilomorph_promo_redemptions`,
 `kilomorph_referral_codes`, `kilomorph_referrals`, `kilomorph_rewards`, `kilomorph_sessions`
 (empreinte du jeton Strava, 6 h), `kilomorph_code_failures`. Aucune donnée d'activité Strava.
+
+## Pseudos et amis (social.php)
+
+- À l'installation, le joueur choisit un pseudo (3 à 16 lettres, chiffres, `_ - .`) ; le serveur
+  ajoute un code `#XXXX` libre pour ce pseudo (ex. `Yannick#7K2Q`). Le code reste le même si le
+  pseudo change, sauf s'il est déjà pris.
+- Compte = clé secrète tirée par l'app à l'installation (le serveur ne garde que son empreinte) :
+  pas besoin de Strava pour avoir un pseudo.
+- Défis › Amis : recherche par début de pseudo (ou `pseudo#code` exact), ajout et retrait d'amis.
+  Les autres joueurs ne voient que pseudo, code et compagnon, jamais les sorties Strava.
+- Tables : `kilomorph_players`, `kilomorph_friends`, `kilomorph_signups` (10 inscriptions par
+  adresse IP et par heure au plus ; empreinte de l'IP seulement).
+- Changer un pseudo injurieux (phpMyAdmin) :
+  `UPDATE kilomorph_players SET pseudo = 'Coureur', pseudo_lc = 'coureur' WHERE pseudo_lc = '...' AND tag = '....';`

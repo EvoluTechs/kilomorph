@@ -66,6 +66,7 @@ object Icons {
     val Shard = fillIcon("M12 2l4 8-4 12-4-12z", "eclat")
     val Strava = strokeIcon("M4 18l6-12 6 12M12 18l3-6 3 6", "strava", 2.4f)
     val Lock = strokeIcon("M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3", "lock")
+    val Search = strokeIcon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", "recherche")
     val Target = strokeIcon("M12 3v4M12 17v4M3 12h4M17 12h4M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0", "target")
 }
 

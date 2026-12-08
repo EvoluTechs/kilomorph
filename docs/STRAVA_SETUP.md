@@ -22,10 +22,10 @@ Compter 15 minutes. Trois morceaux :
 
 ## 2. Installer le serveur sur l'hébergement OVH
 
-Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `bonus.php`, `.htaccess`, `config.example.php`).
+Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `bonus.php`, `social.php`, `.htaccess`, `config.example.php`).
 
 1. Avec le gestionnaire FTP d'OVH (ou FileZilla), créer un dossier `kilomorph` à la racine
-   du site (souvent `www/`), puis y envoyer les 4 fichiers.
+   du site (souvent `www/`), puis y envoyer les 5 fichiers.
    Le fichier `.htaccess` commence par un point : certains outils le masquent, l'envoyer quand même.
 2. Dans ce dossier sur le serveur, copier `config.example.php` en **`config.php`** et le remplir :
    - `STRAVA_CLIENT_ID` : le Client ID ;

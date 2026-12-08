@@ -174,6 +174,90 @@ class AppState(context: Context) {
         prefs.edit().remove("eq_" + slot.name).apply()
     }
 
+    // Pseudo#code et amis (serveur Kilomorph ; compte = clé tirée à l'installation).
+    /** Pseudo choisi (null : à demander). Le code #XXXX arrive du serveur. */
+    var pseudo by mutableStateOf(prefs.getString(Players.PSEUDO, null))
+        private set
+    var playerTag by mutableStateOf(prefs.getString(Players.TAG_CODE, null))
+        private set
+    val handle: String? get() = pseudo?.let { p -> playerTag?.let { "$p#$it" } ?: p }
+    var socialBusy by mutableStateOf(false)
+        private set
+    var socialMessage by mutableStateOf<String?>(null)
+    var friends by mutableStateOf<List<Player>?>(null)
+        private set
+    var searchResults by mutableStateOf<List<Player>?>(null)
+        private set
+    private var searchJob: kotlinx.coroutines.Job? = null
+
+    /** Choisit (ou change) le pseudo ; le serveur lui ajoute un code unique. */
+    fun choosePseudo(p: String, onDone: ((Boolean) -> Unit)? = null) {
+        val clean = p.trim()
+        if (!Players.valid(clean)) {
+            socialMessage = "Pseudo : 3 à 16 lettres ou chiffres (et _ - .)."
+            onDone?.invoke(false)
+            return
+        }
+        val changed = clean != pseudo
+        pseudo = clean
+        if (changed) playerTag = null
+        prefs.edit().putString(Players.PSEUDO, clean).apply { if (changed) remove(Players.TAG_CODE) }.putBoolean("player_dirty", true).apply()
+        syncPlayer(onDone)
+    }
+
+    /** Envoie pseudo et compagnon au serveur s'ils n'y sont pas encore (installation hors réseau, ancienne version). */
+    fun syncPlayer(onDone: ((Boolean) -> Unit)? = null) {
+        val p = pseudo ?: return
+        if (socialBusy || Strava.serverUrl.isBlank()) { onDone?.invoke(false); return }
+        if (playerTag != null && !prefs.getBoolean("player_dirty", false)) { onDone?.invoke(true); return }
+        socialBusy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { Players.save(app, p, species) }
+            socialBusy = false
+            val ok = r.value != null
+            if (ok) {
+                pseudo = r.value!!.pseudo
+                playerTag = r.value.tag
+                prefs.edit().putBoolean("player_dirty", false).apply()
+                socialMessage = null
+            } else {
+                socialMessage = r.error
+            }
+            onDone?.invoke(ok)
+        }
+    }
+
+    fun loadFriends() {
+        if (playerTag == null) return
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { Players.friends(app) }
+            r.value?.let { friends = it } ?: run { socialMessage = r.error }
+        }
+    }
+
+    /** Recherche par pseudo (2 caractères au moins), lancée 400 ms après la dernière frappe. */
+    fun searchPlayers(q: String) {
+        searchJob?.cancel()
+        val t = q.trim()
+        if (t.length < 2 || t.startsWith("#")) { searchResults = null; return }
+        searchJob = scope.launch {
+            kotlinx.coroutines.delay(400)
+            val r = withContext(Dispatchers.IO) { Players.search(app, t) }
+            if (r.value != null) { searchResults = r.value; socialMessage = null } else socialMessage = r.error
+        }
+    }
+
+    fun setFriend(p: Player, add: Boolean) {
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { Players.setFriend(app, p, add) }
+            if (r.value == null) { socialMessage = r.error; return@launch }
+            searchResults = searchResults?.map { if (it.handle == p.handle) it.copy(friend = add) else it }
+            friends = if (add) ((friends ?: emptyList()).filter { it.handle != p.handle } + p.copy(friend = true)).sortedBy { it.pseudo.lowercase() }
+            else friends?.filter { it.handle != p.handle }
+            socialMessage = if (add) "${p.handle} ajouté à tes amis." else "${p.handle} retiré de tes amis."
+        }
+    }
+
     // Codes promo et parrainage (validés par le serveur, compte = compte Strava).
     /** Parrainage du joueur (null tant que le serveur n'a pas répondu). */
     var referral by mutableStateOf<Referral?>(null)
@@ -448,7 +532,8 @@ class AppState(context: Context) {
     fun chooseSpecies(s: Species) {
         if (!ownsSpecies(s)) return
         species = s
-        prefs.edit().putString("species", s.id).apply()
+        prefs.edit().putString("species", s.id).putBoolean("player_dirty", true).apply()
+        if (playerTag != null) syncPlayer()
     }
 
     fun updateStrava(status: StravaStatus) {
@@ -484,7 +569,10 @@ class AppState(context: Context) {
         notificationsOn = true
         referral = null
         bonusMessage = null
-        prefs.edit().clear().apply()
+        // Le compte joueur (clé, pseudo#code) survit à « Recommencer ».
+        val key = prefs.getString(Players.KEY, null)
+        prefs.edit().clear().apply { if (key != null) putString(Players.KEY, key) }
+            .putString(Players.PSEUDO, pseudo).putString(Players.TAG_CODE, playerTag).apply()
     }
 
     /** Retour de l'autorisation Strava (kilomorph://kilomorph.app/strava?code=...). */

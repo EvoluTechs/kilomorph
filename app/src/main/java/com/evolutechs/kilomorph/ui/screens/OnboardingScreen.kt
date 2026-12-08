@@ -48,9 +48,10 @@ import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.CompanionStill
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
+import com.evolutechs.kilomorph.ui.components.PseudoField
 import com.evolutechs.kilomorph.ui.theme.Km
 
-/** Accueil en 2 étapes : choix du compagnon, puis connexion Strava (ou démo). */
+/** Accueil en 3 étapes : pseudo, choix du compagnon, puis connexion Strava (ou démo). */
 @Composable
 fun OnboardingScreen(state: AppState) {
     val ctx = LocalContext.current
@@ -71,10 +72,22 @@ fun OnboardingScreen(state: AppState) {
             style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize * 0.9f),
         )
 
-        if (state.onboardingStep == 0 || state.species == null) {
+        if (state.pseudo == null) {
             Spacer(Modifier.height(90.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Étape 1 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                Text("Étape 1 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                Text("Choisis ton pseudo", style = MaterialTheme.typography.headlineLarge)
+                Text(
+                    "C’est ton nom de joueur : tes amis te trouvent avec. Un code #XXXX est ajouté pour qu’il soit unique (ex. Yannick#7K2Q).",
+                    style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted),
+                )
+            }
+            PseudoField(state, "Continuer")
+        } else if (state.onboardingStep == 0 || state.species == null) {
+            Spacer(Modifier.height(60.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Bienvenue ${state.handle} !", style = MaterialTheme.typography.titleMedium.copy(color = Km.Lime))
+                Text("Étape 2 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("Choisis ton compagnon", style = MaterialTheme.typography.headlineLarge)
                 Text("Sa forme suit tes courses : distance, dénivelé et allure. Tu pourras en changer plus tard, et adopter d’autres compagnons dans la boutique.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
             }
@@ -109,7 +122,7 @@ fun OnboardingScreen(state: AppState) {
                 Companion3D(sp, 150.dp, mood = Expression.JOIE)
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Étape 2 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                Text("Étape 3 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("${sp.label} attend tes kilomètres", style = MaterialTheme.typography.headlineLarge)
                 Text(
                     "Relie ton compte Strava : chaque sortie terminée fait bouger ses jauges de forme (km, dénivelé, allure).",
