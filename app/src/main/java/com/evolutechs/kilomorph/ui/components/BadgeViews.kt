@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -134,10 +135,10 @@ fun BadgesGrid(stats: RunStats) {
 
 /** Résumé pour l'accueil : derniers badges obtenus et le prochain à viser. */
 @Composable
-fun BadgesSummary(stats: RunStats, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun BadgesSummary(stats: RunStats, onOpen: () -> Unit, modifier: Modifier = Modifier, color: Color = Km.Card) {
     val got = Badges.unlocked(stats)
     val next = Badges.all.filterNot { it.unlocked(stats) }.maxByOrNull { it.fraction(stats) }
-    KmCard(modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onOpen)) {
+    KmCard(modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onOpen), color = color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Badges · ${got.size} sur ${Badges.all.size}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text("Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))

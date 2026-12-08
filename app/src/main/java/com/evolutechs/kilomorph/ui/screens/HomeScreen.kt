@@ -26,8 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +84,15 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Pill(if (state.performanceMode) "Mode Performance" else "Mode Découverte", Km.Text)
             }
             // Le compagnon en vedette, debout sur son île comme sur un socle ; les jauges, discrètes, en haut à droite.
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Le tableau de bord remonte sur le bas de l'île : la vue du compagnon annonce une hauteur
+            // plus courte que celle qu'elle dessine, et les cartes translucides passent par-dessus.
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().layout { m, c ->
+                    val pl = m.measure(c)
+                    val cut = (pl.height * 0.2f).toInt()
+                    layout(pl.width, pl.height - cut) { pl.place(0, 0) }
+                },
+            ) {
                 val w = maxWidth
                 val h = minOf(w * 1.22f, 500.dp)
                 Box(Modifier.fillMaxWidth().height(h)) {
@@ -92,11 +100,6 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                         species, w, modifier = Modifier.align(Alignment.Center),
                         mood = moodFor(gauges), look = state.look, onTap = { talking = !talking },
                         height = h, hero = true,
-                    )
-                    // Le bas de l'île se fond dans le fond de l'écran (pas de coupure nette).
-                    Box(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Km.Bg))),
                     )
                     Column(
                         Modifier
@@ -149,7 +152,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
         }
 
         val spot = state.journey
-        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }) {
+        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }, color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BiomeVignette(spot.biome, Modifier.size(56.dp, 46.dp))
                 Column(Modifier.weight(1f)) {
@@ -173,10 +176,10 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
         }
 
-        BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth())
+        BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth(), color = Km.Glass)
 
         val act = state.lastActivity
-        KmCard(Modifier.fillMaxWidth()) {
+        KmCard(Modifier.fillMaxWidth(), color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A1D0E)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Strava, contentDescription = null, tint = Km.Strava, modifier = Modifier.size(20.dp))
@@ -192,7 +195,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
         }
 
-        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }) {
+        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }, color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Duel avec Malik · jusqu’à dimanche", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text("Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
@@ -217,7 +220,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
 
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Km.Card).padding(12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Km.Glass).padding(12.dp)) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize))
