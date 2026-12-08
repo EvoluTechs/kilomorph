@@ -36,4 +36,44 @@ expect "revoke" "$(post /revoke '{"token":"acc","athlete_id":42}')" 200
 expect "revoke auth" "$(last)" "\"auth\":\"Basic $(printf '123:s3cret' | base64)\""
 expect "athlète oublié" "$(php -r "echo (new PDO(\"sqlite:$tmp/db.sqlite\"))->query(\"select count(*) from kilomorph_athletes\")->fetchColumn();")" 0
 expect "config.php jamais servi (htaccess)" "$(grep -c 'config.php' kilomorph/.htaccess)" 1
+
+# --- Codes promo et parrainage ---
+q() { php -r "echo (new PDO(\"sqlite:$tmp/db.sqlite\"))->query(\"$1\")->fetchColumn();"; }
+expect "bonus sans jeton" "$(post /bonus '{}')" 401
+expect "bonus jeton refusé" "$(post /bonus '{"access_token":"faux"}')" 401
+expect "bonus" "$(post /bonus '{"access_token":"acc"}')" 200
+expect "bonus corps" "$(cat $tmp/out)" '"referrals":0,"referrals_max":20,"referred":false,"can_be_referred":true'
+code42=$(php -r 'echo json_decode(file_get_contents($argv[1]))->referral_code;' "$tmp/out")
+[[ "$code42" =~ ^KM[A-Z2-9]{6}$ ]] || fail "code de parrainage « $code42 »"
+expect "code stable" "$(post /bonus '{"access_token":"acc"}'; cat $tmp/out)" "\"referral_code\":\"$code42\""
+expect "session gardée (pas de 2e appel Strava)" "$(q 'select count(*) from kilomorph_sessions')" 1
+expect "promo d'accueil" "$(post /redeem '{"access_token":"acc","code":" bienvenue "}')" 200
+expect "promo montant" "$(cat $tmp/out)" '"amount":200'
+expect "promo 2e fois" "$(post /redeem '{"access_token":"acc","code":"BIENVENUE"}')" 409
+expect "promo inconnu" "$(post /redeem '{"access_token":"acc","code":"NIMPORTE"}')" 400
+php -r "\$d=new PDO(\"sqlite:$tmp/db.sqlite\"); \$d->exec(\"insert into kilomorph_promo_codes (code,reward,max_uses,uses,active,created_at) values ('UNSEUL',50,1,0,1,'2026-01-01 00:00:00'),('FINI',50,NULL,0,1,'2026-01-01 00:00:00'),('OFF',50,NULL,0,0,'2026-01-01 00:00:00')\"); \$d->exec(\"update kilomorph_promo_codes set expires_at='2020-01-01 00:00:00' where code='FINI'\");"
+expect "promo limité" "$(post /redeem '{"access_token":"amie","code":"unseul"}')" 200
+expect "promo épuisé" "$(post /redeem '{"access_token":"ami2","code":"UNSEUL"}')" 410
+expect "promo expiré" "$(post /redeem '{"access_token":"ami2","code":"FINI"}')" 400
+expect "promo désactivé" "$(post /redeem '{"access_token":"ami2","code":"OFF"}')" 400
+expect "propre code" "$(post /redeem "{\"access_token\":\"acc\",\"code\":\"$code42\"}")" 400
+expect "parrainage" "$(post /redeem "{\"access_token\":\"amie\",\"code\":\"${code42,,}\"}")" 200
+expect "parrainage montant" "$(cat $tmp/out)" '"kind":"referral","amount":300'
+code43=$(post /bonus '{"access_token":"amie"}' >/dev/null; php -r 'echo json_decode(file_get_contents($argv[1]))->referral_code;' "$tmp/out")
+expect "parrainage croisé refusé" "$(post /redeem "{\"access_token\":\"acc\",\"code\":\"$code43\"}"; cat $tmp/out)" mutual
+expect "un seul parrain" "$(post /redeem "{\"access_token\":\"amie\",\"code\":\"$code42\"}")" 409
+expect "parrain récompensé" "$(post /bonus '{"access_token":"acc"}'; cat $tmp/out)" '"referrals":1'
+expect "éclats du parrain" "$(cat $tmp/out)" '"rewards":[{"id":1,"amount":200,"reason":"Code promo BIENVENUE"},{"id":'
+php -r "\$d=new PDO(\"sqlite:$tmp/db.sqlite\"); \$d->exec(\"insert into kilomorph_athletes values (45,'2020-01-01 00:00:00','2020-01-01 00:00:00')\");"
+expect "parrain trop tard" "$(post /redeem "{\"access_token\":\"ancien\",\"code\":\"$code42\"}")" 400
+expect "trop tard corps" "$(cat $tmp/out)" too_late
+post /bonus '{"access_token":"acc"}' >/dev/null
+ids=$(php -r '$r=json_decode(file_get_contents($argv[1]))->rewards; echo json_encode(array_map(fn($x)=>$x->id,$r));' "$tmp/out")
+expect "claim" "$(post /claim "{\"access_token\":\"acc\",\"ids\":$ids}")" 200
+expect "plus rien en attente" "$(post /bonus '{"access_token":"acc"}'; cat $tmp/out)" '"rewards":[]'
+expect "claim d'un autre joueur sans effet" "$(post /claim '{"access_token":"amie","ids":[1]}'; q 'select count(*) from kilomorph_rewards where athlete_id=43 and claimed_at is null')" 2
+for i in $(seq 1 10); do post /redeem '{"access_token":"ami2","code":"FAUX'$i'"}' >/dev/null; done
+expect "trop d'essais" "$(post /redeem '{"access_token":"ami2","code":"BIENVENUE"}')" 429
+expect "bonus.php jamais servi (htaccess)" "$(grep -c 'bonus.php' kilomorph/.htaccess)" 1
+expect "tables préfixées" "$(q "select count(*) from sqlite_master where type='table' and name not like 'kilomorph_%' and name not like 'sqlite_%'")" 0
 echo "Serveur PHP : tous les tests passent"

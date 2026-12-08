@@ -22,20 +22,20 @@ Compter 15 minutes. Trois morceaux :
 
 ## 2. Installer le serveur sur l'hébergement OVH
 
-Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `.htaccess`, `config.example.php`).
+Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `bonus.php`, `.htaccess`, `config.example.php`).
 
 1. Avec le gestionnaire FTP d'OVH (ou FileZilla), créer un dossier `kilomorph` à la racine
-   du site (souvent `www/`), puis y envoyer les 3 fichiers.
+   du site (souvent `www/`), puis y envoyer les 4 fichiers.
    Le fichier `.htaccess` commence par un point : certains outils le masquent, l'envoyer quand même.
 2. Dans ce dossier sur le serveur, copier `config.example.php` en **`config.php`** et le remplir :
    - `STRAVA_CLIENT_ID` : le Client ID ;
    - `STRAVA_CLIENT_SECRET` : le Client Secret ;
-   - la base MySQL (facultatif) : `DB_HOST` (ex. `xxxxx.mysql.db`), `DB_NAME`, `DB_USER`,
-     `DB_PASSWORD`. Le serveur crée tout seul sa table `kilomorph_athletes` (identifiant Strava
-     et dates de connexion seulement, pour suivre la limite de 10 athlètes).
+   - la base MySQL (nécessaire pour les codes promo et le parrainage) : `DB_HOST`
+     (ex. `xxxxx.mysql.db`), `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Le serveur crée tout seul ses
+     tables `kilomorph_…` (voir `docs/CODES_PROMO.md`) ; aucune activité Strava n'y est gardée.
 3. Vérifier dans le navigateur : `https://<ton-site>/kilomorph/strava.php` doit afficher
    `{"ok":true,"service":"kilomorph-strava","configured":true,"db":true}`
-   (`db` vaut `false` si la base n'est pas remplie : ce n'est pas bloquant).
+   (`db` vaut `false` si la base n'est pas remplie : Strava marche, mais pas les codes promo).
    `https://<ton-site>/kilomorph/config.php` doit être **refusé** (erreur 403).
 4. Envoyer à Claude l'adresse `https://<ton-site>/kilomorph/strava.php`. Elle doit être en **https**.
 

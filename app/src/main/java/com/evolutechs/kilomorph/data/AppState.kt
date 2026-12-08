@@ -156,6 +156,70 @@ class AppState(context: Context) {
         prefs.edit().remove("eq_" + slot.name).apply()
     }
 
+    // Codes promo et parrainage (validés par le serveur, compte = compte Strava).
+    /** Parrainage du joueur (null tant que le serveur n'a pas répondu). */
+    var referral by mutableStateOf<Referral?>(null)
+        private set
+    var bonusBusy by mutableStateOf(false)
+        private set
+    /** Dernier message sur les codes : texte et succès. */
+    var bonusMessage by mutableStateOf<Pair<String, Boolean>?>(null)
+    private var bonusChecked = 0L
+    /** Codes utilisables : Strava relié et serveur Kilomorph connu. */
+    val bonusReady: Boolean get() = real && Strava.serverUrl.isNotBlank()
+    /** Code de parrainage gardé de la dernière réponse du serveur (affiché hors réseau). */
+    val savedReferralCode: String? get() = prefs.getString(Bonus.REFERRAL, null)
+
+    /**
+     * Récupère le parrainage et les éclats en attente (filleul arrivé, code validé…). À chaque
+     * retour dans l'app, au plus toutes les 10 minutes, ou à la demande.
+     */
+    fun refreshBonus(force: Boolean = false) {
+        if (!bonusReady || bonusBusy) return
+        if (!force && System.currentTimeMillis() - bonusChecked < 10 * 60_000) return
+        bonusChecked = System.currentTimeMillis()
+        bonusBusy = true
+        scope.launch {
+            val st = withContext(Dispatchers.IO) { Bonus.status(app) }
+            val added = withContext(Dispatchers.IO) { Bonus.collect(app, st.rewards) }
+            bonusBusy = false
+            st.referral?.let { referral = it }
+            shards = prefs.getInt("shards", Cosmetics.DEMO_SHARDS)
+            if (added > 0) {
+                val why = st.rewards.joinToString(" · ") { it.reason }
+                bonusMessage = "+$added éclats reçus ! ($why)" to true
+            } else if (force && st.error != null) {
+                bonusMessage = st.error to false
+            }
+        }
+    }
+
+    /** Valide un code promo ou le code d'un parrain, puis crédite les éclats. */
+    fun redeemCode(code: String) {
+        val c = code.trim()
+        if (c.isEmpty() || bonusBusy) return
+        if (!bonusReady) {
+            bonusMessage = "Relie ton compte Strava pour utiliser un code." to false
+            return
+        }
+        bonusBusy = true
+        bonusMessage = null
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { Bonus.redeem(app, c) }
+            if (!r.ok) {
+                bonusBusy = false
+                bonusMessage = r.message to false
+                return@launch
+            }
+            val st = withContext(Dispatchers.IO) { Bonus.status(app) }
+            withContext(Dispatchers.IO) { Bonus.collect(app, st.rewards) }
+            bonusBusy = false
+            st.referral?.let { referral = it }
+            shards = prefs.getInt("shards", Cosmetics.DEMO_SHARDS)
+            bonusMessage = r.message to true
+        }
+    }
+
     /** Notifications « nouvelle course » voulues (réglage du Profil). */
     var notificationsOn by mutableStateOf(prefs.getBoolean("notif_on", true))
         private set
@@ -335,6 +399,8 @@ class AppState(context: Context) {
         equipped = emptyMap()
         records = Records()
         notificationsOn = true
+        referral = null
+        bonusMessage = null
         prefs.edit().clear().apply()
     }
 
@@ -416,6 +482,7 @@ class AppState(context: Context) {
             updateStrava(StravaStatus.AUTHORIZED)
             stravaRuns = StravaStore.runs(prefs)
             announceBadges(initial = true)
+            refreshBonus(force = true)
             val n = r.added.size
             stravaMessage = when (n) {
                 0 -> "Strava est relié ! Ta prochaine sortie fera avancer ${species?.label ?: "ton compagnon"}."
@@ -453,7 +520,8 @@ class AppState(context: Context) {
             withContext(Dispatchers.IO) { StravaSync.disconnect(app) }
             stravaBusy = false
             stravaRuns = emptyList()
-            prefs.edit().remove("badges_known").apply()
+            referral = null
+            prefs.edit().remove("badges_known").remove(Bonus.REFERRAL).apply()
             updateStrava(StravaStatus.DEMO)
             stravaMessage = "Strava est débranché. Tu repasses en mode démo."
         }

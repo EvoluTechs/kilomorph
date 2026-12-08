@@ -212,6 +212,14 @@ object StravaSync {
         return p.getString(StravaStore.ACCESS, null)!!
     }
 
+    /** Jeton d'accès valide pour le serveur Kilomorph (codes, parrainage), null si Strava n'est pas relié. */
+    @WorkerThread
+    fun freshToken(ctx: Context): String? {
+        val p = prefs(ctx)
+        if (!StravaStore.connected(p) || Strava.serverUrl.isBlank()) return null
+        return try { accessToken(p) } catch (e: Lost) { null }
+    }
+
     /** Retour de l'autorisation : échange du code puis import des 30 derniers jours. */
     @WorkerThread
     fun connect(ctx: Context, code: String, scope: String?): Result {

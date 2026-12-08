@@ -44,6 +44,8 @@ import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
+import com.evolutechs.kilomorph.ui.components.PromoCodeCard
+import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.theme.Km
 
@@ -62,6 +64,9 @@ fun ProfileScreen(state: AppState) {
                 Text("Série de ${state.streakWeeks} semaine${if (state.streakWeeks > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall)
             }
         }
+
+        PromoCodeCard(state)
+        ReferralCard(state)
 
         RecordsCard(state)
 

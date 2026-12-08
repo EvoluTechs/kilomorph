@@ -44,6 +44,7 @@ import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
+import com.evolutechs.kilomorph.ui.components.PromoCodeCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.components.ShardBadge
 import com.evolutechs.kilomorph.ui.theme.Km
@@ -199,6 +200,8 @@ fun ShopScreen(state: AppState) {
             Text("Ligne du haut gratuite, ligne du bas avec le Passe", style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
         }
 
+        // Codes promo : les mêmes que dans le Profil, pour gagner des éclats sans quitter la boutique.
+        PromoCodeCard(state)
     }
 }
 

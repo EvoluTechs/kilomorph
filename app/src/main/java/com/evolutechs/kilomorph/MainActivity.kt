@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         if (state.real) {
             StravaSync.schedule(applicationContext)
             state.syncStrava()
+            state.refreshBonus()
         }
     }
 }

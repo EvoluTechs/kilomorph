@@ -10,6 +10,7 @@
  *   token   { code }                      -> jetons + athlète
  *   refresh { refresh_token }             -> nouveaux jetons
  *   revoke  { token, athlete_id? }        -> déconnexion
+ *   bonus, redeem, claim { access_token, ... } -> codes promo et parrainage (voir bonus.php)
  * GET .../strava.php répond { ok, configured, db } pour vérifier l'installation.
  */
 
@@ -23,6 +24,8 @@ foreach (['STRAVA_CLIENT_ID', 'STRAVA_CLIENT_SECRET', 'DB_HOST', 'DB_NAME', 'DB_
 if (!defined('STRAVA_BASE')) define('STRAVA_BASE', 'https://www.strava.com');
 if (!defined('DB_DSN')) define('DB_DSN', DB_HOST !== '' ? 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4' : '');
 const TABLE_ATHLETES = 'kilomorph_athletes';
+const KILOMORPH = true;
+require __DIR__ . '/bonus.php';
 
 function reply(array $body, int $status = 200): never
 {
@@ -73,6 +76,7 @@ function db(): ?PDO
             first_seen DATETIME NOT NULL,
             last_seen DATETIME NOT NULL
         )');
+        bonus_schema($pdo);
     } catch (Throwable $e) {
         error_log('kilomorph: base indisponible : ' . $e->getMessage());
         $pdo = null;
@@ -160,6 +164,10 @@ switch ($route) {
         ]);
         forget((int)($input['athlete_id'] ?? 0));
         reply(['ok' => $status === 200], $status === 200 ? 200 : 502);
+    case 'bonus':
+    case 'redeem':
+    case 'claim':
+        bonus_route($route, $input);
     default:
         reply(['error' => 'not_found'], 404);
 }

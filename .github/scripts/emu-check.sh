@@ -88,6 +88,18 @@ adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_accueil_b.png
 adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 4; sleep 6
 adb exec-out screencap -p > $OUT/strava_profil.png
+# Code promo : saisie de BIENVENUE dans le champ (trouvé par uiautomator), validation au clavier.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+adb shell cat /sdcard/ui.xml > $OUT/strava_profil_ui.xml || true
+xy=$(python3 -c "import re,sys; t=open(sys.argv[1]).read(); m=re.search(r'class=\"android.widget.EditText\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', t); print((int(m[1])+int(m[3]))//2, (int(m[2])+int(m[4]))//2) if m else print('')" $OUT/strava_profil_ui.xml)
+echo "champ code : $xy"
+if [ -n "$xy" ]; then
+  adb shell input tap $xy; sleep 1
+  adb shell input text bienvenue; sleep 1
+  adb exec-out screencap -p > $OUT/strava_code_saisi.png
+  adb shell input keyevent 66; sleep 5
+  adb exec-out screencap -p > $OUT/strava_code_valide.png
+fi
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_b.png
 adb shell input swipe 540 1700 540 600 500; sleep 3

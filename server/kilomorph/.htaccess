@@ -7,3 +7,6 @@
 </Files>
 Options -Indexes
 AcceptPathInfo On
+<Files "bonus.php">
+  Require all denied
+</Files>

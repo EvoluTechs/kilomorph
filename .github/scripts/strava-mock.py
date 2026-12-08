@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Faux serveur Kilomorph + faux Strava pour l'émulateur (10.0.2.2:8765).
 
-Routes : /token, /refresh, /revoke (serveur Kilomorph) et /api/v3/athlete/activities (Strava).
+Routes : /token, /refresh, /revoke, /bonus, /redeem, /claim (serveur Kilomorph) et /api/v3/athlete/activities (Strava).
 Après la première lecture des activités, une nouvelle course apparaît (test de la notification).
 Journal des requêtes dans le fichier passé en argument.
 """
@@ -31,6 +31,9 @@ ACTS = [
 ]
 NEW = act(7, "Fractionné du soir", "Run", 8.4, 60, 300, 3600)
 reads = 0
+# Codes promo et parrainage : un filleul arrivé (300 éclats en attente), code promo BIENVENUE.
+pending = [{"id": 7, "amount": 300, "reason": "Un ami a rejoint Kilomorph avec ton code"}]
+used = set()
 
 
 class H(BaseHTTPRequestHandler):
@@ -53,6 +56,25 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, {"access_token": "acc-%d" % time.time(), "refresh_token": "ref", "expires_at": now + 6 * 3600,
                                     "scope": "read,activity:read_all", "athlete": {"id": 42, "firstname": "Yannick"}})
         if route == "revoke":
+            return self.reply(200, {"ok": True})
+        global pending
+        data = json.loads(body or "{}")
+        if route == "bonus":
+            return self.reply(200, {"referral_code": "KM7F3K2Q", "referrals": 1, "referrals_max": 20, "referred": False,
+                                    "can_be_referred": True, "referral_days": 30, "reward_referee": 300,
+                                    "reward_referrer": 300, "rewards": pending})
+        if route == "redeem":
+            code = "".join(ch for ch in data.get("code", "").upper() if ch.isalnum())
+            if code != "BIENVENUE":
+                return self.reply(400, {"error": "unknown_code", "message": "Ce code n’existe pas."})
+            if code in used:
+                return self.reply(409, {"error": "already_used", "message": "Tu as déjà utilisé ce code."})
+            used.add(code)
+            pending = pending + [{"id": 8, "amount": 200, "reason": "Code promo BIENVENUE"}]
+            return self.reply(200, {"ok": True, "kind": "promo", "amount": 200, "message": "Code accepté : +200 éclats !"})
+        if route == "claim":
+            ids = set(data.get("ids", []))
+            pending = [r for r in pending if r["id"] not in ids]
             return self.reply(200, {"ok": True})
         self.reply(404, {"error": "not_found"})
 
