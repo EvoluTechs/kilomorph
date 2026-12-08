@@ -283,7 +283,7 @@ private fun RecentRunsCard(state: AppState) {
                     }
                     r.stravaId?.let { id ->
                         Text(
-                            "Voir sur Strava",
+                            "View on Strava",
                             style = MaterialTheme.typography.labelMedium.copy(color = Km.Strava, fontWeight = FontWeight.Bold),
                             modifier = Modifier.padding(top = 2.dp).clickable(role = Role.Button) {
                                 ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.strava.com/activities/$id")))
