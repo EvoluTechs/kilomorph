@@ -4,7 +4,7 @@ package com.evolutechs.kilomorph.data
 data class RecapLine(val title: String, val detail: String, val up: Boolean)
 
 /** Ce qu'une course a changé : niveau, jauges, défis. Les badges sont gérés à part. */
-class RunRecap(run: WalkRun, perf: Boolean) {
+class RunRecap(run: WalkRun, @Suppress("UNUSED_PARAMETER") perf: Boolean) {
     val kmAfter = run.kmBefore + run.km
     val levelBefore = Progression.levelForKm(run.kmBefore)
     val levelAfter = Progression.levelForKm(kmAfter)
@@ -17,45 +17,21 @@ class RunRecap(run: WalkRun, perf: Boolean) {
     val challenges: List<RecapLine>
 
     init {
-        val wb = run.weekBefore
-        val wa = run.weekBefore + run.km
+        // Défis : réussis grâce à cette course, sinon ceux qui ont avancé (3 lignes au plus).
+        val before = run.challengesBefore.associateBy { it.key }
         val lines = mutableListOf<RecapLine>()
-        // Ligue : changement de place.
-        val rb = Demo.leagueRank(wb)
-        val ra = Demo.leagueRank(wa)
-        fun place(r: Int) = if (r == 1) "1re" else "${r}e"
-        val passed = Demo.league.filter { it.second > wb && it.second <= wa }.map { it.first }
-        lines += if (ra < rb) {
-            RecapLine(
-                "Ligue ${Demo.LEAGUE_NAME} : ${place(rb)} → ${place(ra)} place",
-                "Tu passes devant ${passed.joinToString(" et ")}." + if (ra == 1) " Tu mènes la ligue !" else "",
-                true,
-            )
-        } else {
-            val ahead = Demo.league.filter { it.second > wa }.minByOrNull { it.second }
-            RecapLine(
-                "Ligue ${Demo.LEAGUE_NAME} : ${place(ra)} place",
-                ahead?.let { "Encore ${Fmt.km(it.second - wa)} pour passer devant ${it.first}." } ?: "Tu restes en tête.",
-                false,
-            )
+        for (c in run.challengesAfter) {
+            val b = before[c.key]
+            when {
+                c.done && b?.done != true ->
+                    lines += RecapLine("Défi réussi : ${c.title}", "+${c.shards} éclats à récupérer dans l’onglet Défis.", true)
+                b != null && c.pct > b.pct && !c.done ->
+                    lines += RecapLine("${c.kind} : ${c.title}", "${b.pct} % → ${c.pct} % · ${c.meta}", true)
+            }
         }
-        // Défi de la semaine (30 km en mode Performance, sinon 2 sorties).
-        if (perf) {
-            val pb = (wb / 30.0 * 100).toInt().coerceAtMost(100)
-            val pa = (wa / 30.0 * 100).toInt().coerceAtMost(100)
-            lines += if (pb < 100 && pa >= 100) RecapLine("Défi de la semaine réussi : 30 km", "+60 éclats gagnés.", true)
-            else RecapLine("Défi de la semaine : $pb % → $pa %", "${Fmt.km(wa)} sur 30.", pa > pb)
-        } else {
-            lines += RecapLine("Défi de la semaine réussi : 2 sorties", "+60 éclats gagnés.", true)
+        if (lines.isEmpty()) {
+            run.challengesAfter.firstOrNull { !it.done }?.let { lines += RecapLine("${it.kind} : ${it.title}", it.meta, false) }
         }
-        // Duel contre Malik.
-        lines += if (wb <= Demo.MALIK_KM && wa > Demo.MALIK_KM) {
-            RecapLine("Duel : tu passes devant Malik", "Toi ${Fmt.km(wa)} · Malik ${Fmt.km(Demo.MALIK_KM)}.", true)
-        } else if (wa > Demo.MALIK_KM) {
-            RecapLine("Duel contre Malik : tu creuses l’écart", "${Fmt.km(wa - Demo.MALIK_KM)} d’avance.", true)
-        } else {
-            RecapLine("Duel contre Malik", "Encore ${Fmt.km(Demo.MALIK_KM - wa)} pour passer devant.", false)
-        }
-        challenges = lines
+        challenges = lines.sortedByDescending { it.title.startsWith("Défi réussi") }.take(4)
     }
 }

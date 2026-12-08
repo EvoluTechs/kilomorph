@@ -26,19 +26,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
-import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.ProgressBar
+import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.components.shadowed
 import com.evolutechs.kilomorph.ui.theme.Km
 
 @Composable
 fun ChallengesScreen(state: AppState, goTo: (Int) -> Unit) {
-    var tab by remember { mutableIntStateOf(1) }
-    val ctx = LocalContext.current
+    var tab by remember { mutableIntStateOf(0) }
     val perf = state.performanceMode
     val labels = listOf("Solo", "Amis", "Saison")
     val kindColors = listOf(Km.Blue, Km.Orange, Km.Lime)
@@ -67,31 +66,75 @@ fun ChallengesScreen(state: AppState, goTo: (Int) -> Unit) {
             }
         }
         Text(
-            if (perf) "Performance : ligues par division de km hebdo, défis d’allure, records personnels."
+            if (perf) "Performance : objectifs en km, D+ et allure."
             else "Découverte : objectifs doux, en nombre de sorties, pour prendre l’habitude.",
             style = MaterialTheme.typography.bodyMedium.merge(shadowed),
         )
-        Demo.challenges(tab, perf, state.weekKm).forEach { c ->
-            KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.kind, style = MaterialTheme.typography.labelMedium.copy(color = kindColors[tab]))
-                        Text(c.title, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(
-                        c.reward,
-                        style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime),
-                        modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(Km.LimeDark).padding(horizontal = 9.dp, vertical = 5.dp),
-                    )
+        if (tab == 1) FriendsTab(state) else ChallengeList(state, tab, kindColors[tab], goTo)
+    }
+}
+
+/** Défis calculés d'un onglet (Solo ou Saison), avec le bouton pour récupérer les éclats. */
+@Composable
+private fun ChallengeList(state: AppState, tab: Int, color: Color, goTo: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    val list = state.challenges(tab)
+    val ready = list.count { it.done && !it.claimed }
+    if (!state.real) {
+        Text(
+            "Mode démo : les défis comptent 3 sorties d’exemple et tes courses simulées. Relie Strava dans le Profil pour tes vraies sorties.",
+            style = MaterialTheme.typography.bodySmall.merge(shadowed),
+        )
+    }
+    if (ready > 0) {
+        Text(
+            "$ready défi${if (ready > 1) "s" else ""} réussi${if (ready > 1) "s" else ""} : récupère tes éclats !",
+            style = MaterialTheme.typography.titleSmall.merge(shadowed).copy(color = Km.Lime),
+        )
+    }
+    list.forEach { c ->
+        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(c.kind, style = MaterialTheme.typography.labelMedium.copy(color = color))
+                    Text(c.title, style = MaterialTheme.typography.titleMedium)
                 }
-                ProgressBar(c.pct / 100f, c.title)
-                Text(c.meta, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (c.claimed) "Récupéré" else c.reward,
+                    style = MaterialTheme.typography.labelMedium.copy(color = if (c.claimed) Km.Muted else Km.Lime),
+                    modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(Km.LimeDark).padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+            }
+            ProgressBar(c.pct / 100f, c.title)
+            Text(c.meta, style = MaterialTheme.typography.bodySmall)
+            when {
+                c.done && !c.claimed -> PrimaryButton("Récupérer ${c.reward}") {
+                    if (state.claimChallenge(c)) Toast.makeText(ctx, "${c.reward} ajoutés !", Toast.LENGTH_SHORT).show()
+                }
+                c.done -> Text("Défi réussi ✓", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
             }
         }
-        val cta = listOf("Choisir un objectif", "Défier un ami", "Voir le Passe de saison")[tab]
-        PrimaryButton(cta) {
-            if (tab == 2) goTo(3)
-            else Toast.makeText(ctx, "Bientôt disponible : il faut d’abord le serveur Kilomorph.", Toast.LENGTH_SHORT).show()
-        }
     }
+    if (tab == 2) PrimaryButton("Voir le Passe de saison") { goTo(3) }
+    Text(
+        "Les défis se mettent à jour à chaque sortie Strava (course, trail ; marche et rando comptent pour moitié, jamais les saisies manuelles).",
+        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+    )
+}
+
+/**
+ * Amis : Strava interdit de montrer les sorties d'un athlète à un autre, donc pas de duel en km
+ * pour l'instant. On invite ses amis avec le parrainage.
+ */
+@Composable
+private fun FriendsTab(state: AppState) {
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Text("Courir avec tes amis", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Invite tes amis avec ton code de parrainage : vous gagnez chacun des éclats. " +
+                "Les duels et ligues entre amis arrivent dans une prochaine version.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    ReferralCard(state)
 }

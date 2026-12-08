@@ -24,9 +24,25 @@ data class WalkRun(
     val km: Double, val xp: Int, val kmBefore: Double, val weekBefore: Double,
     val run: RunMetrics? = null, val previous: RunMetrics? = null,
     val gaugesBefore: Gauges = Gauges.FULL, val gaugesAfter: Gauges = Gauges.FULL,
+    /** Défis (Solo et Saison) avant et après la course, pour le récapitulatif. */
+    val challengesBefore: List<Challenge> = emptyList(), val challengesAfter: List<Challenge> = emptyList(),
 )
 
 const val DEMO_RUN_KM = 10.0
+
+/** Une ligne du récap des sorties (Profil). [stravaId] permet le lien « Voir sur Strava ». */
+data class RecentRun(
+    val title: String,
+    val whenLabel: String,
+    val km: Double,
+    val elevation: Int?,
+    val paceSec: Int?,
+    val xp: Int,
+    /** Marche ou rando : comptée à moitié. */
+    val half: Boolean,
+    val stravaId: Long? = null,
+    val manual: Boolean = false,
+)
 
 /** Ouvre la carte du Grand Voyage au lancement (vérifications sur émulateur). */
 const val EXTRA_JOURNEY = "kilomorph.journey"
@@ -83,6 +99,8 @@ class AppState(context: Context) {
     /** Courses simulées par le bouton du mode démo (km, D+, allure). */
     var demoRuns by mutableStateOf(loadDemoRuns())
         private set
+    /** Date (epoch) de chaque course simulée, dans l'ordre de demoRuns. */
+    private var demoTimes: List<Long> = prefs.getString("demo_times", "")!!.split(',').mapNotNull { it.toLongOrNull() }
     val demoExtraKm: Double get() = demoRuns.sumOf { it.km }
 
     // Cosmétiques : éclats (mode démo), objets achetés, objets portés par emplacement.
@@ -271,7 +289,61 @@ class AppState(context: Context) {
     /** Carte du Grand Voyage ouverte. */
     var journeyOpen by mutableStateOf(false)
     val weekKm: Double
-        get() = if (real) Weeks.mondayEpoch().let { m -> stravaRuns.filter { it.start >= m }.sumOf { it.gameKm } } else Demo.weekKm + demoExtraKm
+        get() = Weeks.mondayEpoch().let { m -> outings.filter { it.start >= m }.sumOf { it.km } }
+
+    /**
+     * Sorties comptées pour les défis : vraies sorties Strava, ou en mode démo 3 sorties d'exemple
+     * plus les courses simulées (datées de leur simulation).
+     */
+    val outings: List<Outing>
+        get() = if (real) {
+            stravaRuns.filter { it.counted }.map { Outing(it.start, it.gameKm, it.elevation, it.movingSec, it.running) }
+        } else {
+            val now = System.currentTimeMillis() / 1000
+            Demo.baseOutings(now) + demoRuns.mapIndexed { i, r ->
+                val t = demoTimes.getOrNull(i) ?: now
+                Outing(t, r.km, r.elevation, (r.paceSec * r.km).toInt(), true)
+            }
+        }
+
+
+    /** Défis dont les éclats ont été récupérés (clé id:période). */
+    var claimedChallenges by mutableStateOf(prefs.getStringSet("challenges_claimed", emptySet())!!.toSet())
+        private set
+
+    fun challenges(tab: Int): List<Challenge> = Challenges.list(tab, performanceMode, outings, claimedChallenges)
+
+    /** Récupère les éclats d'un défi réussi, une seule fois par période. */
+    fun claimChallenge(c: Challenge): Boolean {
+        if (!c.done || c.key.isEmpty() || c.key in claimedChallenges) return false
+        claimedChallenges = claimedChallenges + c.key
+        shards += c.shards
+        prefs.edit().putInt("shards", shards).putStringSet("challenges_claimed", claimedChallenges).apply()
+        return true
+    }
+
+    /** Défis réussis dont les éclats attendent d'être récupérés. */
+    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed }
+    /**
+     * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
+     * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.
+     */
+    val recentRuns: List<RecentRun>
+        get() {
+            if (real) {
+                val names = StravaStore.names(prefs)
+                return stravaRuns.takeLast(30).reversed().map { r ->
+                    RecentRun(
+                        names[r.id]?.takeIf { it.isNotBlank() } ?: if (r.running) "Course" else "Marche",
+                        Weeks.whenLabel(r.start), r.km, r.elevation, if (r.running) r.metrics.paceSec else null,
+                        r.xp, !r.running, r.id,
+                    )
+                }
+            }
+            return demoRuns.reversed().map { RecentRun("Course de démo", "démo", it.km, it.elevation, it.paceSec, Activity("", it.km, "Run", "").xp, false) } +
+                Demo.recent.map { RecentRun(it.title, it.whenLabel, it.km, null, null, it.xp, it.sport != "Run", manual = it.manual) }
+        }
+
     /** Semaines d'affilée avec au moins une sortie. */
     val streakWeeks: Int
         get() = if (real) Weeks.streak(stravaRuns.filter { it.counted }.map { it.start }) else Demo.streakWeeks
@@ -333,12 +405,14 @@ class AppState(context: Context) {
         val sp = species ?: return
         val run = demoMetrics(demoRuns.size)
         val had = Badges.unlocked(stats).map { it.id }.toSet()
+        demoTimes = demoTimes.take(demoRuns.size) + System.currentTimeMillis() / 1000
         demoRuns = demoRuns + run
         records = records.with(run).also { saveRecords(it) }
         val fresh = Badges.unlocked(stats).filter { it.id !in had }
         newBadges = fresh
         prefs.edit()
             .putString("demo_runs3", demoRuns.joinToString(",") { it.encode() })
+            .putString("demo_times", demoTimes.joinToString(","))
             .putString("new_badges", fresh.joinToString(",") { it.id })
             .apply()
         val xp = Activity("", run.km, "Run", "").xp
@@ -351,11 +425,18 @@ class AppState(context: Context) {
         val last = runs.lastOrNull()
         val before = (totalKm - km).coerceAtLeast(0.0)
         val weekBefore = (weekKm - km).coerceAtLeast(0.0)
-        if (last == null || kotlin.math.abs(last.km - km) > 0.05) return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges)
+        // Défis avant et après : sans la sortie la plus récente, puis avec.
+        val all = outings.sortedBy { it.start }
+        val cAfter = Challenges.all(performanceMode, all, claimedChallenges)
+        val cBefore = Challenges.all(performanceMode, all.dropLast(1), claimedChallenges)
+        if (last == null || kotlin.math.abs(last.km - km) > 0.05) {
+            return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges, challengesBefore = cBefore, challengesAfter = cAfter)
+        }
         val hist = GaugeRules.history(runs)
         return WalkRun(
             km, xp, before, weekBefore, run = last, previous = runs.getOrNull(runs.size - 2),
             gaugesBefore = hist.getOrNull(hist.size - 2) ?: Gauges.FULL, gaugesAfter = hist.last(),
+            challengesBefore = cBefore, challengesAfter = cAfter,
         )
     }
 
@@ -391,6 +472,8 @@ class AppState(context: Context) {
         strava = StravaStatus.NONE
         onboardingStep = 0
         demoRuns = emptyList()
+        demoTimes = emptyList()
+        claimedChallenges = emptySet()
         walk = null
         newBadges = emptyList()
         shards = Cosmetics.DEMO_SHARDS

@@ -226,16 +226,16 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
         }
 
-        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }, color = Km.Glass) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Duel avec Malik · jusqu’à dimanche", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text("Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val share = (state.weekKm / (state.weekKm + Demo.MALIK_KM)).toFloat()
-                Text("Toi ${Fmt.km(state.weekKm)}", style = MaterialTheme.typography.labelMedium)
-                ProgressBar(share, "Duel : ${(share * 100).toInt()} % pour toi", Modifier.weight(1f), track = Km.Line2)
-                Text("${Fmt.km(Demo.MALIK_KM)} Malik", style = MaterialTheme.typography.bodySmall)
+        // Défi de la semaine (calculé sur les sorties), ouvre l'onglet Défis.
+        state.challenges(0).firstOrNull { it.kind == "Hebdo" }?.let { c ->
+            KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }, color = Km.Glass) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Défi de la semaine · ${c.title}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    val ready = state.challengesToClaim
+                    Text(if (ready > 0) "$ready à récupérer" else "Voir", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+                }
+                ProgressBar(c.pct / 100f, c.title, track = Km.Line2)
+                Text(c.meta, style = MaterialTheme.typography.bodySmall)
             }
         }
         DemoRunButton(state, Modifier.fillMaxWidth())

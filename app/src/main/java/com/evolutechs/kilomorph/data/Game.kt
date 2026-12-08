@@ -103,6 +103,12 @@ data class Challenge(
     val reward: String,
     val pct: Int,
     val meta: String,
+    /** Défis calculés (Challenges.kt) : identifiant, clé de période, éclats, réussi, récupéré. */
+    val id: String = "",
+    val key: String = "",
+    val shards: Int = 0,
+    val done: Boolean = false,
+    val claimed: Boolean = false,
 )
 
 /** Données de démonstration, utilisées tant que Strava n'est pas relié. */
@@ -119,6 +125,13 @@ object Demo {
         Activity("Footing du jeudi", 6.0, "Run", "jeudi"),
         Activity("Rando au lac", 9.2, "Hike", "mardi"),
         Activity("Tapis saisi à la main", 5.0, "Run", "lundi", manual = true),
+    )
+
+    /** Sorties d'exemple du mode démo pour les défis : aujourd'hui, hier, avant-hier. */
+    fun baseOutings(now: Long): List<Outing> = listOf(
+        Outing(now - 2 * 86_400 - 3_600, 9.2 * 0.5, 410, 9_900, false),
+        Outing(now - 86_400 - 3_600, 6.0, 40, 2_010, true),
+        Outing(now - 7_200, 8.2, 60, 2_700, true),
     )
 
     /** Historique de démo (courses passées) pour les badges. */

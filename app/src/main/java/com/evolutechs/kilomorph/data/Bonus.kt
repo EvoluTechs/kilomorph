@@ -41,7 +41,7 @@ object Bonus {
 
     private fun call(ctx: Context, route: String, body: JSONObject = JSONObject()): Http {
         val token = StravaSync.freshToken(ctx) ?: throw IllegalStateException("strava")
-        val c = URL(Strava.serverUrl + "/" + route).openConnection() as HttpURLConnection
+        val c = URL(StravaSync.server(route)).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 20_000

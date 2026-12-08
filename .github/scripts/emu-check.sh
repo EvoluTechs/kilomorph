@@ -72,10 +72,13 @@ home coureuse_trail "$(eq hat_helice ile_aurore emote_danse)"
 fi
 # Strava : connexion (retour d'autorisation simulé), import des 30 derniers jours, puis nouvelle
 # course trouvée par la vérification de fond, avec sa notification. Faux Strava sur l'hôte (10.0.2.2).
+# Vrai serveur OVH : codes promo déployés ? (jeton bidon : 401 strava_token si bonus.php est là, 404 sinon)
+{ curl -s -m 20 https://evolutechs.fr/kilomorph/strava.php; echo; curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{"access_token":"test"}' 'https://evolutechs.fr/kilomorph/strava.php?r=bonus'; echo; } > $OUT/serveur-ovh.txt 2>&1 || true
+cat $OUT/serveur-ovh.txt
 python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
 MOCK=$!
 sleep 2
-prefs coureuse_route "<string name=\\\"debug_server\\\">http://10.0.2.2:8765</string><string name=\\\"debug_strava_api\\\">http://10.0.2.2:8765/api/v3</string>"
+prefs coureuse_route "<string name=\\\"debug_server\\\">http://10.0.2.2:8765/strava.php</string><string name=\\\"debug_strava_api\\\">http://10.0.2.2:8765/api/v3</string>"
 adb logcat -c
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
@@ -104,6 +107,10 @@ adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_b.png
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_c.png
+adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 1; sleep 6
+adb exec-out screencap -p > $OUT/strava_defis.png
+adb shell input swipe 540 1700 540 600 500; sleep 3
+adb exec-out screencap -p > $OUT/strava_defis_b.png
 adb shell cmd jobscheduler run -f $PKG 4201; sleep 12
 adb shell cmd statusbar expand-notifications; sleep 3
 adb exec-out screencap -p > $OUT/strava_notification.png
