@@ -57,6 +57,12 @@ prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -2
 # Continuité : la course suivante (+10 km) repart de l'arrivée de la précédente ; puis une course courte.
 prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -190)"; run suite 10.0 1000
 prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -187)"; run court 3.0 300
+# Décors des autres biomes (km au total ≈ 236 + décalage).
+prefs taureau "" ; run lacs 10.0 1000
+prefs taureau "$(off 1100)"; run canyon 10.0 1000
+prefs taureau "$(off 3300)"; run toundra 10.0 1000
+prefs taureau "$(off 4900)"; run feu 10.0 1000
+prefs taureau "$(off 7000)"; run cimes 10.0 1000
 # Version alpha (R8, signée autrement, non débogable) : installation propre, l'app démarre.
 REL=app/build/outputs/apk/release/app-release.apk
 if [ -f $REL ]; then
