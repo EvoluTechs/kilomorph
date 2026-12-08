@@ -117,12 +117,16 @@ print(hit if 'hit' in dir() else "")
 PY
 }
 tap() { ui; local xy; xy=$(at "$1"); echo "tap $1 : $xy"; [ -n "$xy" ] && adb shell input tap $xy; }
-# Code promo : saisie de BIENVENUE dans le dernier champ du Profil (le 1er est le pseudo).
+# Code promo : on remonte le champ code promo à l'écran, saisie de BIENVENUE (dernier champ visible).
+adb shell input swipe 540 1600 540 1000 400; sleep 2
 tap EDITLAST; sleep 1
 adb shell input text bienvenue; sleep 1
 adb exec-out screencap -p > $OUT/strava_code_saisi.png
 adb shell input keyevent 66; sleep 5
+adb shell input keyevent 4; sleep 1
 adb exec-out screencap -p > $OUT/strava_code_valide.png
+# Revue Strava : « Mes dernières sorties » (View on Strava, Powered by Strava).
+for i in 1 2 3 4; do adb shell input swipe 540 1800 540 700 500; sleep 2; adb exec-out screencap -p > $OUT/revue_profil_$i.png; done
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_b.png
 adb shell input swipe 540 1700 540 600 500; sleep 3
