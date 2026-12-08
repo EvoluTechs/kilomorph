@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import com.evolutechs.kilomorph.data.RunNotifier
 import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Sounds
 import com.evolutechs.kilomorph.data.StravaSync
 import com.evolutechs.kilomorph.ui.KilomorphApp
 import com.evolutechs.kilomorph.ui.theme.KilomorphTheme
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(0xFF0B161C.toInt()),
         )
         state = AppState(applicationContext)
+        Sounds.init(applicationContext)
         state.handleIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(this) && state.firstNotificationAsk()) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -42,8 +44,14 @@ class MainActivity : ComponentActivity() {
         state.handleIntent(intent)
     }
 
+    override fun onPause() {
+        super.onPause()
+        Sounds.setForeground(false)
+    }
+
     override fun onResume() {
         super.onResume()
+        Sounds.setForeground(true)
         // Ce que la vérification de fond a trouvé, puis une vérification si la dernière date un peu.
         state.reload()
         if (state.real) {

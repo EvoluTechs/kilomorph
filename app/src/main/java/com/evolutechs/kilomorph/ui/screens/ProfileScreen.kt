@@ -70,6 +70,7 @@ fun ProfileScreen(state: AppState) {
         }
 
         NotificationsCard(state)
+        SoundCard()
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Connexion Strava", style = MaterialTheme.typography.titleMedium)
@@ -199,6 +200,28 @@ private fun NotificationsCard(state: AppState) {
                         else -> state.setNotifications(true)
                     }
                 },
+                colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
+            )
+        }
+    }
+}
+
+/** Musique d'accueil, ambiance des biomes et bruit de pas : un seul interrupteur. */
+@Composable
+private fun SoundCard() {
+    var on by remember { mutableStateOf(com.evolutechs.kilomorph.data.Sounds.enabled) }
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Musique et sons", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (on) "Musique d’accueil, sons de la nature et bruit de pas pendant la balade." else "Coupés.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(
+                checked = on,
+                onCheckedChange = { on = it; com.evolutechs.kilomorph.data.Sounds.setEnabled(it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
             )
         }

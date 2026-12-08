@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -171,6 +172,13 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
         }
     }
     val done = p >= 1f
+    // Sons : ambiance du biome pendant toute la balade, bruit de pas tant que le compagnon avance.
+    DisposableEffect(run) {
+        com.evolutechs.kilomorph.data.Sounds.enterWalk(biome.id, species.id)
+        onDispose { com.evolutechs.kilomorph.data.Sounds.leaveWalk() }
+    }
+    val moving = p > 0.002f && p < 1f
+    LaunchedEffect(moving) { com.evolutechs.kilomorph.data.Sounds.setWalking(moving) }
     val view = LocalView.current
     val confetti = rememberConfetti(replay)
     var banner by remember(replay) { mutableStateOf<Pair<String, String>?>(null) }
