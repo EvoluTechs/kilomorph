@@ -8,12 +8,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Apparence choisie dans la boutique : chapeau, aura au sol, thème de l'île, célébration.
+ * Apparence choisie dans la boutique : chapeau, thème de l'île, célébration.
  * Les valeurs sont les identifiants des cosmétiques (voir data/Cosmetics.kt) ; null = aucun.
  */
 data class Look(
     val hat: String? = null,
-    val aura: String? = null,
     val island: String? = null,
     val emote: String? = null,
 )
@@ -24,6 +23,10 @@ data class HatAnchor(val x: Float, val y: Float, val z: Float, val size: Float)
 object Accessories {
     /** Haut de la tête de chaque compagnon, relevé sur les modèles (tools/glb-import). */
     private val anchors = mapOf(
+        "coureuse_route" to HatAnchor(-0.02f, 0.955f, 0f, 0.17f),
+        "coureuse_trail" to HatAnchor(-0.02f, 0.955f, 0f, 0.17f),
+        "coureur_route" to HatAnchor(-0.01f, 0.955f, 0f, 0.15f),
+        "coureur_trail" to HatAnchor(-0.01f, 0.955f, 0f, 0.15f),
         "citrouille" to HatAnchor(-0.06f, 0.98f, 0f, 0.42f),
         "raton" to HatAnchor(0.02f, 0.79f, 0f, 0.30f),
         "squelette" to HatAnchor(-0.04f, 1.12f, 0f, 0.42f),
@@ -38,28 +41,6 @@ object Accessories {
 
     fun anchor(speciesId: String): HatAnchor = anchors[speciesId] ?: HatAnchor(0f, 1f, 0f, 0.35f)
 
-    /** Couleur (r, g, b) et intensité d'une aura ; l'arc-en-ciel change de teinte avec le temps. */
-    fun aura(id: String?, t: Float): FloatArray? {
-        val c = when (id) {
-            "aura_braise" -> floatArrayOf(1f, 0.45f, 0.1f)
-            "aura_givre" -> floatArrayOf(0.45f, 0.85f, 1f)
-            "aura_foret" -> floatArrayOf(0.35f, 1f, 0.4f)
-            "aura_royale" -> floatArrayOf(1f, 0.82f, 0.2f)
-            "aura_neon" -> floatArrayOf(1f, 0.2f, 0.85f)
-            "aura_ombre" -> floatArrayOf(0.45f, 0.2f, 0.9f)
-            "aura_arcenciel" -> hue(t * 0.25f)
-            else -> return null
-        }
-        val a = 0.42f + 0.12f * sin(t * 2.6f)
-        return floatArrayOf(c[0] * a, c[1] * a, c[2] * a, a)
-    }
-
-    private fun hue(h: Float): FloatArray {
-        val x = (h - kotlin.math.floor(h)) * 6f
-        fun ch(o: Float): Float { val k = (x + o) % 6f; return 1f - maxOf(0f, minOf(k, 4f - k, 1f)) }
-        return floatArrayOf(ch(5f), ch(3f), ch(1f))
-    }
-
     /** Thème de l'île : teinte (r, g, b, part), puis neige sur les faces tournées vers le ciel. */
     fun island(id: String?): FloatArray = when (id) {
         "ile_automne" -> floatArrayOf(1.5f, 0.85f, 0.4f, 0.85f, 0f)
@@ -68,6 +49,7 @@ object Accessories {
         "ile_desert" -> floatArrayOf(1.45f, 1.15f, 0.65f, 0.85f, 0f)
         "ile_nuit" -> floatArrayOf(0.5f, 0.55f, 1.05f, 0.8f, 0f)
         "ile_fee" -> floatArrayOf(1.4f, 0.8f, 1.25f, 0.8f, 0f)
+        "ile_aurore" -> floatArrayOf(0.55f, 1.3f, 1.05f, 0.75f, 0.35f)
         else -> floatArrayOf(1f, 1f, 1f, 0f, 0f)
     }
 

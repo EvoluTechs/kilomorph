@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 /** Emplacements de cosmétiques : un seul objet porté par emplacement. */
 enum class CosmeticSlot(val label: String, val hint: String) {
     CHAPEAU("Chapeaux", "Sur la tête de ton compagnon, partout dans l’app."),
-    AURA("Auras", "Un halo coloré au sol, qui pulse doucement."),
     ILE("Îles", "Le thème de l’île de ton compagnon."),
     EMOTE("Célébrations", "Sa façon de fêter l’arrivée d’une course."),
 }
@@ -52,14 +51,6 @@ object Cosmetics {
         c("hat_couronne_givre", CosmeticSlot.CHAPEAU, "Couronne de givre", Rarity.LEGENDAIRE, 0, 0xFFBFE8FF, pass = true),
         c("hat_aureole", CosmeticSlot.CHAPEAU, "Auréole", Rarity.LEGENDAIRE, 450, 0xFFFFE27A),
         c("hat_noel", CosmeticSlot.CHAPEAU, "Bonnet de Noël", Rarity.RARE, 0, 0xFFD8343A, pass = true),
-        // Auras.
-        c("aura_foret", CosmeticSlot.AURA, "Aura de la forêt", Rarity.COMMUN, 90, 0xFF59FF66),
-        c("aura_givre", CosmeticSlot.AURA, "Aura de givre", Rarity.RARE, 140, 0xFF73D9FF),
-        c("aura_braise", CosmeticSlot.AURA, "Aura de braise", Rarity.RARE, 140, 0xFFFF731A),
-        c("aura_neon", CosmeticSlot.AURA, "Aura néon", Rarity.EPIQUE, 220, 0xFFFF33D9),
-        c("aura_ombre", CosmeticSlot.AURA, "Aura de l’ombre", Rarity.EPIQUE, 220, 0xFF7333E6),
-        c("aura_royale", CosmeticSlot.AURA, "Aura royale", Rarity.LEGENDAIRE, 400, 0xFFFFD133),
-        c("aura_arcenciel", CosmeticSlot.AURA, "Aura arc-en-ciel", Rarity.LEGENDAIRE, 0, 0xFFFF8FA3, pass = true),
         // Îles.
         c("ile_automne", CosmeticSlot.ILE, "Île d’automne", Rarity.COMMUN, 100, 0xFFE08A3C),
         c("ile_desert", CosmeticSlot.ILE, "Île du désert", Rarity.COMMUN, 100, 0xFFE8C77A),
@@ -67,6 +58,7 @@ object Cosmetics {
         c("ile_nuit", CosmeticSlot.ILE, "Île de nuit", Rarity.RARE, 160, 0xFF5868C8),
         c("ile_fee", CosmeticSlot.ILE, "Île féerique", Rarity.EPIQUE, 240, 0xFFF08CD8),
         c("ile_volcan", CosmeticSlot.ILE, "Île volcanique", Rarity.EPIQUE, 0, 0xFF6B3A34, pass = true),
+        c("ile_aurore", CosmeticSlot.ILE, "Île aurore boréale", Rarity.LEGENDAIRE, 0, 0xFF5FE0B0, pass = true),
         // Célébrations.
         c("emote_danse", CosmeticSlot.EMOTE, "Petite danse", Rarity.COMMUN, 120, 0xFFC6F432),
         c("emote_toupie", CosmeticSlot.EMOTE, "Toupie", Rarity.RARE, 180, 0xFF6CCBF2),

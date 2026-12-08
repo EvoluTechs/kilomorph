@@ -57,3 +57,25 @@ canyon, `noir` pour le bois calciné). Dans `trail.js`, `PROP_H` donne la hauteu
 semé ; un biome les utilise via `trees` (`glb:<nom>`), `rockProps`, `scatter`, `landmarks`,
 `lakeProps`, `oasisTrees`, `reedProp`. Les décors modélisés à la main (lanterne, tente, cheminée
 de fée, glace, roche de lave, geyser, nuage, île flottante, temple, pont) sont dans `big()`.
+
+## Coureurs gratuits (v0.17.0) : personnages déjà rigués
+
+Deux personnages Quaternius (CC0, `quaternius_cc0-female-character-1349.glb` et
+`quaternius_cc0-male-character-1354.glb`, copies dans `/mnt/project-files/personnages/`) donnent
+les 4 compagnons gratuits : coureuse et coureur, chacun en tenue route (dossard, short, bandeau)
+et en tenue trail (gilet d'hydratation, flasques, sac, manchons). Les 10 compagnons Pixabay
+passent en boutique.
+
+    python3 skinned.py femme.glb homme.glb       # écrit /tmp/rig/<id>.json pour les 4 tenues
+    export NODE_PATH=$(npm root -g)
+    for n in coureuse_route coureuse_trail coureur_route coureur_trail; do
+      node export-external.js "$PWD/../companion-render/index.html" /tmp/rig/$n.json ../../app/src/main/assets/models/$n.kmm sylve
+    done
+    node ../companion-render/render-stills.js ../../app/src/main/assets coureuse_route coureuse_trail coureur_route coureur_trail
+    # puis /tmp/<id>.png -> assets/frames/<id>.webp (PIL, qualité 85)
+
+`skinned.py` pose le maillage dans la 1re image de l'animation « Idle », regroupe les 42
+articulations du GLB sur les 17 os du squelette bipède (2 os par sommet), colorie chaque
+triangle (pas de texture : KMM4 à couleurs par sommet ; les triangles sont coupés aux limites de
+couleur pour des bords nets) et ajoute les pièces de la tenue (boîtes et cylindres fixés sur un
+os). Les tenues sont dans `OUTFITS`. `export-external.js` utilise maintenant playwright.

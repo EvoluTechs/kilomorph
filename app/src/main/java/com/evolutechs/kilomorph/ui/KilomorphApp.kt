@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -120,6 +121,9 @@ private fun MainScaffold(state: AppState) {
     val pager = rememberPagerState(pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     val goTo: (Int) -> Unit = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = tween(750, easing = glide)) } }
+    LaunchedEffect(state.openTab) {
+        state.openTab?.let { pager.scrollToPage(it.coerceIn(0, tabs.size - 1)); state.openTab = null }
+    }
 
     Column(Modifier.fillMaxSize().background(Km.Bg)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {

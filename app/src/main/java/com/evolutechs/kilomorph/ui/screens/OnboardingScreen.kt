@@ -72,13 +72,13 @@ fun OnboardingScreen(state: AppState) {
         )
 
         if (state.onboardingStep == 0 || state.species == null) {
-            Spacer(Modifier.height(150.dp))
+            Spacer(Modifier.height(90.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape 1 sur 2", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("Choisis ton compagnon", style = MaterialTheme.typography.headlineLarge)
-                Text("Sa forme suit tes courses : distance, dénivelé et allure. Tu pourras en changer plus tard.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
+                Text("Sa forme suit tes courses : distance, dénivelé et allure. Tu pourras en changer plus tard, et adopter d’autres compagnons dans la boutique.", style = MaterialTheme.typography.bodyLarge.copy(color = Km.Muted))
             }
-            Species.entries.chunked(3).forEach { row ->
+            Species.entries.filter { it.free }.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { sp ->
                         val sel = state.species == sp
@@ -92,12 +92,12 @@ fun OnboardingScreen(state: AppState) {
                                 .padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            CompanionStill(sp, bob = sel, modifier = Modifier.size(84.dp))
+                            CompanionStill(sp, bob = sel, modifier = Modifier.size(120.dp))
                             Text(sp.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                             Text(sp.element, style = MaterialTheme.typography.labelMedium.copy(color = sp.accent))
                         }
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             PrimaryButton(if (state.species == null) "Choisis un compagnon" else "Continuer avec ${state.species!!.label}") {

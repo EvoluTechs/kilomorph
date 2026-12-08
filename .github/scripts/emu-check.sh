@@ -14,9 +14,21 @@ nodialog() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOG
 prefs() {
   adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><string name=\\\"demo_runs3\\\">${3:-8.0;60;330,10.0;140;315}</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
 }
-# Cosmétiques portés : eq <chapeau> <aura> <île> <célébration>.
+# Cosmétiques portés : eq <chapeau> <île> <célébration>.
 eq() {
-  echo "<string name=\\\"eq_CHAPEAU\\\">$1</string><string name=\\\"eq_AURA\\\">$2</string><string name=\\\"eq_ILE\\\">$3</string><string name=\\\"eq_EMOTE\\\">$4</string>"
+  echo "<string name=\\\"eq_CHAPEAU\\\">$1</string><string name=\\\"eq_ILE\\\">$2</string><string name=\\\"eq_EMOTE\\\">$3</string>"
+}
+# Écran d'un onglet (0 accueil … 4 profil), rayon de boutique en option ; puis défilement.
+tab() {
+  adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab $2 ${3:+--es kilomorph.shop $3}
+  sleep 9
+  nodialog
+  adb exec-out screencap -p > $OUT/$1_a.png
+  adb shell input swipe 540 1700 540 600 500; sleep 3
+  adb exec-out screencap -p > $OUT/$1_b.png
+  adb shell input swipe 540 1700 540 600 500; sleep 3
+  adb exec-out screencap -p > $OUT/$1_c.png
 }
 home() {
   prefs $1 "$2"
@@ -47,22 +59,27 @@ run() {
   grep -E "FATAL|AndroidRuntime|kilomorph|GLThread|Exception" $OUT/${name}_logcat.txt | head -80
 }
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
-# Accueil : compagnon en grand, jauges verticales à droite (deux formes différentes).
-home raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)"
-prefs dragonnet "$(eq hat_couronne_givre aura_arcenciel ile_nuit emote_toupie)" "12.0;200;300,7.0;80;340"
-adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
-adb exec-out screencap -p > $OUT/accueil_dragonnet_baisse.png
-home taureau "$(eq hat_cornes aura_braise ile_volcan emote_toupie)"
-prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -200)"; run prairie 10.0 1000
-# Continuité : la course suivante (+10 km) repart de l'arrivée de la précédente ; puis une course courte.
-prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -190)"; run suite 10.0 1000
-prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -187)"; run court 3.0 300
-# Décors des autres biomes (km au total ≈ 236 + décalage).
-prefs taureau "" ; run lacs 10.0 1000
-prefs taureau "$(off 1100)"; run canyon 10.0 1000
-prefs taureau "$(off 3300)"; run toundra 10.0 1000
-prefs taureau "$(off 4900)"; run feu 10.0 1000
-prefs taureau "$(off 7000)"; run cimes 10.0 1000
+# Accueil : les 4 coureurs gratuits (avec et sans chapeau), badges à gauche du compagnon.
+home coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)"
+home coureur_trail ""
+home coureur_route "$(eq hat_couronne_givre ile_nuit emote_toupie)"
+home coureuse_trail "$(eq hat_helice ile_aurore emote_danse)"
+# Boutique : compagnons, chapeaux, îles, célébrations (vrais visuels) ; écran Compagnon (objets).
+prefs coureuse_trail "$(eq hat_helice ile_aurore emote_danse)<set name=\\\"owned\\\"><string>hat_fete_rose</string><string>ile_desert</string><string>emote_toupie</string></set>"
+tab boutique_compagnons 3
+tab boutique_chapeaux 3 CHAPEAU
+tab boutique_iles 3 ILE
+tab boutique_celebrations 3 EMOTE
+tab compagnon 2
+# Balades avec les coureurs (démarche, course, arrivée) ; un compagnon de la boutique gardé (acquis d'office).
+prefs coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)$(off -200)"; run prairie 10.0 1000
+prefs coureur_trail "$(eq '' '' emote_supersaut)$(off -190)"; run suite 10.0 1000
+prefs raton "$(off -187)"; run court 3.0 300
+prefs coureuse_trail "$(off 1100)"; run canyon 10.0 1000
+# Premier lancement : choix parmi les 4 coureurs.
+adb shell pm clear $PKG
+adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
+adb exec-out screencap -p > $OUT/onboarding.png
 # Version alpha (R8, signée autrement, non débogable) : installation propre, l'app démarre.
 REL=app/build/outputs/apk/release/app-release.apk
 if [ -f $REL ]; then

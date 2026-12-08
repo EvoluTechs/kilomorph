@@ -44,6 +44,11 @@ import com.evolutechs.kilomorph.data.Progression
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.BadgesSummary
+import com.evolutechs.kilomorph.ui.components.BadgeMedal
+import com.evolutechs.kilomorph.data.Badges
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
 import com.evolutechs.kilomorph.ui.components.DemoRunButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
@@ -101,6 +106,32 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                         mood = moodFor(gauges), look = state.look, onTap = { talking = !talking },
                         height = h, hero = true,
                     )
+                    // Les 3 derniers badges gagnés, à gauche du compagnon.
+                    val recent = Badges.recent(state.stats)
+                    if (recent.isNotEmpty()) {
+                        Column(
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(top = 40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Km.Glass)
+                                .clickable(role = Role.Button, onClickLabel = "Voir tous les badges") { goTo(4) }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("Badges", style = MaterialTheme.typography.labelSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+                            recent.forEach { b ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(62.dp)) {
+                                    BadgeMedal(b, unlocked = true, size = 40.dp)
+                                    Text(
+                                        b.title, maxLines = 2, textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp, color = Km.Text),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     Column(
                         Modifier
                             .align(Alignment.TopEnd)
@@ -151,6 +182,12 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
+            Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
+            Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
+        }
+
         val spot = state.journey
         KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }, color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -168,12 +205,6 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 else "Dernier biome : le sommet du monde est à ${Fmt.km(spot.toNextBiome)}.",
                 style = MaterialTheme.typography.bodySmall,
             )
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
-            Stat("Série", "${Demo.streakWeeks} sem.", Modifier.weight(1f))
-            Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
         }
 
         BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth(), color = Km.Glass)

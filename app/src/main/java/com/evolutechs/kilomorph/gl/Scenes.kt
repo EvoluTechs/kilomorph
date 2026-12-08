@@ -161,7 +161,6 @@ class CompanionScene(
         program.tint(Accessories.island(lk.island))
         mesh.draw(model.decorStart, model.decorCount)
         program.tint(1f, 1f, 1f, 0f, 0f)
-        drawAura(program, mesh, model, m, lk.aura, t)
         mesh.draw(model.shadowStart, model.shadowCount)
     }
 }
@@ -439,7 +438,6 @@ class TrailScene(
         Matrix.translateM(m, 0, p[0], p[1] + 0.12f, p[2])
         Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
-        drawAura(program, mesh, model, m, style.aura, t)
         mesh.draw(model.shadowStart, model.shadowCount)
     }
 
@@ -480,16 +478,3 @@ private class HatSlot(private val model: KmmModel, private val speciesId: String
     }
 }
 
-/** Aura colorée au sol, sous l'ombre, qui pulse doucement (modèle courant déjà lié). */
-private fun drawAura(program: GlProgram, mesh: GlMesh, model: KmmModel, base: FloatArray, id: String?, t: Float) {
-    val c = Accessories.aura(id, t) ?: return
-    val m = FloatArray(16)
-    val k = 1.45f + 0.06f * sin(t * 2.6f)
-    Matrix.translateM(m.also { base.copyInto(it) }, 0, 0f, -0.003f, 0f)
-    Matrix.scaleM(m, 0, k, 1f, k)
-    program.model(m)
-    program.shadow(c[0], c[1], c[2], c[3])
-    mesh.draw(model.shadowStart, model.shadowCount)
-    program.shadow(0f, 0f, 0f, 0.28f)
-    program.model(base)
-}

@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.CosmeticSlot
+import com.evolutechs.kilomorph.ui.components.CosmeticTile
+import com.evolutechs.kilomorph.ui.components.SpeciesTile
 import com.evolutechs.kilomorph.data.GaugeRules
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.ui.components.Companion3D
@@ -34,7 +37,8 @@ import com.evolutechs.kilomorph.ui.theme.Km
 
 /**
  * Le compagnon et sa forme : trois jauges (km, dénivelé, allure) qui montent quand une
- * course fait mieux que la précédente et baissent sinon. On peut aussi changer de compagnon.
+ * course fait mieux que la précédente et baissent sinon. On peut aussi changer de compagnon
+ * (parmi ceux qu'on possède) et porter ses objets.
  */
 @Composable
 fun CompanionScreen(state: AppState) {
@@ -75,26 +79,39 @@ fun CompanionScreen(state: AppState) {
             )
         }
 
-        Text("Changer de compagnon", style = MaterialTheme.typography.titleMedium)
-        Species.entries.chunked(3).forEach { row ->
+        Text("Mes compagnons", style = MaterialTheme.typography.titleMedium)
+        Species.entries.filter { state.ownsSpecies(it) }.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { sp ->
-                    val sel = sp == species
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(2.dp, if (sel) Km.Lime else Color.Transparent, RoundedCornerShape(14.dp))
-                            .background(if (sel) Km.Selected else Km.Card)
-                            .selectable(selected = sel, role = Role.RadioButton) { state.chooseSpecies(sp) }
-                            .padding(6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CompanionStill(sp, bob = false, modifier = Modifier.size(76.dp))
-                        Text(sp.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                    }
+                    SpeciesTile(sp, sp == species, null, Km.Muted, Modifier.weight(1f)) { state.chooseSpecies(sp) }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        Text("D’autres compagnons t’attendent dans la boutique.", style = MaterialTheme.typography.bodySmall)
+
+        // Objets achetés en boutique ou gagnés avec le Passe : touche pour le porter ou le retirer.
+        Text("Mes objets", style = MaterialTheme.typography.titleMedium)
+        val inv = state.inventory
+        if (inv.isEmpty()) {
+            Text("Rien pour l’instant : les objets achetés en boutique et ceux du Passe de saison apparaîtront ici.", style = MaterialTheme.typography.bodySmall)
+        }
+        CosmeticSlot.entries.forEach { sl ->
+            val items = inv.filter { it.slot == sl }
+            if (items.isNotEmpty()) Text(sl.label, style = MaterialTheme.typography.labelLarge.copy(color = Km.Muted))
+            items.chunked(3).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { c ->
+                        val worn = state.equipped[c.slot] == c.id
+                        CosmeticTile(
+                            c, species, worn,
+                            when { worn -> "Porté · retirer"; c.pass -> "Passe · porter"; else -> "Acheté · porter" },
+                            if (worn) Km.Lime else Km.Muted,
+                            Modifier.weight(1f),
+                        ) { if (worn) state.unequip(c.slot) else state.equip(c) }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

@@ -17,17 +17,27 @@ enum class Species(
     val element: String,
     val accent: Color,
     val description: String,
+    /** Prix en éclats dans la boutique ; 0 = compagnon gratuit (choix de départ). */
+    val price: Int = 0,
 ) {
-    CITROUILLE("citrouille", "Citrouille", "Halloween", Color(0xFFFFB066), "Un petit bonhomme citrouille, sa lanterne à la main."),
-    RATON("raton", "Raton", "Pantouflard", Color(0xFFFF8A5C), "Un raton laveur en peignoir, jamais sans son café."),
-    SQUELETTE("squelette", "Squelette", "Câline", Color(0xFFFFD166), "Une petite squelette coquette qui serre son ami fantôme."),
-    ROBOT("robot", "Robot", "Mécanique", Color(0xFFF2C14E), "Un petit robot à antennes, curieux de tout."),
-    TAUREAU("taureau", "Taureau", "Costaud", Color(0xFFD9935A), "Un taureau trapu au regard bougon, increvable."),
-    ESPRIT("esprit", "Esprit des bois", "Forêt", Color(0xFF9FE3B0), "Un esprit de la forêt tout rond, qui se dandine."),
-    POUPEE("poupee", "Poupée de toile", "Lanterne", Color(0xFFC9B79C), "Une poupée de toile encapuchonnée, qui trottine."),
-    FANTOME("fantome", "Fantôme", "Spectre", Color(0xFF8FE38A), "Un spectre griffu qui file au ras du sol."),
-    FAUCHEUSE("faucheuse", "Faucheuse", "Mystère", Color(0xFF4FC3C7), "Une petite faucheuse qui flotte, sa tasse à la main."),
-    DRAGONNET("dragonnet", "Dragonnet", "Nuage", Color(0xFFFF8FA3), "Un bébé dragon qui voyage sur son nuage.");
+    // Les 4 coureurs gratuits (personnages Quaternius CC0, tenues route et trail).
+    COUREUSE_ROUTE("coureuse_route", "Coureuse route", "Route", Color(0xFFC6F432), "Débardeur, dossard et bandeau : elle vise le chrono."),
+    COUREUSE_TRAIL("coureuse_trail", "Coureuse trail", "Trail", Color(0xFFE8743B), "Gilet d’hydratation et flasques : elle avale les sentiers."),
+    COUREUR_ROUTE("coureur_route", "Coureur route", "Route", Color(0xFF5EA8FF), "T-shirt léger, dossard et baskets fluo : prêt pour le 10 km."),
+    COUREUR_TRAIL("coureur_trail", "Coureur trail", "Trail", Color(0xFFE86A2C), "Sac d’hydratation et manchons : rien ne l’arrête."),
+    // Compagnons de la boutique.
+    CITROUILLE("citrouille", "Citrouille", "Halloween", Color(0xFFFFB066), "Un petit bonhomme citrouille, sa lanterne à la main.", 600),
+    RATON("raton", "Raton", "Pantouflard", Color(0xFFFF8A5C), "Un raton laveur en peignoir, jamais sans son café.", 600),
+    SQUELETTE("squelette", "Squelette", "Câline", Color(0xFFFFD166), "Une petite squelette coquette qui serre son ami fantôme.", 700),
+    ROBOT("robot", "Robot", "Mécanique", Color(0xFFF2C14E), "Un petit robot à antennes, curieux de tout.", 600),
+    TAUREAU("taureau", "Taureau", "Costaud", Color(0xFFD9935A), "Un taureau trapu au regard bougon, increvable.", 800),
+    ESPRIT("esprit", "Esprit des bois", "Forêt", Color(0xFF9FE3B0), "Un esprit de la forêt tout rond, qui se dandine.", 700),
+    POUPEE("poupee", "Poupée de toile", "Lanterne", Color(0xFFC9B79C), "Une poupée de toile encapuchonnée, qui trottine.", 700),
+    FANTOME("fantome", "Fantôme", "Spectre", Color(0xFF8FE38A), "Un spectre griffu qui file au ras du sol.", 800),
+    FAUCHEUSE("faucheuse", "Faucheuse", "Mystère", Color(0xFF4FC3C7), "Une petite faucheuse qui flotte, sa tasse à la main.", 900),
+    DRAGONNET("dragonnet", "Dragonnet", "Nuage", Color(0xFFFF8FA3), "Un bébé dragon qui voyage sur son nuage.", 900);
+
+    val free: Boolean get() = price == 0
 
     companion object {
         fun fromId(id: String?): Species? = entries.firstOrNull { it.id == id }
@@ -166,7 +176,7 @@ object Demo {
     val tiers = listOf(
         Tier(8, "20 éclats", "Bonnet de Noël"),
         Tier(9, "—", "Île volcan"),
-        Tier(10, "50 éclats", "Aura arc-en-ciel"),
+        Tier(10, "50 éclats", "Île aurore"),
         Tier(11, "—", "100 éclats"),
         Tier(12, "—", "Couronne de givre"),
     )

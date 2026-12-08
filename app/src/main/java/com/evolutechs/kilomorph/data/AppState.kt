@@ -24,6 +24,9 @@ const val DEMO_RUN_KM = 10.0
 
 /** Ouvre la carte du Grand Voyage au lancement (vérifications sur émulateur). */
 const val EXTRA_JOURNEY = "kilomorph.journey"
+/** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
+const val EXTRA_TAB = "kilomorph.tab"
+const val EXTRA_SHOP = "kilomorph.shop"
 
 /** État de l'app, sauvegardé dans les préférences du téléphone. */
 class AppState(context: Context) {
@@ -64,8 +67,34 @@ class AppState(context: Context) {
     /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
     fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
         val e = if (trying != null) equipped + (trying.slot to trying.id) else equipped
-        return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.AURA], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE])
+        return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE])
     }
+
+    /** Compagnons achetés dans la boutique (les 4 coureurs sont gratuits). */
+    var ownedSpecies by mutableStateOf(
+        prefs.getStringSet("owned_species", emptySet())!!.toSet().let { set ->
+            // Versions précédentes : le compagnon déjà choisi reste acquis.
+            val cur = species
+            if (cur != null && !cur.free && cur.id !in set) (set + cur.id).also { prefs.edit().putStringSet("owned_species", it).apply() } else set
+        },
+    )
+        private set
+
+    fun ownsSpecies(s: Species): Boolean = s.free || s.id in ownedSpecies
+
+    /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
+    fun buySpecies(s: Species): Boolean {
+        if (ownsSpecies(s)) { chooseSpecies(s); return true }
+        if (shards < s.price) return false
+        shards -= s.price
+        ownedSpecies = ownedSpecies + s.id
+        prefs.edit().putInt("shards", shards).putStringSet("owned_species", ownedSpecies).apply()
+        chooseSpecies(s)
+        return true
+    }
+
+    /** Objets possédés (achetés ou gagnés avec le Passe), par emplacement. */
+    val inventory: List<Cosmetic> get() = Cosmetics.all.filter { owns(it) }
 
     /** Les objets du Passe sont débloqués d'office en mode démo (palier atteint). */
     fun owns(c: Cosmetic): Boolean = c.pass || c.id in owned
@@ -99,6 +128,10 @@ class AppState(context: Context) {
     val totalKm: Double get() = Demo.totalKm + demoExtraKm + demoOffsetKm
     /** Position sur le Grand Voyage (10 000 km). */
     val journey: JourneySpot get() = Journey.spot(totalKm)
+    /** Onglet à ouvrir (vérifications sur émulateur), puis remis à null. */
+    var openTab by mutableStateOf<Int?>(null)
+    /** Rayon de la boutique à ouvrir : nom d'un emplacement (CHAPEAU, ILE, EMOTE), sinon les compagnons. */
+    var shopSlot: String? = null
     /** Carte du Grand Voyage ouverte. */
     var journeyOpen by mutableStateOf(false)
     val weekKm: Double get() = Demo.weekKm + demoExtraKm
@@ -181,6 +214,7 @@ class AppState(context: Context) {
     val level: Int get() = Progression.levelForKm(totalKm)
 
     fun chooseSpecies(s: Species) {
+        if (!ownsSpecies(s)) return
         species = s
         prefs.edit().putString("species", s.id).apply()
     }
@@ -204,12 +238,19 @@ class AppState(context: Context) {
         newBadges = emptyList()
         shards = Cosmetics.DEMO_SHARDS
         owned = emptySet()
+        ownedSpecies = emptySet()
         equipped = emptyMap()
         prefs.edit().clear().apply()
     }
 
     /** Retour de l'autorisation Strava (kilomorph://kilomorph.app/strava?code=...). */
     fun handleIntent(intent: Intent?) {
+        if (intent?.hasExtra(EXTRA_TAB) == true) {
+            openTab = intent.getIntExtra(EXTRA_TAB, 0)
+            shopSlot = intent.getStringExtra(EXTRA_SHOP)
+            intent.removeExtra(EXTRA_TAB)
+            return
+        }
         if (intent?.getBooleanExtra(EXTRA_JOURNEY, false) == true) {
             intent.removeExtra(EXTRA_JOURNEY)
             journeyOpen = true

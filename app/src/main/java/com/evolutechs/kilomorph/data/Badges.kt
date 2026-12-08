@@ -66,5 +66,24 @@ object Badges {
 
     fun unlocked(s: RunStats): List<Badge> = all.filter { it.unlocked(s) }
 
+    /**
+     * Les [n] derniers badges gagnés, du plus récent au plus ancien : on rejoue les courses dans
+     * l'ordre pour savoir à quelle course chaque badge a été débloqué.
+     */
+    fun recent(s: RunStats, n: Int = 3): List<Badge> {
+        val runs = s.runs
+        fun at(k: Int): RunStats = RunStats(s.totalKm - runs.drop(k).sum(), runs.take(k), s.streakWeeks)
+        val firstAt = HashMap<String, Int>()
+        for (k in 0..runs.size) {
+            val st = at(k)
+            all.forEach { b -> if (b.id !in firstAt && b.unlocked(st)) firstAt[b.id] = k }
+        }
+        return all.withIndex()
+            .filter { it.value.id in firstAt }
+            .sortedWith(compareByDescending<IndexedValue<Badge>> { firstAt[it.value.id] }.thenByDescending { it.index })
+            .take(n)
+            .map { it.value }
+    }
+
     fun byId(id: String): Badge? = all.firstOrNull { it.id == id }
 }

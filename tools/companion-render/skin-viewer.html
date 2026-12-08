@@ -14,7 +14,8 @@ function lookAt(e,c){var z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];var l=Math.hypot(...z
  var y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
  return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1];}
 function rotY(a){var c=Math.cos(a),s=Math.sin(a);return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1];}
-window.show=function(b64, angle, ph, amt){
+// still = true : compagnon seul (sans île), cadré serré, pour les vignettes assets/frames.
+window.show=function(b64, angle, ph, amt, still){
  var M=parseKmm4(b64);
  var vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,M.vbytes,gl.STATIC_DRAW);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
@@ -23,15 +24,15 @@ window.show=function(b64, angle, ph, amt){
  gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,false,24,20);
  gl.useProgram(pr);gl.viewport(0,0,400,400);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- var d=[0.12,0.38,1],l=Math.hypot(...d);d=d.map(v=>v/l); var dist=M.dist;
+ var d=still?[0.05,0.16,1]:[0.12,0.38,1],l=Math.hypot(...d);d=d.map(v=>v/l); var dist=still?M.height*2.05:M.dist; var lookY=still?M.height*0.5:M.lookY;
  gl.uniformMatrix4fv(U('uProj'),false,persp(30*Math.PI/180,1,0.1,100));
- gl.uniformMatrix4fv(U('uView'),false,lookAt([d[0]*dist,M.lookY+d[1]*dist,d[2]*dist],[0,M.lookY,0]));
+ gl.uniformMatrix4fv(U('uView'),false,lookAt([d[0]*dist,lookY+d[1]*dist,d[2]*dist],[0,lookY,0]));
  gl.uniform4f(U('uFog'),0,0,0,0);gl.uniform3f(U('uFogCol'),0,0,0);
  gl.uniformMatrix4fv(U('uModel'),false,rotY(angle));
  gl.uniform4fv(U('uBones'),boneRows(M, walkPose(M, ph, amt)));
  gl.drawArrays(gl.TRIANGLES,0,M.nC);
- gl.uniform4fv(U('uBones'),boneRows(M, bonePose(M.bones.length)));
- gl.drawArrays(gl.TRIANGLES,M.nC,M.n-M.nC);
+ if(!still){gl.uniform4fv(U('uBones'),boneRows(M, bonePose(M.bones.length)));
+ gl.drawArrays(gl.TRIANGLES,M.nC,M.n-M.nC);}
  return M.bones.length;
 };
 </script></body></html>

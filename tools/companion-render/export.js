@@ -241,12 +241,15 @@
   window.exportExternal = function (data, islandSp) {
     function f32(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Float32Array(u.buffer); }
     function u8(b64) { var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-    var pos = f32(data.pos), nor = f32(data.nor), uv = f32(data.uv), b0 = u8(data.b0), b1 = u8(data.b1), w = f32(data.w);
+    var pos = f32(data.pos), nor = f32(data.nor), b0 = u8(data.b0), b1 = u8(data.b1), w = f32(data.w);
+    // Couleur par sommet (personnages sans texture) ou coordonnées de texture.
+    var col = data.col ? f32(data.col) : null, uv = col ? null : f32(data.uv);
     var n = data.count, box = new T.Box3();
     var parts = { creature: [], decor: [], shadow: [] };
     for (var i = 0; i < n; i++) {
       box.expandByPoint(new T.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
-      parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], 1, 1, 1, 0, b0[i], b1[i], w[i], uv[i * 2], uv[i * 2 + 1]]);
+      if (col) parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], col[i * 3], col[i * 3 + 1], col[i * 3 + 2], 0, b0[i], b1[i], w[i]]);
+      else parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], 1, 1, 1, 0, b0[i], b1[i], w[i], uv[i * 2], uv[i * 2 + 1]]);
     }
     var size = box.getSize(new T.Vector3()), center = box.getCenter(new T.Vector3());
     var g = new T.Group();
@@ -258,7 +261,7 @@
     var rad = Math.max(size.length() / 2, 0.9);
     var dist = rad / Math.sin(15 * Math.PI / 180) * 0.74 * 1.12;
     var rig = { kind: data.kind, eyeR: data.eyeR, headR: data.headR };
-    return { b64: pack(parts, center.y * 0.92, dist, box.max.y, [], rig, K, true), n: parts.creature.length + parts.decor.length + parts.shadow.length };
+    return { b64: pack(parts, center.y * 0.92, dist, box.max.y, [], rig, K, !col), n: parts.creature.length + parts.decor.length + parts.shadow.length };
   };
 
   // Paysage de la balade (chemin + nature), points du chemin inclus.
