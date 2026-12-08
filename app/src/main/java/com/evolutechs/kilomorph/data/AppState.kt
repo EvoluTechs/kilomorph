@@ -28,6 +28,20 @@ data class WalkRun(
 
 const val DEMO_RUN_KM = 10.0
 
+/** Une ligne du récap des sorties (Profil). [stravaId] permet le lien « Voir sur Strava ». */
+data class RecentRun(
+    val title: String,
+    val whenLabel: String,
+    val km: Double,
+    val elevation: Int?,
+    val paceSec: Int?,
+    val xp: Int,
+    /** Marche ou rando : comptée à moitié. */
+    val half: Boolean,
+    val stravaId: Long? = null,
+    val manual: Boolean = false,
+)
+
 /** Ouvre la carte du Grand Voyage au lancement (vérifications sur émulateur). */
 const val EXTRA_JOURNEY = "kilomorph.journey"
 /** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
@@ -208,6 +222,26 @@ class AppState(context: Context) {
     var journeyOpen by mutableStateOf(false)
     val weekKm: Double
         get() = if (real) Weeks.mondayEpoch().let { m -> stravaRuns.filter { it.start >= m }.sumOf { it.gameKm } } else Demo.weekKm + demoExtraKm
+    /**
+     * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
+     * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.
+     */
+    val recentRuns: List<RecentRun>
+        get() {
+            if (real) {
+                val names = StravaStore.names(prefs)
+                return stravaRuns.takeLast(30).reversed().map { r ->
+                    RecentRun(
+                        names[r.id]?.takeIf { it.isNotBlank() } ?: if (r.running) "Course" else "Marche",
+                        Weeks.whenLabel(r.start), r.km, r.elevation, if (r.running) r.metrics.paceSec else null,
+                        r.xp, !r.running, r.id,
+                    )
+                }
+            }
+            return demoRuns.reversed().map { RecentRun("Course de démo", "démo", it.km, it.elevation, it.paceSec, Activity("", it.km, "Run", "").xp, false) } +
+                Demo.recent.map { RecentRun(it.title, it.whenLabel, it.km, null, null, it.xp, it.sport != "Run", manual = it.manual) }
+        }
+
     /** Semaines d'affilée avec au moins une sortie. */
     val streakWeeks: Int
         get() = if (real) Weeks.streak(stravaRuns.filter { it.counted }.map { it.start }) else Demo.streakWeeks

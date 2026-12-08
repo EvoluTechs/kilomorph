@@ -96,6 +96,9 @@ object StravaStore {
     const val RUNS = "strava_runs"
     const val SEEN = "strava_seen"
     const val LAST_TITLE = "strava_last_title"
+    /** Noms des dernières sorties (« id<TAB>nom » par ligne), pour le récap du Profil. */
+    const val NAMES = "strava_names"
+    private const val KEEP_NAMES = 30
     const val LAST_SYNC = "strava_last_sync"
     /** Connexion perdue (accès retiré depuis Strava) : message à afficher. */
     const val LOST = "strava_lost"
@@ -107,7 +110,22 @@ object StravaStore {
 
     fun clear(e: SharedPreferences.Editor): SharedPreferences.Editor =
         e.remove(ACCESS).remove(REFRESH).remove(EXPIRES).remove(ATHLETE).remove(NAME)
-            .remove(RUNS).remove(SEEN).remove(LAST_TITLE).remove(LAST_SYNC)
+            .remove(RUNS).remove(SEEN).remove(LAST_TITLE).remove(LAST_SYNC).remove(NAMES)
+
+    fun names(p: SharedPreferences): Map<Long, String> =
+        p.getString(NAMES, "")!!.split('\n').mapNotNull { l ->
+            val i = l.indexOf('\t')
+            if (i <= 0) null else l.substring(0, i).toLongOrNull()?.let { it to l.substring(i + 1) }
+        }.toMap()
+
+    /** Garde les noms des [KEEP_NAMES] dernières sorties comptées. */
+    fun withNames(p: SharedPreferences, e: SharedPreferences.Editor, runs: List<StravaRun>, fresh: Map<Long, String>) {
+        val all = names(p) + fresh
+        val keep = runs.takeLast(KEEP_NAMES).mapNotNull { r ->
+            all[r.id]?.replace('\n', ' ')?.replace('\t', ' ')?.take(60)?.let { "${r.id}\t$it" }
+        }
+        e.putString(NAMES, keep.joinToString("\n"))
+    }
 }
 
 /** Semaines (lundi-dimanche) et dates pour l'affichage. */
@@ -292,6 +310,7 @@ object StravaSync {
         Records.write(e, rec)
         val newest = counted.lastOrNull()
         newest?.let { names[it.id] }?.let { e.putString(StravaStore.LAST_TITLE, it.take(60)) }
+        StravaStore.withNames(p, e, all, names)
         e.commit()
         if (notify && newest != null && p.getBoolean("notif_on", true)) {
             Species.fromId(p.getString("species", null))?.let { sp ->

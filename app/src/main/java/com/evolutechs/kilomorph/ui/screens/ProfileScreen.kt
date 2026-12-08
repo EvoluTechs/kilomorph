@@ -15,6 +15,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.evolutechs.kilomorph.data.RunNotifier
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +66,7 @@ fun ProfileScreen(state: AppState) {
         }
 
         RecordsCard(state)
+        RecentRunsCard(state)
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             BadgesGrid(state.stats)
@@ -224,6 +227,60 @@ private fun SoundCard() {
                 onCheckedChange = { on = it; com.evolutechs.kilomorph.data.Sounds.setEnabled(it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
             )
+        }
+    }
+}
+
+/** Récap des dernières sorties intégrées : 5 visibles, les autres sur demande. */
+@Composable
+private fun RecentRunsCard(state: AppState) {
+    val ctx = LocalContext.current
+    val runs = state.recentRuns
+    var all by remember { mutableStateOf(false) }
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Mes dernières sorties", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                if (state.real) "${state.stravaRuns.size} comptée${if (state.stravaRuns.size > 1) "s" else ""}" else "démo",
+                style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime),
+            )
+        }
+        if (runs.isEmpty()) {
+            Text("Aucune sortie pour l’instant : ta prochaine course apparaîtra ici.", style = MaterialTheme.typography.bodySmall)
+        }
+        runs.take(if (all) runs.size else 5).forEach { r ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Km.Bg).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    val details = buildList {
+                        add(Fmt.km(r.km))
+                        r.elevation?.let { add("${Fmt.int(it)} m D+") }
+                        r.paceSec?.let { add(Fmt.pace(it)) }
+                    }.joinToString(" · ")
+                    Text("${r.whenLabel} · $details", style = MaterialTheme.typography.bodySmall)
+                    when {
+                        r.manual -> Text("Saisie manuelle : ne compte pas", style = MaterialTheme.typography.labelSmall.copy(color = Km.Muted))
+                        r.half -> Text("Marche ou rando : XP à 50 %", style = MaterialTheme.typography.labelSmall.copy(color = Km.Muted))
+                    }
+                    r.stravaId?.let { id ->
+                        Text(
+                            "Voir sur Strava",
+                            style = MaterialTheme.typography.labelMedium.copy(color = Km.Strava, fontWeight = FontWeight.Bold),
+                            modifier = Modifier.padding(top = 2.dp).clickable(role = Role.Button) {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.strava.com/activities/$id")))
+                            },
+                        )
+                    }
+                }
+                Text("+${Fmt.int(r.xp)} XP", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
+            }
+        }
+        if (runs.size > 5) {
+            OutlineButton(if (all) "Voir moins" else "Voir les ${runs.size} sorties") { all = !all }
         }
     }
 }
