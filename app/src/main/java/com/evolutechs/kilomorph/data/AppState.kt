@@ -373,7 +373,10 @@ class AppState(context: Context) {
     /** Relit ce que la synchronisation de fond a pu changer (sorties, records, statut). */
     fun reload() {
         strava = loadStatus()
-        stravaRuns = StravaStore.runs(prefs)
+        val fresh = StravaStore.runs(prefs)
+        // Nouvelles sorties arrivées en arrière-plan : l'ancien message (import…) n'a plus lieu d'être.
+        if (fresh.size != stravaRuns.size && !stravaBusy) stravaMessage = null
+        stravaRuns = fresh
         records = loadRecords()
         if (real) announceBadges(initial = false)
     }
