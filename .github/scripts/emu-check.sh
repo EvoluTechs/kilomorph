@@ -54,6 +54,9 @@ adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 9;
 adb exec-out screencap -p > $OUT/accueil_dragonnet_baisse.png
 home taureau "$(eq hat_cornes aura_braise ile_volcan emote_toupie)"
 prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -200)"; run prairie 10.0 1000
+# Continuité : la course suivante (+10 km) repart de l'arrivée de la précédente ; puis une course courte.
+prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -190)"; run suite 10.0 1000
+prefs raton "$(eq hat_haut_forme_violet aura_royale ile_fee emote_salto)$(off -187)"; run court 3.0 300
 # Version alpha (R8, signée autrement, non débogable) : installation propre, l'app démarre.
 REL=app/build/outputs/apk/release/app-release.apk
 if [ -f $REL ]; then

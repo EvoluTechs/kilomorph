@@ -81,7 +81,7 @@ class KmmModel(
 
 /** Cache des modèles lus dans les assets (models/<nom>.kmm). */
 object Models {
-    private val cache = LruCache<String, KmmModel>(4)
+    private val cache = LruCache<String, KmmModel>(10)
 
     fun load(ctx: Context, name: String): KmmModel {
         synchronized(cache) { cache.get(name)?.let { return it } }

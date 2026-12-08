@@ -6,7 +6,9 @@
 <script src="props.js"></script>
 <script src="trail.js"></script>
 <script>
-// Aperçu d'un paysage de biome, vu comme dans la balade : #<biome>,<avancement 0-1>,<ciel haut>,<ciel bas>
+// Aperçu d'un paysage de biome, vu comme dans la balade : #<biome>,<étape+avancement>,<ciel haut>,<ciel bas>,<tourne>
+// (1.35 = étape 1, à 35 %). L'étape est affichée avec ses voisines (raccords), décor lointain autour de la caméra.
+// #<biome>,top,…,<étape> : vue de dessus de l'étape et de ses voisines.
 (function () {
   var T = window.THREE, a = location.hash.slice(1).split(',');
   var biome = a[0] || 'prairie', u = Number(a[1]) || 0.3;
@@ -19,14 +21,27 @@
   sc.background = bot; sc.fog = new T.Fog(bot, 20, 300);
   sc.add(new T.HemisphereLight(0xffffff, 0x445544, 1.6));
   var sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(30, 60, 20); sc.add(sun);
-  var res = buildTrail(T, biome); sc.add(res.group);
-  var p = res.path, i = Math.floor(u * (p.length - 8)), P = p[i], Q = p[i + 6];
-  var d = new T.Vector3().subVectors(Q, P).normalize();
+  var K = TRAIL_STAGES, LZ = STAGE_LZ;
+  var st = a[1] === 'top' ? Number(a[5] || 0) : Math.floor(u), fr = u - Math.floor(u);
+  var res = null;
+  for (var d = -1; d <= 1; d++) {
+    var si = ((st + d) % K + K) % K, rr = buildTrail(T, biome, si);
+    rr.group.position.z = si * LZ - d * LZ;
+    sc.add(rr.group);
+    if (d === 0) res = rr;
+  }
+  var p = res.path, i = Math.floor(fr * (p.length - 8)), P = p[i], Q = p[i + 6];
+  var dv = new T.Vector3().subVectors(Q, P).normalize();
   var cam = new T.PerspectiveCamera(50, innerWidth / innerHeight, 0.3, 600);
-  cam.position.set(P.x - d.x * 5.2 + d.z * 2.4, P.y + 2.6, P.z - d.z * 5.2 - d.x * 2.4);
-  var turn = Number(a[4] || 0), lx = d.x * Math.cos(turn) - d.z * Math.sin(turn), lz = d.x * Math.sin(turn) + d.z * Math.cos(turn);
+  cam.position.set(P.x - dv.x * 5.2 + dv.z * 2.4, P.y + 2.6, P.z - dv.z * 5.2 - dv.x * 2.4);
+  var turn = Number(a[4] || 0), lx = dv.x * Math.cos(turn) - dv.z * Math.sin(turn), lz = dv.x * Math.sin(turn) + dv.z * Math.cos(turn);
   cam.lookAt(P.x + lx * 3, P.y + 0.9, P.z + lz * 3);
-  if (a[1] === 'top') { cam = new T.PerspectiveCamera(50, innerWidth / innerHeight, 1, 900); cam.position.set(0, 190, -60); cam.lookAt(0, 0, -61); }
+  if (a[1] === 'top') { cam = new T.PerspectiveCamera(50, innerWidth / innerHeight, 1, 1200); cam.position.set(0, 440, -LZ / 2); cam.lookAt(0, 0, -LZ / 2 - 1); sc.fog = null; }
+  else {
+    var hz = buildTrailHorizon(T, biome).group;
+    hz.position.set(cam.position.x, 0, cam.position.z);
+    sc.add(hz);
+  }
   r.render(sc, cam);
   window.done = true;
 })();

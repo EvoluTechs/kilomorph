@@ -1,6 +1,7 @@
 package com.evolutechs.kilomorph.data
 
 import androidx.compose.ui.graphics.Color
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /**
@@ -44,7 +45,8 @@ enum class Biome(
     val endKm: Double get() = entries.getOrNull(ordinal + 1)?.startKm ?: Journey.LENGTH_KM
     val lengthKm: Double get() = endKm - startKm
     val next: Biome? get() = entries.getOrNull(ordinal + 1)
-    val trailModel: String get() = "trail_$id"
+    /** Préfixe des paysages de balade : trail_<biome>_<étape>.kmm et trail_<biome>_sky.kmm. */
+    val trailId: String get() = "trail_$id"
 
     companion object {
         fun fromId(id: String?): Biome? = entries.firstOrNull { it.id == id }
@@ -88,5 +90,44 @@ object Journey {
             if (at > kmBefore && at <= kmAfter) out += b
         }
         return out
+    }
+}
+
+/**
+ * Portion du chemin d'un biome montrée par la balade d'une course. Chaque biome est un chemin
+ * continu fait de [STAGES] étapes de 10 km qui se raccordent (la dernière revient sur la première) :
+ * une course reprend là où la précédente s'est arrêtée. La balade montre au plus les 10 derniers
+ * km de la course, depuis l'entrée du biome si la course y est entrée en route.
+ */
+data class TrailWindow(val biome: Biome, val fromKm: Double, val toKm: Double) {
+    /** km parcourus dans le biome, au début et à la fin de la balade. */
+    val walkedKm: Double get() = toKm - fromKm
+
+    /** Étapes à afficher (index qui se suivent, même au-delà de [STAGES]). */
+    val firstStage: Int get() = floor((fromKm - 2.5) / STAGE_KM).toInt()
+    val lastStage: Int get() = floor((toKm + 6.0) / STAGE_KM).toInt()
+
+    /** Fichier de paysage de l'étape d'index [j] (périodique). */
+    fun stageModel(j: Int): String = "${biome.trailId}_${Math.floorMod(j, STAGES)}"
+
+    /** z (repère de la première étape affichée) d'un point du chemin, en km dans le biome. */
+    fun z(km: Double): Float = (-(km - firstStage * STAGE_KM) * Z_PER_KM).toFloat()
+
+    /** Bornes à afficher : chaque km rond traversé pendant la balade (pas à l'arrivée). */
+    val markerKms: List<Int> get() = (ceil(fromKm + 0.05).toInt()..floor(toKm - 0.05).toInt()).toList()
+
+    companion object {
+        const val STAGES = 4
+        const val STAGE_KM = 10.0
+        /** Longueur d'une étape dans les modèles (STAGE_LZ de tools/companion-render/trail.js). */
+        const val STAGE_LZ = 132f
+        const val Z_PER_KM = STAGE_LZ / STAGE_KM
+
+        fun of(kmBefore: Double, km: Double): TrailWindow {
+            val spot = Journey.spot(kmBefore + km)
+            val to = (spot.km - spot.biome.startKm).coerceAtLeast(0.0)
+            val from = (to - minOf(km, STAGE_KM)).coerceAtLeast(0.0)
+            return TrailWindow(spot.biome, from, to)
+        }
     }
 }

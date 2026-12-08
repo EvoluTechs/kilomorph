@@ -262,10 +262,25 @@
   };
 
   // Paysage de la balade (chemin + nature), points du chemin inclus.
-  window.exportTrail = function (biome) {
-    var res = buildTrail(T, biome);
+  // Une étape (10 km) du paysage d'un biome, avec les points de son chemin.
+  window.exportTrail = function (biome, stage) {
+    var res = buildTrail(T, biome, stage);
     var parts = { creature: [], decor: [], shadow: [] };
     collect(res.group, parts.decor, null, null, null);
     return { b64: pack(parts, 0, 0, 0, res.path, null, null), n: parts.decor.length };
+  };
+  window.exportTrailHorizon = function (biome) {
+    var res = buildTrailHorizon(T, biome);
+    var parts = { creature: [], decor: [], shadow: [] };
+    collect(res.group, parts.decor, null, null, null);
+    return { b64: pack(parts, 0, 0, 0, [], null, null), n: parts.decor.length };
+  };
+  // Borne km (plage « compagnon ») et arche (plage « décor »).
+  window.exportTrailCommon = function () {
+    var res = buildTrailCommon(T);
+    var parts = { creature: [], decor: [], shadow: [] };
+    collect(res.marker, parts.creature, null, null, null);
+    collect(res.arch, parts.decor, null, null, null);
+    return { b64: pack(parts, 0, 0, 0, [], null, null), n: parts.creature.length + parts.decor.length };
   };
 })();

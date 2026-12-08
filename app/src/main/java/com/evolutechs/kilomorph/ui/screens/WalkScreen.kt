@@ -63,6 +63,7 @@ import com.evolutechs.kilomorph.data.Badge
 import com.evolutechs.kilomorph.data.Biome
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Journey
+import com.evolutechs.kilomorph.data.TrailWindow
 import com.evolutechs.kilomorph.data.GaugeKind
 import com.evolutechs.kilomorph.ui.components.GaugeRow
 import com.evolutechs.kilomorph.ui.components.display
@@ -73,6 +74,7 @@ import com.evolutechs.kilomorph.gl.GlView
 import com.evolutechs.kilomorph.gl.KmmModel
 import com.evolutechs.kilomorph.gl.Look
 import com.evolutechs.kilomorph.gl.Models
+import com.evolutechs.kilomorph.gl.TrailRoute
 import com.evolutechs.kilomorph.gl.TrailScene
 import com.evolutechs.kilomorph.ui.components.BadgeMedal
 import com.evolutechs.kilomorph.ui.components.CompanionStill
@@ -98,7 +100,7 @@ import kotlinx.coroutines.withContext
 
 private const val WALK_MS = 11_000
 
-private class Models3D(val trail: KmmModel, val walker: KmmModel)
+private class Models3D(val route: TrailRoute, val walker: KmmModel)
 private val walkEasing = CubicBezierEasing(0.35f, 0f, 0.65f, 1f)
 
 /**
@@ -115,19 +117,38 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     val use3D = !Gl3D.failed
     // Grand Voyage : la balade se déroule dans le biome atteint à la fin de la course.
     val kmAfter = run.kmBefore + run.km
-    val biome = remember(run) { Journey.spot(kmAfter).biome }
+    // Portion du chemin du biome : la course reprend là où la précédente s'est arrêtée.
+    val window = remember(run) { TrailWindow.of(run.kmBefore, run.km) }
+    val biome = window.biome
     val entered = remember(run) { Journey.entered(run.kmBefore, kmAfter) }
     val onSky = if (biome == Biome.VOLCAN) Km.Text else Km.Bg
 
     val models by produceState<Models3D?>(null, species, use3D) {
         if (!use3D) return@produceState
         value = withContext(Dispatchers.IO) {
-            runCatching { Models3D(Models.load(ctx, biome.trailModel), Models.load(ctx, species.id)) }.getOrNull()
+            runCatching {
+                val stages = (window.firstStage..window.lastStage).map { j ->
+                    Models.load(ctx, window.stageModel(j)) to -(j - window.firstStage) * TrailWindow.STAGE_LZ
+                }
+                val route = TrailRoute(
+                    stages,
+                    runCatching { Models.load(ctx, "${biome.trailId}_sky") }.getOrNull(),
+                    runCatching { Models.load(ctx, "trail_common") }.getOrNull(),
+                    window.z(window.fromKm), window.z(window.toKm),
+                    window.markerKms.map { window.z(it.toDouble()) }.toFloatArray(),
+                    window.markerKms.toIntArray(),
+                )
+                Models3D(route, Models.load(ctx, species.id))
+            }.getOrNull()
         }
         if (value == null) Gl3D.failed = true
     }
     var replay by remember { mutableIntStateOf(0) }
-    val scene = remember(models, replay) { models?.let { TrailScene(it.trail, it.walker, species.id, look, fog = biome.sky.last().let { c -> floatArrayOf(c.red, c.green, c.blue) }) } }
+    val scene = remember(models, replay) { models?.let { TrailScene(
+            it.route, it.walker, species.id, look, fog = biome.sky.last().let { c -> floatArrayOf(c.red, c.green, c.blue) },
+            // Une course courte se parcourt plus vite à l'écran (10 km : 11 s).
+            durationSec = (4f + 0.7f * window.walkedKm.toFloat()).coerceIn(5f, 11f),
+        ) } }
     // L'avancement vient de la scène 3D (calé sur l'écran) ; sans 3D, d'une animation.
     var p by remember(replay) { mutableFloatStateOf(0f) }
     LaunchedEffect(scene, replay, use3D) {
@@ -198,7 +219,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                     style = MaterialTheme.typography.headlineMedium.copy(color = onSky, fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    biome.label,
+                    "${biome.label} · km ${Fmt.kmShort(window.fromKm)} → ${Fmt.kmShort(window.toKm)}",
                     style = MaterialTheme.typography.titleSmall.copy(color = onSky.copy(alpha = 0.8f), fontWeight = FontWeight.Bold),
                 )
             }

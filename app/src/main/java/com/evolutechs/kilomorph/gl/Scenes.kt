@@ -171,8 +171,23 @@ class CompanionScene(
  * L'avancement suit l'horloge de l'écran (aucun à-coup) ; à l'arrivée, la caméra tourne
  * doucement pour montrer le compagnon de face, qui fête son arrivée.
  */
+/**
+ * Ce que montre une balade : les étapes de paysage qui se suivent (modèle, décalage en z),
+ * le décor lointain (suit la caméra), la borne et l'arche (placées selon la vraie position),
+ * le départ et l'arrivée (z dans le repère de la première étape) et les bornes km traversées.
+ */
+class TrailRoute(
+    val stages: List<Pair<KmmModel, Float>>,
+    val horizon: KmmModel?,
+    val common: KmmModel?,
+    val startZ: Float,
+    val endZ: Float,
+    val markerZ: FloatArray,
+    val markerKm: IntArray,
+)
+
 class TrailScene(
-    private val trail: KmmModel,
+    private val route: TrailRoute,
     private val walker: KmmModel,
     speciesId: String = "",
     private val style: Look = Look(),
@@ -193,13 +208,20 @@ class TrailScene(
     private var celebrated = false
 
     private lateinit var program: GlProgram
-    private lateinit var trailMesh: GlMesh
+    private lateinit var stageMeshes: List<GlMesh>
+    private var horizonMesh: GlMesh? = null
+    private var commonMesh: GlMesh? = null
     private lateinit var walkerMesh: GlMesh
     private val proj = FloatArray(16)
     private val view = FloatArray(16)
     private val m = FloatArray(16)
+    /** Chemin continu de toutes les étapes affichées (x, y, z). */
+    private val path: FloatArray
     private val lens: FloatArray
-    private val walkLength: Float
+    private val startS: Float
+    private val endS: Float
+    /** Bornes km : position (x, y, z) et orientation. */
+    private val markers: FloatArray
     private var start = 0L
     private var last = 0L
     private var finishedAt = -1f
@@ -212,19 +234,65 @@ class TrailScene(
     private var camReady = false
 
     init {
-        val p = trail.path
-        val n = p.size / 3
+        // Les étapes se raccordent : on met leurs chemins bout à bout (sans répéter le point commun).
+        val pts = ArrayList<Float>()
+        route.stages.forEach { (model, dz) ->
+            val sp = model.path
+            for (i in 0 until sp.size / 3) {
+                val z = sp[i * 3 + 2] + dz
+                if (pts.isNotEmpty() && z >= pts[pts.size - 1] - 1e-3f) continue
+                pts.add(sp[i * 3]); pts.add(sp[i * 3 + 1]); pts.add(z)
+            }
+        }
+        path = pts.toFloatArray()
+        val n = path.size / 3
         lens = FloatArray(n)
         for (i in 1 until n) {
-            lens[i] = lens[i - 1] + sqrt(sq(p[i * 3] - p[i * 3 - 3]) + sq(p[i * 3 + 1] - p[i * 3 - 2]) + sq(p[i * 3 + 2] - p[i * 3 - 1]))
+            lens[i] = lens[i - 1] + sqrt(sq(path[i * 3] - path[i * 3 - 3]) + sq(path[i * 3 + 1] - path[i * 3 - 2]) + sq(path[i * 3 + 2] - path[i * 3 - 1]))
         }
-        // Le dernier fanion (arrivée) est aux 10/10,5 du chemin.
-        walkLength = if (n > 0) lens[n - 1] * 10f / 10.5f else 0f
+        startS = sAtZ(route.startZ)
+        endS = sAtZ(route.endZ)
+        markers = FloatArray(route.markerZ.size * 4)
+        route.markerZ.forEachIndexed { k, z ->
+            val s = sAtZ(z)
+            val a = at(s)
+            val b = at(s + 0.75f)
+            var tx = b[0] - a[0]
+            var tz = b[2] - a[2]
+            val l = max(1e-4f, hypot(tx, tz))
+            tx /= l; tz /= l
+            // Comme dans trail.js : côté alterné selon le km, borne tournée vers le chemin.
+            val side = if (route.markerKm[k] % 2 != 0) 1f else -1f
+            val nx = -tz * side
+            val nz = tx * side
+            markers[k * 4] = a[0] + nx * 1.35f
+            markers[k * 4 + 1] = a[1] - 0.08f
+            markers[k * 4 + 2] = a[2] + nz * 1.35f
+            markers[k * 4 + 3] = atan2(-nx, -nz)
+        }
+    }
+
+    /** Distance le long du chemin du point de profondeur [z] (le chemin avance vers -z). */
+    private fun sAtZ(z: Float): Float {
+        val n = lens.size
+        if (n == 0) return 0f
+        if (z >= path[2]) return 0f
+        for (i in 1 until n) {
+            val z1 = path[i * 3 + 2]
+            if (z1 <= z) {
+                val z0 = path[i * 3 - 1]
+                val f = if (z0 > z1) ((z0 - z) / (z0 - z1)).coerceIn(0f, 1f) else 0f
+                return lens[i - 1] + (lens[i] - lens[i - 1]) * f
+            }
+        }
+        return lens[n - 1]
     }
 
     override fun onCreated(program: GlProgram) {
         this.program = program
-        trailMesh = GlMesh(trail)
+        stageMeshes = route.stages.map { GlMesh(it.first) }
+        horizonMesh = route.horizon?.let { GlMesh(it) }
+        commonMesh = route.common?.let { GlMesh(it) }
         walkerMesh = GlMesh(walker)
     }
 
@@ -254,7 +322,7 @@ class TrailScene(
         if (finishedAt >= 0f) drift += dt * 0.5f * ((t - finishedAt - 2.2f) / 2f).coerceIn(0f, 1f)
         shake *= exp(-dt * 2.5f)
 
-        val s = prog * walkLength
+        val s = startS + prog * (endS - startS)
         val p = at(s)
         val ahead = at(s + 2.5f)
         val behind = at(s - 1f)
@@ -310,11 +378,46 @@ class TrailScene(
         program.camera(proj, view)
         program.fog(20f, 260f, 0.72f, fog[0], fog[1], fog[2])
 
-        trailMesh.bind()
         program.bones(skeleton.identityRows)
-        Matrix.setIdentityM(m, 0)
-        program.model(m)
-        trailMesh.draw(0, trail.count)
+        // Décor lointain : suit la caméra, il paraît infiniment loin.
+        route.horizon?.let { hz ->
+            horizonMesh?.let { mh ->
+                mh.bind()
+                Matrix.setIdentityM(m, 0)
+                Matrix.translateM(m, 0, eye[0], 0f, eye[2])
+                program.model(m)
+                mh.draw(0, hz.count)
+            }
+        }
+        // Étapes du chemin, bout à bout.
+        route.stages.forEachIndexed { i, (model, dz) ->
+            val mesh = stageMeshes[i]
+            mesh.bind()
+            Matrix.setIdentityM(m, 0)
+            Matrix.translateM(m, 0, 0f, 0f, dz)
+            program.model(m)
+            mesh.draw(0, model.count)
+        }
+        // Bornes des km ronds traversés, puis l'arche à l'arrivée.
+        route.common?.let { cm ->
+            val mesh = commonMesh ?: return@let
+            mesh.bind()
+            for (k in 0 until markers.size / 4) {
+                Matrix.setIdentityM(m, 0)
+                Matrix.translateM(m, 0, markers[k * 4], markers[k * 4 + 1], markers[k * 4 + 2])
+                Matrix.rotateM(m, 0, markers[k * 4 + 3] * DEG, 0f, 1f, 0f)
+                program.model(m)
+                mesh.draw(0, cm.creatureCount)
+            }
+            val e = at(endS)
+            val e2 = at(endS + 1f)
+            val e0 = at(endS - 1f)
+            Matrix.setIdentityM(m, 0)
+            Matrix.translateM(m, 0, e[0], e[1], e[2])
+            Matrix.rotateM(m, 0, atan2(-(e2[0] - e0[0]), -(e2[2] - e0[2])) * DEG, 0f, 1f, 0f)
+            program.model(m)
+            mesh.draw(cm.decorStart, cm.decorCount)
+        }
 
         val mesh = walkerMesh
         val model = walker
@@ -341,7 +444,7 @@ class TrailScene(
     }
 
     private fun at(dist: Float): FloatArray {
-        val p = trail.path
+        val p = path
         val n = lens.size
         if (n == 0) return floatArrayOf(0f, 0f, 0f)
         val d = dist.coerceIn(0f, lens[n - 1])
