@@ -160,6 +160,7 @@ fun OnboardingScreen(state: AppState) {
                 ) {
                     Text("Changer de compagnon", style = MaterialTheme.typography.bodyLarge)
                 }
+            }
         }
     }
 }
