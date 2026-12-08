@@ -140,22 +140,25 @@ fun OnboardingScreen(state: AppState) {
                     com.evolutechs.kilomorph.ui.components.StravaConnectButton(state.stravaBusy) {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
                     }
-                } else {
-                    PrimaryButton("Découvrir en mode démo") { state.updateStrava(StravaStatus.DEMO) }
                     Text(
-                        "La connexion Strava sera activée dès que l’appli développeur Strava sera créée.",
+                        "Kilomorph a besoin de ton compte Strava : tes sorties sont la seule source de progression.",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Text(
+                        "La connexion Strava n’est pas encore configurée dans cette version.",
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Box(
-                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) {
-                        if (Strava.configured) state.updateStrava(StravaStatus.DEMO) else state.onboardingStep = 0
-                    },
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button) { state.onboardingStep = 0 },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (Strava.configured) "Plus tard (mode démo)" else "Changer de compagnon", style = MaterialTheme.typography.bodyLarge)
+                    Text("Changer de compagnon", style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

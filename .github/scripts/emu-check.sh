@@ -14,7 +14,7 @@ adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
 nodialog() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; }
 # Profil déjà configuré (compagnon choisi, mode démo, deux courses : 8 km puis 10 km).
 prefs() {
-  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><string name=\\\"demo_runs3\\\">${3:-8.0;60;330,10.0;140;315}</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><boolean name=\\\"debug_demo\\\" value=\\\"true\\\" /><string name=\\\"demo_runs3\\\">${3:-8.0;60;330,10.0;140;315}</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
 }
 # Cosmétiques portés : eq <chapeau> <île> <célébration>.
 eq() {
@@ -75,6 +75,14 @@ fi
 # Vrai serveur OVH : codes promo déployés ? (jeton bidon : 401 strava_token si bonus.php est là, 404 sinon)
 { curl -s -m 20 https://evolutechs.fr/kilomorph/strava.php; echo; curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{"access_token":"test"}' 'https://evolutechs.fr/kilomorph/strava.php?r=bonus'; echo; } > $OUT/serveur-ovh.txt 2>&1 || true
 cat $OUT/serveur-ovh.txt
+# GOD mode (préférence posée directement, le code reste secret) : boutique toute débloquée.
+prefs coureur_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />"
+tab god_boutique 3
+# Accueil sans Strava (plus de mode démo) : écran de connexion avec le bouton officiel.
+adb shell am force-stop $PKG
+adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">coureuse_route</string><string name=\\\"player_pseudo\\\">Yannick</string><string name=\\\"player_tag\\\">Y4N1</string></map>\" > shared_prefs/kilomorph.xml'"
+adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
+adb exec-out screencap -p > $OUT/revue_connexion.png
 python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
 MOCK=$!
 sleep 2
@@ -109,12 +117,16 @@ print(hit if 'hit' in dir() else "")
 PY
 }
 tap() { ui; local xy; xy=$(at "$1"); echo "tap $1 : $xy"; [ -n "$xy" ] && adb shell input tap $xy; }
-# Code promo : saisie de BIENVENUE dans le dernier champ du Profil (le 1er est le pseudo).
+# Code promo : on remonte le champ code promo à l'écran, saisie de BIENVENUE (dernier champ visible).
+adb shell input swipe 540 1600 540 1000 400; sleep 2
 tap EDITLAST; sleep 1
 adb shell input text bienvenue; sleep 1
 adb exec-out screencap -p > $OUT/strava_code_saisi.png
 adb shell input keyevent 66; sleep 5
+adb shell input keyevent 4; sleep 1
 adb exec-out screencap -p > $OUT/strava_code_valide.png
+# Revue Strava : « Mes dernières sorties » (View on Strava, Powered by Strava).
+for i in 1 2 3 4; do adb shell input swipe 540 1800 540 700 500; sleep 2; adb exec-out screencap -p > $OUT/revue_profil_$i.png; done
 adb shell input swipe 540 1700 540 600 500; sleep 3
 adb exec-out screencap -p > $OUT/strava_profil_b.png
 adb shell input swipe 540 1700 540 600 500; sleep 3

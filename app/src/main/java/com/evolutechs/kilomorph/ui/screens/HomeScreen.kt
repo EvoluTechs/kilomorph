@@ -218,7 +218,7 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text("${act.title} · ${Fmt.km(act.km)}", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        if (state.strava == StravaStatus.DEMO) "Exemple de sortie (mode démo)" else "Synchronisée depuis Strava ${act.whenLabel}",
+                        if (act.title == com.evolutechs.kilomorph.data.GENERATED_TITLE) "Générée par le GOD mode, pas une sortie Strava" else if (state.strava == StravaStatus.DEMO) "Exemple de sortie (mode démo)" else "Synchronisée depuis Strava ${act.whenLabel}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -240,13 +240,6 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
             }
         }
         DemoRunButton(state, Modifier.fillMaxWidth())
-        if (state.strava == StravaStatus.DEMO) {
-            Text(
-                "Données de démonstration : relie Strava dans Profil pour utiliser tes vraies sorties.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.clickable(role = Role.Button) { goTo(4) },
-            )
-        }
     }
 }
 

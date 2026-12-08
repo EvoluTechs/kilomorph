@@ -60,6 +60,15 @@ fun StravaConnectButton(busy: Boolean, modifier: Modifier = Modifier, onClick: (
 /** Logo officiel « Powered by Strava », partout où des données Strava sont affichées. */
 @Composable
 fun PoweredByStrava(modifier: Modifier = Modifier, height: Dp = 18.dp) {
-    val img = rememberAsset(StravaAssets.POWERED) ?: return
+    val img = rememberAsset(StravaAssets.POWERED)
+    if (img == null) {
+        // Repli tant que les images officielles ne sont pas dans assets/strava/.
+        androidx.compose.material3.Text(
+            "Powered by Strava",
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(color = com.evolutechs.kilomorph.ui.theme.Km.Muted),
+            modifier = modifier,
+        )
+        return
+    }
     Image(img, contentDescription = "Powered by Strava", contentScale = ContentScale.FillHeight, modifier = modifier.height(height))
 }

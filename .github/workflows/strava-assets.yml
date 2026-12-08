@@ -1,0 +1,28 @@
+name: Strava assets
+# Télécharge les kits officiels Strava (boutons et logos) et les publie en Release « strava-assets »
+# (ce cloud de développement ne joint pas developers.strava.com).
+on:
+  push:
+    branches: ["assets/strava"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Télécharger les zips officiels
+        run: |
+          mkdir kit && cd kit
+          for f in 1.1-Connect-with-Strava-Buttons.zip 1.2-Strava-API-Logos.zip; do
+            curl -fsSL -A "Mozilla/5.0" -o "$f" "https://developers.strava.com/downloads/$f"
+          done
+          ls -la
+          for f in *.zip; do unzip -l "$f"; done
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete strava-assets --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create strava-assets kit/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Kits officiels Strava" --notes "Boutons Connect with Strava et logos Powered by Strava (developers.strava.com/guidelines)."
