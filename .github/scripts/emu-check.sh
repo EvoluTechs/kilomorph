@@ -75,7 +75,7 @@ fi
 python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
 MOCK=$!
 sleep 2
-prefs coureuse_route "<string name=\\\"debug_server\\\">http://10.0.2.2:8765</string><string name=\\\"debug_strava_api\\\">http://10.0.2.2:8765/api/v3</string>"
+prefs coureuse_route "<string name=\\\"debug_server\\\">http://10.0.2.2:8765/strava.php</string><string name=\\\"debug_strava_api\\\">http://10.0.2.2:8765/api/v3</string>"
 adb logcat -c
 adb shell am force-stop $PKG
 adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog

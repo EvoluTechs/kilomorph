@@ -186,7 +186,8 @@ object StravaSync {
         }
     }
 
-    private fun server(route: String) = Strava.serverUrl + "/" + route
+    /** Route du serveur en paramètre (?r=token) : marche sur tout hébergement PHP, même sans PATH_INFO. */
+    private fun server(route: String) = Strava.serverUrl + (if ('?' in Strava.serverUrl) "&r=" else "?r=") + route
 
     private fun saveTokens(p: SharedPreferences, o: JSONObject) {
         val e = p.edit()

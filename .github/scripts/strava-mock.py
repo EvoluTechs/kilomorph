@@ -48,7 +48,8 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0).decode()
         LOG.write("POST %s %s\n" % (self.path, body))
-        route = urlparse(self.path).path.rstrip("/").split("/")[-1]
+        u = urlparse(self.path)
+        route = parse_qs(u.query).get("r", [u.path.rstrip("/").split("/")[-1]])[0]
         if route in ("token", "refresh"):
             return self.reply(200, {"access_token": "acc-%d" % time.time(), "refresh_token": "ref", "expires_at": now + 6 * 3600,
                                     "scope": "read,activity:read_all", "athlete": {"id": 42, "firstname": "Yannick"}})
