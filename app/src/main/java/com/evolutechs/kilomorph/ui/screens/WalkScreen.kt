@@ -208,7 +208,13 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
             ) { Text("✕", style = MaterialTheme.typography.titleMedium) }
         }
 
-        // Compteur pendant la balade, puis récapitulatif.
+        // Compteur pendant la balade, puis récapitulatif. Seul le contenu défile : les boutons
+        // « Revoir » et « Continuer » restent toujours visibles en bas du panneau.
+        val recapScroll = rememberScrollState()
+        // Le récap suit les lignes qui apparaissent, pour qu'on les voie sans faire défiler.
+        LaunchedEffect(showRecap, recapScroll.maxValue) {
+            if (showRecap && recapScroll.maxValue > 0) recapScroll.animateScrollTo(recapScroll.maxValue)
+        }
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -218,27 +224,37 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                 .clip(RoundedCornerShape(18.dp))
                 .background(Km.Glass)
                 .heightIn(max = 470.dp)
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(Fmt.km(run.km * p), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                Text(
-                    "+${Fmt.int((run.xp * p).toInt())} XP",
-                    style = MaterialTheme.typography.titleLarge.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
-                )
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(recapScroll),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(Fmt.km(run.km * p), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    Text(
+                        "+${Fmt.int((run.xp * p).toInt())} XP",
+                        style = MaterialTheme.typography.titleLarge.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
+                    )
+                }
+                if (!showRecap) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
+                AnimatedVisibility(showRecap, enter = fadeIn() + slideInVertically { it / 4 }) {
+                    Recap(
+                        run, recap, newBadges,
+                        onReward = {
+                            view.buzz(true)
+                            confetti.burst(0.5f, 0.72f, 55, angleDeg = -90f, spreadDeg = 80f, power = 0.8f)
+                        },
+                        onTick = { view.buzz(false) },
+                    )
+                }
             }
-            if (!showRecap) ProgressBar(p, "Balade : ${(p * 100).toInt()} %", height = 10.dp)
-            AnimatedVisibility(showRecap, enter = fadeIn() + slideInVertically { it / 4 }) {
-                Recap(
-                    run, recap, newBadges, onReplay = { replay++ }, onClose = onClose,
-                    onReward = {
-                        view.buzz(true)
-                        confetti.burst(0.5f, 0.72f, 55, angleDeg = -90f, spreadDeg = 80f, power = 0.8f)
-                    },
-                    onTick = { view.buzz(false) },
-                )
+            AnimatedVisibility(showRecap, enter = fadeIn()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlineButton("Revoir") { replay++ }
+                    PrimaryButton("Continuer", Modifier.weight(1f), onClick = onClose)
+                }
             }
         }
         ConfettiLayer(confetti)
@@ -249,10 +265,10 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
 @Composable
 private fun Recap(
     run: WalkRun, recap: RunRecap, newBadges: List<Badge>,
-    onReplay: () -> Unit, onClose: () -> Unit, onReward: () -> Unit, onTick: () -> Unit,
+    onReward: () -> Unit, onTick: () -> Unit,
 ) {
     var shown by remember { mutableIntStateOf(0) }
-    val total = 4 + recap.challenges.size + newBadges.size
+    val total = 3 + recap.challenges.size + newBadges.size
     val levelUp = recap.levelAfter > recap.levelBefore
     val firstBadge = 3 + recap.challenges.size
     LaunchedEffect(Unit) {
@@ -261,7 +277,7 @@ private fun Recap(
             val row = shown
             delay(if (row >= firstBadge && row < firstBadge + newBadges.size) 650 else 420)
             shown++
-            if ((row == 0 && levelUp) || (row >= firstBadge && row < firstBadge + newBadges.size)) onReward() else if (row < total - 1) onTick()
+            if ((row == 0 && levelUp) || (row >= firstBadge && row < firstBadge + newBadges.size)) onReward() else onTick()
         }
     }
     var level by remember { mutableStateOf(recap.levelProgressBefore) }
@@ -307,12 +323,6 @@ private fun Recap(
                         Text(b.rule, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-            }
-        }
-        Reveal(shown > i) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlineButton("Revoir") { onReplay() }
-                PrimaryButton("Continuer", Modifier.weight(1f), onClick = onClose)
             }
         }
     }
