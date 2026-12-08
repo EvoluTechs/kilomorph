@@ -14,7 +14,7 @@ adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
 nodialog() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; }
 # Profil déjà configuré (compagnon choisi, mode démo, deux courses : 8 km puis 10 km).
 prefs() {
-  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><string name=\\\"demo_runs3\\\">${3:-8.0;60;330,10.0;140;315}</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">$1</string><string name=\\\"strava\\\">DEMO</string><boolean name=\\\"debug_demo\\\" value=\\\"true\\\" /><string name=\\\"demo_runs3\\\">${3:-8.0;60;330,10.0;140;315}</string>$2</map>\" > shared_prefs/kilomorph.xml && cat shared_prefs/kilomorph.xml'"
 }
 # Cosmétiques portés : eq <chapeau> <île> <célébration>.
 eq() {
@@ -75,6 +75,14 @@ fi
 # Vrai serveur OVH : codes promo déployés ? (jeton bidon : 401 strava_token si bonus.php est là, 404 sinon)
 { curl -s -m 20 https://evolutechs.fr/kilomorph/strava.php; echo; curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{"access_token":"test"}' 'https://evolutechs.fr/kilomorph/strava.php?r=bonus'; echo; } > $OUT/serveur-ovh.txt 2>&1 || true
 cat $OUT/serveur-ovh.txt
+# GOD mode (préférence posée directement, le code reste secret) : boutique toute débloquée.
+prefs coureur_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />"
+tab god_boutique 3
+# Accueil sans Strava (plus de mode démo) : écran de connexion avec le bouton officiel.
+adb shell am force-stop $PKG
+adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && printf \"%s\" \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"species\\\">coureuse_route</string><string name=\\\"player_pseudo\\\">Yannick</string><string name=\\\"player_tag\\\">Y4N1</string></map>\" > shared_prefs/kilomorph.xml'"
+adb shell am start -n $PKG/.MainActivity; sleep 9; nodialog
+adb exec-out screencap -p > $OUT/revue_connexion.png
 python3 .github/scripts/strava-mock.py $OUT/strava-mock.log &
 MOCK=$!
 sleep 2

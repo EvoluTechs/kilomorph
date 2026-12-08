@@ -128,8 +128,9 @@ fun ProfileScreen(state: AppState) {
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
-            Text(if (state.real) "Mes sorties Strava" else "Nouvelle course", style = MaterialTheme.typography.titleMedium)
+            Text(if (state.godMode) "Mes sorties Strava · GOD mode" else "Mes sorties Strava", style = MaterialTheme.typography.titleMedium)
             DemoRunButton(state, Modifier.fillMaxWidth())
+            if (state.godMode) OutlineButton("Désactiver le GOD mode") { state.setGod(false) }
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

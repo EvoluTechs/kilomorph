@@ -289,7 +289,7 @@ object StravaSync {
             merge(ctx, p, fetched, names, initial, notify)
         } catch (e: Lost) {
             Log.w(TAG, "accès retiré")
-            StravaStore.clear(p.edit()).putBoolean(StravaStore.LOST, true).putString("strava", StravaStatus.DEMO.name).commit()
+            StravaStore.clear(p.edit()).putBoolean(StravaStore.LOST, true).putString("strava", StravaStatus.NONE.name).commit()
             cancel(ctx)
             Result(error = "L’accès à Strava a été retiré : reconnecte-toi depuis le Profil.")
         } catch (e: Exception) {

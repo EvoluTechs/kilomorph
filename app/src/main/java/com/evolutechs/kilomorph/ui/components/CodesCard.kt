@@ -64,7 +64,7 @@ fun PromoCodeCard(state: AppState, modifier: Modifier = Modifier) {
         )
         OutlinedTextField(
             value = code,
-            onValueChange = { v -> code = v.filter { it.isLetterOrDigit() || it == '-' }.take(32).uppercase() },
+            onValueChange = { v -> code = v.filter { it.isLetterOrDigit() || it == '-' || it == '!' }.take(32).uppercase() },
             singleLine = true,
             enabled = !state.bonusBusy,
             placeholder = { Text("Ex. BIENVENUE", color = Km.Muted) },

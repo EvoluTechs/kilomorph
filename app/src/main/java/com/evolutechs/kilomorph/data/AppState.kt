@@ -13,7 +13,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** NONE : accueil pas fini ; DEMO : chiffres d'exemple ; AUTHORIZED : compte Strava relié (jetons sur le téléphone). */
+/**
+ * NONE : Strava pas (ou plus) relié, l'accueil demande la connexion ; AUTHORIZED : compte Strava
+ * relié (jetons sur le téléphone). DEMO : chiffres d'exemple, réservé aux vérifications sur
+ * émulateur (version de test + préférence debug_demo) ; plus aucun bouton n'y mène.
+ */
 enum class StravaStatus { NONE, DEMO, AUTHORIZED }
 
 /**
@@ -29,6 +33,11 @@ data class WalkRun(
 )
 
 const val DEMO_RUN_KM = 10.0
+
+/** Empreinte SHA-256 de « kilomorph-god: » + code du GOD mode (le code n'est jamais écrit en clair). */
+private const val GOD_HASH = "69a38acb4f31cb64a8eba0faf0fd4dbef9474e71831831c49faa88246f046f28"
+/** Titre des courses générées par le GOD mode : jamais confondues avec une sortie Strava. */
+const val GENERATED_TITLE = "Course générée (GOD mode)"
 
 /** Une ligne du récap des sorties (Profil). [stravaId] permet le lien « Voir sur Strava ». */
 data class RecentRun(
@@ -68,7 +77,11 @@ class AppState(context: Context) {
     /** Statut enregistré ; une ancienne autorisation sans jetons (versions 0.1 à 0.18) repasse en démo. */
     private fun loadStatus(): StravaStatus {
         val s = runCatching { StravaStatus.valueOf(prefs.getString("strava", "NONE")!!) }.getOrDefault(StravaStatus.NONE)
-        return if (s == StravaStatus.AUTHORIZED && !StravaStore.connected(prefs)) StravaStatus.DEMO else s
+        return when {
+            s == StravaStatus.AUTHORIZED && !StravaStore.connected(prefs) -> StravaStatus.NONE
+            s == StravaStatus.DEMO && !(BuildConfig.DEBUG && prefs.getBoolean("debug_demo", false)) -> StravaStatus.NONE
+            else -> s
+        }
     }
 
     /** Vraies sorties Strava (vide en mode démo). */
@@ -88,7 +101,27 @@ class AppState(context: Context) {
 
     /** Courses à pied comptées, dans l'ordre : vraies sorties Strava ou courses de démo. */
     val runs: List<RunMetrics>
-        get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } else demoRuns
+        get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } + generatedRuns else demoRuns
+
+    /**
+     * GOD mode (code « promo » secret) : tout est débloqué et le bouton de génération de courses
+     * apparaît. Les courses générées s'ajoutent aux sorties Strava, toujours marquées comme générées.
+     */
+    var godMode by mutableStateOf(prefs.getBoolean("god_mode", false))
+        private set
+    /** Courses générées par le GOD mode (avec Strava relié). */
+    private val generatedRuns: List<RunMetrics> get() = if (godMode) demoRuns else emptyList()
+
+    /** Vrai si [code] est le code du GOD mode (seule son empreinte est dans l'app). */
+    private fun isGodCode(code: String): Boolean {
+        val d = java.security.MessageDigest.getInstance("SHA-256").digest(("kilomorph-god:" + code.trim().uppercase()).toByteArray())
+        return d.joinToString("") { "%02x".format(it) } == GOD_HASH
+    }
+
+    fun setGod(on: Boolean) {
+        godMode = on
+        prefs.edit().putBoolean("god_mode", on).apply()
+    }
     var performanceMode by mutableStateOf(prefs.getBoolean("perf", false))
         private set
     var onboardingStep by mutableStateOf(if (species == null) 0 else 2)
@@ -133,7 +166,7 @@ class AppState(context: Context) {
     )
         private set
 
-    fun ownsSpecies(s: Species): Boolean = s.free || s.id in ownedSpecies
+    fun ownsSpecies(s: Species): Boolean = godMode || s.free || s.id in ownedSpecies
 
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
@@ -150,7 +183,7 @@ class AppState(context: Context) {
     val inventory: List<Cosmetic> get() = Cosmetics.all.filter { owns(it) }
 
     /** Les objets du Passe sont débloqués d'office en mode démo (palier atteint). */
-    fun owns(c: Cosmetic): Boolean = c.pass || c.id in owned
+    fun owns(c: Cosmetic): Boolean = godMode || c.pass || c.id in owned
 
     /** Achète avec les éclats ; renvoie false s'il n'y en a pas assez. */
     fun buy(c: Cosmetic): Boolean {
@@ -300,6 +333,11 @@ class AppState(context: Context) {
     fun redeemCode(code: String) {
         val c = code.trim()
         if (c.isEmpty() || bonusBusy) return
+        if (isGodCode(c)) {
+            setGod(true)
+            bonusMessage = "GOD mode activé : tout est débloqué et le bouton « Générer une course » apparaît (Accueil et Profil)." to true
+            return
+        }
         if (!bonusReady) {
             bonusMessage = "Relie ton compte Strava pour utiliser un code." to false
             return
@@ -363,7 +401,7 @@ class AppState(context: Context) {
     /** Décalage de test (vérifications sur émulateur) pour placer le compagnon dans un autre biome. */
     private val demoOffsetKm: Double = prefs.getString("demo_offset_km", null)?.toDoubleOrNull() ?: 0.0
     val totalKm: Double
-        get() = (if (real) stravaRuns.sumOf { it.gameKm } else Demo.totalKm + demoExtraKm) + demoOffsetKm
+        get() = (if (real) stravaRuns.sumOf { it.gameKm } + generatedRuns.sumOf { it.km } else Demo.totalKm + demoExtraKm) + demoOffsetKm
     /** Position sur le Grand Voyage (10 000 km). */
     val journey: JourneySpot get() = Journey.spot(totalKm)
     /** Onglet à ouvrir (vérifications sur émulateur), puis remis à null. */
@@ -381,7 +419,10 @@ class AppState(context: Context) {
      */
     val outings: List<Outing>
         get() = if (real) {
-            stravaRuns.filter { it.counted }.map { Outing(it.start, it.gameKm, it.elevation, it.movingSec, it.running) }
+            stravaRuns.filter { it.counted }.map { Outing(it.start, it.gameKm, it.elevation, it.movingSec, it.running) } +
+                generatedRuns.mapIndexed { i, r ->
+                    Outing(demoTimes.getOrNull(i) ?: System.currentTimeMillis() / 1000, r.km, r.elevation, (r.paceSec * r.km).toInt(), true)
+                }
         } else {
             val now = System.currentTimeMillis() / 1000
             Demo.baseOutings(now) + demoRuns.mapIndexed { i, r ->
@@ -434,7 +475,10 @@ class AppState(context: Context) {
     /** Dernière sortie (null si aucune sortie Strava récente). */
     val lastActivity: Activity?
         get() = if (real) {
-            stravaRuns.lastOrNull()?.let {
+            val gen = generatedRuns.lastOrNull()
+            val genAt = demoTimes.getOrNull(generatedRuns.size - 1) ?: 0L
+            if (gen != null && genAt >= (stravaRuns.lastOrNull()?.start ?: 0L)) Activity(GENERATED_TITLE, gen.km, "Run", Weeks.whenLabel(genAt))
+            else stravaRuns.lastOrNull()?.let {
                 val title = prefs.getString(StravaStore.LAST_TITLE, null)?.takeIf { t -> t.isNotBlank() } ?: if (it.running) "Course" else "Marche"
                 Activity(title, it.km, if (it.running) "Run" else it.sport, Weeks.whenLabel(it.start), it.manual)
             }
@@ -461,7 +505,7 @@ class AppState(context: Context) {
     /** Statistiques utilisées pour les badges (courses à pied seulement, hors saisies manuelles). */
     val stats: RunStats
         get() {
-            if (real) return RunStats(totalKm, stravaRuns.filter { it.counted && it.running }.map { it.km }, streakWeeks)
+            if (real) return RunStats(totalKm, stravaRuns.filter { it.counted && it.running }.map { it.km } + generatedRuns.map { it.km }, streakWeeks)
             val past = Demo.history.filter { !it.manual && (it.sport == "Run" || it.sport == "TrailRun") }.map { it.km }
             return RunStats(totalKm, past + demoRuns.map { it.km }, Demo.streakWeeks)
         }
@@ -693,8 +737,8 @@ class AppState(context: Context) {
             stravaRuns = emptyList()
             referral = null
             prefs.edit().remove("badges_known").remove(Bonus.REFERRAL).apply()
-            updateStrava(StravaStatus.DEMO)
-            stravaMessage = "Strava est débranché. Tu repasses en mode démo."
+            updateStrava(StravaStatus.NONE)
+            stravaMessage = "Strava est débranché : reconnecte-toi pour continuer."
         }
     }
 }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -11,11 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.evolutechs.kilomorph.ui.theme.Km
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.RunNotifier
 
 /**
- * Mode démo : « Détection +10 km » simule une nouvelle course détectée sur Strava.
+ * Strava relié : synchronisation. GOD mode (ou vérification sur émulateur) : en plus, « Générer
+ * une course » ajoute une course de test de 10 km, toujours marquée comme générée.
  * Demande l'autorisation des notifications (Android 13+) la première fois.
  */
 @Composable
@@ -24,22 +28,21 @@ fun DemoRunButton(state: AppState, modifier: Modifier = Modifier) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         state.detectDemoRun(ctx)
     }
-    if (state.real) {
-        StravaSyncButton(state, modifier)
-        return
-    }
-    Column(modifier) {
-        PrimaryButton("Détection +10 km", Modifier.fillMaxWidth()) {
-            if (state.notificationsOn && Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx)) {
-                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                state.detectDemoRun(ctx)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (state.real) StravaSyncButton(state, Modifier.fillMaxWidth())
+        if (state.godMode || !state.real) {
+            PrimaryButton("Générer une course (+10 km)", Modifier.fillMaxWidth(), color = Km.Orange) {
+                if (state.notificationsOn && Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(ctx)) {
+                    ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    state.detectDemoRun(ctx)
+                }
             }
+            Text(
+                "GOD mode : course de test générée par l’app, jamais présentée comme une sortie Strava. Touche la notification pour la balade.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
-        Text(
-            "Mode démo : simule une nouvelle course Strava de 10 km. Touche la notification pour voir ton compagnon avancer sur le chemin.",
-            style = MaterialTheme.typography.bodySmall,
-        )
     }
 }
 
