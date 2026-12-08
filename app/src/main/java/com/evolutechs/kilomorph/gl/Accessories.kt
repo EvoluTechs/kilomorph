@@ -81,7 +81,8 @@ object Accessories {
             "hat_haut_forme_violet" -> topHat(b, 0x5B2C83, 0xF2C230)
             "hat_aureole" -> b.torus(0.36f, 0.045f, 0.55f, 0xFFE27A, 0.9f)
             "hat_sorciere" -> witch(b)
-            "hat_cornes" -> horns(b, 0xD8343A, 0.25f)
+            // Tête humaine (étirée) : cornes plus écartées et plus hautes, sinon cachées dans les cheveux.
+            "hat_cornes" -> if (a.depth > 1f) horns(b, 0xD8343A, 0.3f, 0.2f, 1.25f) else horns(b, 0xD8343A, 0.25f)
             "hat_viking" -> viking(b)
             "hat_helice" -> propeller(b)
             "hat_fleurs" -> flowers(b)
@@ -129,9 +130,9 @@ object Accessories {
         b.cone(-0.08f, 0.55f, 0f, 0.17f, 0.42f, c, tiltZ = 0.55f)
     }
 
-    private fun horns(b: Builder, c: Int, spread: Float) {
-        b.cone(0f, 0.02f, spread, 0.09f, 0.38f, c, tiltX = -0.55f)
-        b.cone(0f, 0.02f, -spread, 0.09f, 0.38f, c, tiltX = 0.55f)
+    private fun horns(b: Builder, c: Int, spread: Float, y: Float = 0.02f, scale: Float = 1f) {
+        b.cone(0f, y, spread, 0.09f * scale, 0.38f * scale, c, tiltX = -0.55f)
+        b.cone(0f, y, -spread, 0.09f * scale, 0.38f * scale, c, tiltX = 0.55f)
     }
 
     private fun viking(b: Builder) {
