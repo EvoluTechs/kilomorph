@@ -166,10 +166,11 @@ class CompanionScene(
         program.tint(1f, 1f, 1f, 0f, 0f)
         mesh.draw(model.shadowStart, model.shadowCount)
         // Familier (devant, à droite) et déco (derrière, à gauche), posés sur l'île.
-        val petScale = pet.scale(lk.pet, Cosmetics.byId(lk.pet)?.size ?: 0f, 0.42f)
+        // Un peu plus grand que dans la balade, et rapproché de la caméra pour rester dans le cadre.
+        val petScale = pet.scale(lk.pet, (Cosmetics.byId(lk.pet)?.size ?: 0f) * 1.25f, 0.5f)
         if (petScale > 0f) {
-            val petYaw = -0.55f + 0.45f * sin(t * 0.37f) + 0.25f * sin(t * 0.11f)
-            pet.draw(program, lk.pet, m, 0.5f, PetMotion.lift(lk.pet, t), 0.36f, petYaw, petScale)
+            val petYaw = -0.3f + 0.4f * sin(t * 0.37f) + 0.2f * sin(t * 0.11f)
+            pet.draw(program, lk.pet, m, 0.3f, PetMotion.lift(lk.pet, t) * 1.25f, 0.5f, petYaw, petScale)
         }
         val decoScale = deco.scale(lk.deco, Cosmetics.byId(lk.deco)?.size ?: 0f, 0.5f)
         if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale)

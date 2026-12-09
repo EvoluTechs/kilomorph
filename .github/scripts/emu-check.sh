@@ -75,7 +75,7 @@ if [ -n "${BOUTIQUE:-}" ]; then
   tab boutique_iles 3 ILE
   tab compagnon 2
   home coureuse_route "$(eq hat_poussin ile_lagon emote_salto)$(pd pet_chien deco_puits)"
-  home coureur_trail "$(eq hat_cowboy ile_or emote_danse)$(pd pet_panda deco_moulin)"
+  home coureur_trail "$(eq hat_cowboy ile_or emote_danse)$(pd pet_cheval_blanc deco_kiosque)"
   home taureau "$(eq hat_pirate '' '')$(pd pet_trex deco_tresor)"
   mkdir -p $OUT/familiers
   for p in pet_poussin pet_chat pet_alpaga pet_cheval pet_fantome pet_abeille pet_serpent pet_cerf; do
