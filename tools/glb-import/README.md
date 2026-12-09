@@ -100,3 +100,18 @@ Second pack Quaternius (CC0, Google Drive du site), dont seul le dossier glTF se
 (bouleaux, érables, 10 arbres morts, buissons, fleurs, herbes). Feuillage en `alphaMode: BLEND`,
 traité comme `MASK`. GLB convertis dans `/mnt/project-files/deco/ultimate/`, préfixe `us_`.
 Les cartes de feuilles à un quad par grappe (au moins 20 pièces de ≤ 2,5 faces) passent aussi en touffes.
+
+## Objets de boutique (v0.25.0) : `shop.py`
+
+Familiers, déco d'île et chapeaux rigolos viennent de GLB Quaternius (CC0) publiés sur Pixabay par
+Quaternius_CC0. `shop.py` réutilise `deco.build` (réduction, couleur par face, hauteur 1, base à y = 0)
+et écrit un petit KMM4 statique par objet dans `app/src/main/assets/models/shop/<id>.kmm` (tous les
+sommets sur l'os 0). La liste (id, n° Pixabay, budget de triangles) est `shop-items.tsv` ; sources et
+licences : `docs/SOURCES-boutique.md`. GLB d'origine : dossier du projet `boutique/glb/`.
+
+    python3 shop.py /chemin/des/glb ../../app/src/main/assets/models/shop shop-items.tsv
+
+Dans l'app : `gl/ShopModels.kt` charge les modèles ; le familier se pose devant l'île (petits bonds, ou
+vol plané si `fly`) et trottine à côté du compagnon en balade ; la déco se pose derrière, à gauche ;
+les chapeaux GLB passent par `Accessories.hat` (taille max = `size`). Récupération : pages Pixabay lues
+dans Chrome (fetch du GLB « processed_… » depuis la page), regroupées en un seul fichier téléchargé.

@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         )
         state = AppState(applicationContext)
         Sounds.init(applicationContext)
+        com.evolutechs.kilomorph.gl.ShopModels.init(applicationContext)
         state.handleIntent(intent)
         if (android.os.Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(this) && state.firstNotificationAsk()) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)

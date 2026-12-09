@@ -141,7 +141,7 @@ fun ShopScreen(state: AppState) {
             }
         } else {
             Text(sl.hint, style = MaterialTheme.typography.bodySmall)
-            Cosmetics.all.filter { it.slot == sl }.chunked(3).forEach { row ->
+            Cosmetics.all.filter { it.slot == sl }.sortedWith(compareBy({ it.pass }, { it.price })).chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { c ->
                         val worn = state.equipped[c.slot] == c.id

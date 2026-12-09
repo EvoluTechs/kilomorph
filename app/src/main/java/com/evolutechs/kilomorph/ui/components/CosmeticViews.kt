@@ -65,6 +65,7 @@ fun CosmeticImage(c: Cosmetic, species: Species, modifier: Modifier = Modifier, 
                 val img by produceState<ImageBitmap?>(null, c.id, species) {
                     value = when (c.slot) {
                         CosmeticSlot.CHAPEAU -> Thumbnails.hat(c.id)
+                        CosmeticSlot.FAMILIER, CosmeticSlot.DECO -> Thumbnails.prop(c.id)
                         else -> Thumbnails.island(ctx.applicationContext, species.id, c.id)
                     }?.asImageBitmap()
                 }

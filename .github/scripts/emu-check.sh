@@ -63,6 +63,30 @@ run() {
   grep -E "FATAL|AndroidRuntime|kilomorph|GLThread|Exception" $OUT/${name}_logcat.txt | head -80
 }
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
+# Familier et déco d'île portés : pd <familier> <déco>.
+pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string>"; }
+# Boutique seule (branche emu/boutique, ou lancement manuel sur une branche claude/…) : rayons familiers, déco, chapeaux, îles ; accueil et balade avec familier.
+case "${GITHUB_REF_NAME:-}" in emu/boutique|claude/*) BOUTIQUE=1 ;; esac
+if [ -n "${BOUTIQUE:-}" ]; then
+  prefs coureuse_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />$(eq hat_sombrero ile_sakura emote_salto)$(pd pet_dragon_or deco_cerisier)"
+  tab boutique_familiers 3 FAMILIER
+  tab boutique_deco 3 DECO
+  tab boutique_chapeaux 3 CHAPEAU
+  tab boutique_iles 3 ILE
+  tab compagnon 2
+  home coureuse_route "$(eq hat_poussin ile_lagon emote_salto)$(pd pet_chien deco_puits)"
+  home coureur_trail "$(eq hat_cowboy ile_or emote_danse)$(pd pet_panda deco_moulin)"
+  home taureau "$(eq hat_pirate '' '')$(pd pet_trex deco_tresor)"
+  mkdir -p $OUT/familiers
+  for p in pet_poussin pet_chat pet_alpaga pet_cheval pet_fantome pet_abeille pet_serpent pet_cerf; do
+    prefs coureur_route "$(eq hat_casquette_rouge '' '')$(pd $p deco_banc)"
+    adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 8; nodialog
+    adb exec-out screencap -p > $OUT/familiers/$p.png
+  done
+  prefs coureuse_route "$(eq hat_glace '' emote_salto)$(pd pet_husky '')$(off -200)"; run balade_familier 10.0 1000
+  prefs coureur_trail "$(pd pet_dragon '')$(off -190)"; run balade_dragon 6.0 600
+  exit 0
+fi
 # Accueil : les 4 coureurs gratuits (avec et sans chapeau), badges à gauche du compagnon.
 if [ "${GITHUB_REF_NAME:-}" != "emu/strava" ]; then
 home coureuse_route "$(eq hat_bonnet_rouge ile_fee emote_salto)"
