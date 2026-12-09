@@ -93,3 +93,10 @@ dans `build-props.sh`, `PROP_H` et les biomes de `trail.js`.
 - sinon (sapins, fougères, fleurs) : les faces presque transparentes sont retirées, le reste est
   réduit sans garder les bords ;
 - teinte `f=RRGGBB` : recolore le seul feuillage (ex. `nk_arbre5_auto`, `nk_tordu_vert`).
+
+## Ultimate Stylized Nature (v0.24.0)
+
+Second pack Quaternius (CC0, Google Drive du site), dont seul le dossier glTF sert : 36 modèles
+(bouleaux, érables, 10 arbres morts, buissons, fleurs, herbes). Feuillage en `alphaMode: BLEND`,
+traité comme `MASK`. GLB convertis dans `/mnt/project-files/deco/ultimate/`, préfixe `us_`.
+Les cartes de feuilles à un quad par grappe (au moins 20 pièces de ≤ 2,5 faces) passent aussi en touffes.

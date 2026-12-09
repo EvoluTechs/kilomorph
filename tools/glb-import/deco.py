@@ -88,7 +88,7 @@ def load(path):
                 if 'baseColorTexture' in pbr and 'TEXCOORD_0' in prim['attributes']:
                     uv = acc(prim['attributes']['TEXCOORD_0']).astype(np.float64)
                     tex = texture(pbr['baseColorTexture']['index'])
-                groups.append((P, I, uv, col, tex, mat.get('alphaMode') == 'MASK'))
+                groups.append((P, I, uv, col, tex, mat.get('alphaMode') in ('MASK', 'BLEND')))
         for c in n.get('children', []):
             walk(c, M)
 
@@ -272,7 +272,9 @@ def build(path, target, mode=None):
         if cut and tex is not None and UV is not None:
             comp = components(P, I)
             base = opaque_color(tex) * col if leaf is None else leaf
-            if comp.max() + 1 > 150:
+            ncomp = comp.max() + 1
+            if ncomp > 150 or (ncomp >= 20 and len(I) / ncomp <= 2.5):
+                # Cartes de feuilles (un quad par grappe).
                 tri, C = puffs(P, I, comp, t, base)
             else:
                 # Découpe alpha : on retire les faces presque transparentes, puis on réduit.
