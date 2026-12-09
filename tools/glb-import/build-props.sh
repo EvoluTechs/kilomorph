@@ -4,6 +4,8 @@
 D=${DECO:-/mnt/project-files/deco}
 # Stylized Nature MegaKit (Quaternius, CC0), converti en GLB par gltf2glb.py (préfixe nk_).
 M=$D/megakit
+# Ultimate Stylized Nature (Quaternius, CC0), dossier glTF converti par gltf2glb.py (préfixe us_).
+U=$D/ultimate
 cd "$(dirname "$0")"
 python3 deco.py ../companion-render/props.js \
   arbre_orange=$D/prairie/araxhs-low-poly-6022.glb:700 arbre_rose=$D/prairie/araxhs-low-poly-5992.glb:700 \
@@ -54,4 +56,13 @@ python3 deco.py ../companion-render/props.js \
   nk_plante1=$M/Plant_1_Big.glb:90 nk_trefle=$M/Clover_2.glb:80 \
   nk_champi=$M/Mushroom_Common.glb:110 nk_polypore=$M/Mushroom_Laetiporus.glb:130 \
   nk_roc1=$M/Rock_Medium_1.glb:90 nk_roc2=$M/Rock_Medium_2.glb:80 nk_roc3=$M/Rock_Medium_3.glb:90 \
-  nk_roc_rouge1=$M/Rock_Medium_1.glb:90:rouge nk_roc_rouge3=$M/Rock_Medium_3.glb:90:rouge
+  nk_roc_rouge1=$M/Rock_Medium_1.glb:90:rouge nk_roc_rouge3=$M/Rock_Medium_3.glb:90:rouge \
+  us_bouleau_or1=$U/BirchTree_1.glb:330 us_bouleau_or3=$U/BirchTree_3.glb:340 \
+  us_bouleau_vert2=$U/BirchTree_2.glb:360:f=7DB457 us_bouleau_vert5=$U/BirchTree_5.glb:330:f=6FA84E \
+  us_bouleau_givre=$U/BirchTree_4.glb:300:f=CFE8F6 us_erable1=$U/MapleTree_1.glb:300 us_erable2=$U/MapleTree_2.glb:320 \
+  us_erable5=$U/MapleTree_5.glb:310 us_mort1=$U/DeadTree_1.glb:260 us_mort3=$U/DeadTree_3.glb:260 us_mort2=$U/DeadTree_2.glb:260 \
+  us_mort8=$U/DeadTree_8.glb:260 us_mort_noir5=$U/DeadTree_5.glb:240:noir us_mort_noir9=$U/DeadTree_9.glb:240:noir \
+  us_mort_sec9=$U/DeadTree_9.glb:200 us_buisson=$U/Bush.glb:90 us_buisson_fleurs=$U/Bush_Flowers.glb:110 \
+  us_buisson_large=$U/Bush_Large_Flowers.glb:120 us_buisson_large_vert=$U/Bush_Large.glb:90 \
+  us_buisson_sombre=$U/Bush_Small.glb:90:f=3F7A4A us_fleurs2=$U/Flower_2_Clump.glb:110 us_fleurs4=$U/Flower_4_Clump.glb:110 \
+  us_fleurs5=$U/Flower_5_Clump.glb:110 us_fleurs3=$U/Flower_3_Clump.glb:110 us_herbe_large=$U/Grass_Large_Extruded.glb:84
