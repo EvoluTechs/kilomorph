@@ -110,6 +110,63 @@ internal class PetBody(private val seed: Int = 1) {
         return v - kotlin.math.floor(v)
     }
     private var draws = 0
+    private var animated = false
+    private var lastDt = 0f
+    private var speedN = 0f
+    private var partying = false
+    private var cIdle = 0f
+    private var cWalk = 0f
+    private var cRun = 0f
+    private var cFly = 0f
+
+    private fun smooth(a: Float, b: Float, v: Float): Float {
+        val u = ((v - a) / (b - a)).coerceIn(0f, 1f)
+        return u * u * (3f - 2f * u)
+    }
+
+    /**
+     * Pose du squelette (familiers animés) : repos, marche et course mélangés selon la vitesse,
+     * cadence accélérée quand il file ; battements d'ailes plus rapides en vol rapide.
+     * Écrit les matrices de peau dans [out] (3 lignes de 4 par os).
+     */
+    fun pose(an: PetAnim, out: FloatArray) {
+        animated = true
+        val n = an.bones * 12
+        java.util.Arrays.fill(out, 0, n, 0f)
+        val dt = lastDt
+        val sN = speedN
+        val fly = an.fly
+        if (fly != null) {
+            val rate = 1f + 0.7f * (sN / 6f).coerceIn(0f, 1f) + if (partying) 0.5f else 0f
+            cFly += dt * rate / fly.duration
+            an.accumulate(fly, cFly, 1f, out)
+            return
+        }
+        val idle = an.idle
+        val walk = an.walk
+        val run = an.run
+        if (walk == null || run == null) {
+            if (idle != null) { cIdle += dt / idle.duration; an.accumulate(idle, cIdle, 1f, out) }
+            return
+        }
+        val move = if (idle == null) 1f else smooth(0.12f, 0.9f, sN)
+        val r = smooth(2.2f, 4.5f, sN)
+        val walkRate = (sN / 1.6f).coerceIn(0.45f, 1.5f)
+        val runRate = (sN / 5f).coerceIn(0.8f, 1.7f)
+        if (idle != null && move < 1f) {
+            cIdle += dt / idle.duration
+            an.accumulate(idle, cIdle, 1f - move, out)
+        }
+        if (walk === run) {
+            cWalk += dt * (walkRate * (1f - r) + runRate * r) / walk.duration
+            an.accumulate(walk, cWalk, move, out)
+        } else {
+            cWalk += dt * walkRate / walk.duration
+            cRun += dt * runRate / run.duration
+            an.accumulate(walk, cWalk, move * (1f - r), out)
+            an.accumulate(run, cRun, move * r, out)
+        }
+    }
 
     private fun wrap(a: Float): Float {
         var r = a % TAU
@@ -138,6 +195,7 @@ internal class PetBody(private val seed: Int = 1) {
             kind = kindOf(id, fly)
             gait = gaitOf(kind)
             ready = false
+            animated = false
         }
         val h = max(height, 1e-3f)
         val g = gait
@@ -204,6 +262,8 @@ internal class PetBody(private val seed: Int = 1) {
             az += ((vz - ovz) / dt - az) * k
         }
         val speed = hypot(vx, vz)
+        lastDt = dt
+        speedN = speed / h
 
         // Allure : les bonds suivent la vitesse, avec une cadence plafonnée par espèce.
         val moving = (speed / (0.6f * h)).coerceIn(0f, 1f)
@@ -218,8 +278,9 @@ internal class PetBody(private val seed: Int = 1) {
         val ex = if (excitedSince >= 0f) t - excitedSince else -1f
         var party = 0f
         var spin = 0f
+        partying = false
         if (ex >= 0f) {
-            if (ex in 0.3f..3.3f) party = 1f
+            if (ex in 0.3f..3.3f) { party = 1f; partying = true }
             val u = ((ex - 1.1f) / 0.9f).coerceIn(0f, 1f)
             spin = TAU * (u * u * (3f - 2f * u))
         }
@@ -246,7 +307,9 @@ internal class PetBody(private val seed: Int = 1) {
 
         // Hauteur, écrasement / étirement.
         val b = abs(sin(phase))
-        val gaitLift = g.hop * b * gaitAmt
+        // Avec un squelette animé (pattes, ailes), le corps rebondit déjà : on garde peu de rebond procédural.
+        val proc = if (animated) 0.2f else 1f
+        val gaitLift = g.hop * b * gaitAmt * proc
         val lift: Float
         val squashNow: Float
         if (fly) {
@@ -266,10 +329,10 @@ internal class PetBody(private val seed: Int = 1) {
             squashNow = 0f
         } else {
             lift = (gaitLift + 0.18f * idleLift + 0.45f * partyLift) * h
-            val contact = (1f - b).pow(6) * gaitAmt
+            val contact = (1f - b).pow(6) * gaitAmt * proc
             val landing = if (idleU >= 0f) (1f - idleLift).pow(6) * 0.6f else 0f
             val partyLand = if (party > 0f) (1f - partyLift).pow(6) else 0f
-            val air = b * gaitAmt
+            val air = b * gaitAmt * proc
             squashNow = -g.squash * (contact + landing + partyLand) + g.squash * 0.45f * (air + 0.6f * partyLift)
         }
         y = ground + lift
@@ -293,7 +356,7 @@ internal class PetBody(private val seed: Int = 1) {
         } else 0f
         glanceOff += (glanceWant - glanceOff) * (1f - exp(-dt * 7f))
         val wiggle = when (kind) {
-            Kind.SLITHER -> 0.45f * sin(wigglePhase * 3f)
+            Kind.SLITHER -> 0.45f * proc * sin(wigglePhase * 3f)
             Kind.SCURRY, Kind.INSECT -> 0.12f * sin(wigglePhase * 5f + 1f)
             Kind.WADDLE -> 0.12f * sin(phase)
             else -> 0.05f * sin(wigglePhase * 0.9f)
@@ -323,10 +386,10 @@ internal class PetBody(private val seed: Int = 1) {
             pitch = (0.22f * cruise + 0.25f * aFwd).coerceIn(-0.35f, 0.45f) + floaty
             roll = (0.9f * aRight).coerceIn(-0.6f, 0.6f) + (if (kind == Kind.FLAP) 0.06f * sin(t * 2.7f) else 0f)
         } else {
-            val hopPitch = -g.pitch * cos(hopPh) * gaitAmt
+            val hopPitch = -g.pitch * cos(hopPh) * gaitAmt * proc
             val partyPitch = if (party > 0f) -0.18f * cos(partyU * PIF) * partyLift else 0f
             pitch = (hopPitch + partyPitch + 0.5f * aFwd).coerceIn(-0.4f, 0.4f)
-            val sway = g.roll * sin(phase) * gaitAmt
+            val sway = g.roll * sin(phase) * gaitAmt * proc
             roll = (sway + 0.6f * aRight).coerceIn(-0.35f, 0.35f)
         }
     }
