@@ -99,6 +99,13 @@ if [ "${GITHUB_REF_NAME:-}" = "emu/familiers" ]; then
   done
   exit 0
 fi
+# Rendu des 4 coureurs (branches emu/coureurs…) : accueil sans chapeau, puis deux balades.
+case "${GITHUB_REF_NAME:-}" in emu/coureurs*)
+  for sp in coureuse_route coureuse_trail coureur_route coureur_trail; do home $sp ""; done
+  prefs coureuse_route "$(off -200)"; run balade_coureuse 10.0 1000
+  prefs coureur_trail "$(off -190)"; run balade_coureur 8.0 800
+  exit 0 ;;
+esac
 # Boutique seule (branche emu/boutique, ou lancement manuel sur une branche claude/…) : rayons familiers, déco, chapeaux, îles ; accueil et balade avec familier.
 case "${GITHUB_REF_NAME:-}" in emu/boutique|claude/*) BOUTIQUE=1 ;; esac
 if [ -n "${BOUTIQUE:-}" ]; then
