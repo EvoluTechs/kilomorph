@@ -44,6 +44,8 @@ class CompanionScene(
     }
     private val hats = HatSlot(model, speciesId)
     private val pet = PropSlot()
+    private val petBody = PetBody(seed + 3)
+    private var poked = 0f
     private val deco = PropSlot()
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
@@ -97,6 +99,7 @@ class CompanionScene(
             pendingPoke = false
             life.react(listOf(Expression.JOIE, Expression.SURPRISE, Expression.FIER, Expression.JOIE)[rnd.nextInt(4)], 2.2f)
             yawTarget = -1.05f // se tourne vers toi
+            poked = 3.5f // le familier fait la fête aussi
         }
         // De temps en temps, il se retourne pour montrer un autre côté.
         nextTurn -= dt
@@ -169,8 +172,19 @@ class CompanionScene(
         // Un peu plus grand que dans la balade, et rapproché de la caméra pour rester dans le cadre.
         val petScale = pet.scale(lk.pet, (Cosmetics.byId(lk.pet)?.size ?: 0f) * 1.25f, 0.5f)
         if (petScale > 0f) {
-            val petYaw = -0.3f + 0.4f * sin(t * 0.37f) + 0.2f * sin(t * 0.11f)
-            pet.draw(program, lk.pet, m, 0.3f, PetMotion.lift(lk.pet, t) * 1.25f, 0.5f, petYaw, petScale)
+            // Il flâne autour de sa place, regarde son compagnon ou la caméra, sautille de temps en temps.
+            val c = Cosmetics.byId(lk.pet)
+            val flyAlt = c?.let { if (it.fly) it.size * 1.1f * 1.25f else 0f } ?: 0f
+            // Caméra ramenée dans le repère de l'île (qui tourne au doigt).
+            val ca = cos(angle * 1f); val sa = sin(angle * 1f)
+            val camX = 0.4f * ca - 4f * sa
+            val camZ = 0.4f * sa + 4f * ca
+            poked = max(0f, poked - dt)
+            petBody.update(
+                lk.pet, t, dt, 0.3f, 0.5f, 0f, -0.6f, -0.8f, 0f, 0f, camX, camZ,
+                petScale, 0.22f, flyAlt, 1f, poked > 0f,
+            )
+            pet.draw(program, lk.pet, m, petBody, petScale)
         }
         val decoScale = deco.scale(lk.deco, Cosmetics.byId(lk.deco)?.size ?: 0f, 0.5f)
         if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale)
@@ -215,6 +229,7 @@ class TrailScene(
     private val life = Life(skeleton, walker.height, walker.eyeR, 11).also { it.mood = Expression.JOIE }
     private val hats = HatSlot(walker, speciesId)
     private val pet = PropSlot()
+    private val petBody = PetBody(5)
     private val ident = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private var phase = 0f
     private var lastS = 0f
@@ -457,13 +472,21 @@ class TrailScene(
         val petId = style.pet
         val ps = pet.scale(petId, (Cosmetics.byId(petId)?.size ?: 0f) * sc, 0.42f * sc)
         if (ps > 0f) {
-            val q = at(s - 0.45f * sc)
+            // Pendant la course : un peu en retrait, sur la droite, avec inertie et promenade.
+            // À l'arrivée : il vient se placer devant, à côté du compagnon, et fait la fête.
             val nx = -tz; val nz = tx
-            pet.draw(
-                program, petId, ident,
-                q[0] + nx * 0.42f * sc, q[1] + 0.12f + PetMotion.lift(petId, t * 1.7f) * sc, q[2] + nz * 0.42f * sc,
-                yaw + PI.toFloat() / 2f, ps,
+            val arrived = finishedAt >= 0f
+            val q = if (arrived) at(s + 0.35f * sc) else at(s - 0.45f * sc)
+            val side = if (arrived) 0.62f else 0.42f
+            val c = Cosmetics.byId(petId)
+            val flyAlt = c?.let { if (it.fly) it.size * 1.1f * sc else 0f } ?: 0f
+            petBody.update(
+                petId, t, dt,
+                q[0] + nx * side * sc, q[2] + nz * side * sc, q[1] + 0.12f, tx, tz,
+                p[0], p[2], eye[0], eye[2],
+                ps, sc, flyAlt, if (arrived) 0.35f else 1f, arrived && t - finishedAt > 0.8f,
             )
+            pet.draw(program, petId, ident, petBody, ps)
         }
     }
 

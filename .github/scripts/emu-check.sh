@@ -64,7 +64,7 @@ run() {
 }
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
 # Familier et déco d'île portés : pd <familier> <déco>.
-pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string>"; }
+pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string><set name=\\\"owned\\\"><string>$1</string>${2:+<string>$2</string>}</set>"; }
 # Défis et « Revoir ma dernière course » (branche emu/defis) : onglet Défis, Profil, Accueil, balade rejouée.
 if [ "${GITHUB_REF_NAME:-}" = "emu/defis" ]; then
   prefs coureuse_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />" "8.0;60;330,10.0;140;315,6.0;30;300"
@@ -83,6 +83,20 @@ if [ "${GITHUB_REF_NAME:-}" = "emu/defis" ]; then
   for s in 3 3 4 4 6; do sleep $s; t=$((t+s)); adb exec-out screencap -p > $OUT/revoir_$(printf %02d $t)s.png; done
   adb logcat -d > $OUT/revoir_logcat.txt
   grep -E "FATAL|AndroidRuntime" $OUT/revoir_logcat.txt | head -40
+  exit 0
+fi
+# Familiers en mouvement (branche emu/familiers) : balades avec des familiers d'allures différentes.
+if [ "${GITHUB_REF_NAME:-}" = "emu/familiers" ]; then
+  prefs coureuse_route "$(pd pet_husky '')$(off -200)"; run fam_husky 10.0 1000
+  prefs coureur_trail "$(pd pet_slime '')$(off -190)"; run fam_slime 8.0 800
+  prefs coureur_route "$(pd pet_dragon '')$(off -180)"; run fam_dragon 6.0 600
+  prefs coureuse_trail "$(pd pet_crabe '')$(off -170)"; run fam_crabe 5.0 500
+  mkdir -p $OUT/ile
+  for p in pet_chien pet_abeille; do
+    prefs coureur_route "$(eq hat_casquette_rouge '' '')$(pd $p deco_banc)"
+    adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 8; nodialog
+    for k in 1 2 3; do adb exec-out screencap -p > $OUT/ile/${p}_$k.png; sleep 1; done
+  done
   exit 0
 fi
 # Boutique seule (branche emu/boutique, ou lancement manuel sur une branche claude/…) : rayons familiers, déco, chapeaux, îles ; accueil et balade avec familier.
