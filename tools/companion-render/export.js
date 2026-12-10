@@ -208,7 +208,7 @@
       dv.setInt8(o + 12, n8(v[3])); dv.setInt8(o + 13, n8(v[4])); dv.setInt8(o + 14, n8(v[5])); dv.setUint8(o + 15, 0);
       dv.setUint8(o + 16, c8(v[6])); dv.setUint8(o + 17, c8(v[7])); dv.setUint8(o + 18, c8(v[8]));
       dv.setUint8(o + 19, v[9] < 0 ? 255 : Math.round(Math.min(2, v[9]) / 2 * 254));
-      dv.setUint8(o + 20, v[10]); dv.setUint8(o + 21, v[11]); dv.setUint8(o + 22, Math.round(v[12] * 255)); dv.setUint8(o + 23, 0);
+      dv.setUint8(o + 20, v[10]); dv.setUint8(o + 21, v[11]); dv.setUint8(o + 22, Math.round(v[12] * 255)); dv.setUint8(o + 23, textured ? 0 : (v[13] || 0));
       if (textured) {
         var tu = v[13] == null ? 65535 : Math.min(65534, Math.round(v[13] * 65534));
         var tv = v[14] == null ? 65535 : Math.min(65534, Math.round(v[14] * 65534));
@@ -244,19 +244,30 @@
     var pos = f32(data.pos), nor = f32(data.nor), b0 = u8(data.b0), b1 = u8(data.b1), w = f32(data.w);
     // Couleur par sommet (personnages sans texture) ou coordonnées de texture.
     var col = data.col ? f32(data.col) : null, uv = col ? null : f32(data.uv);
+    // Matière des personnages (octet 23 : brillance, 0 = éclairage simple des anciens modèles).
+    var mat = data.mat ? u8(data.mat) : null;
     var n = data.count, box = new T.Box3();
     var parts = { creature: [], decor: [], shadow: [] };
     for (var i = 0; i < n; i++) {
       box.expandByPoint(new T.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
-      if (col) parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], col[i * 3], col[i * 3 + 1], col[i * 3 + 2], 0, b0[i], b1[i], w[i]]);
+      if (col) parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], col[i * 3], col[i * 3 + 1], col[i * 3 + 2], 0, b0[i], b1[i], w[i], mat ? mat[i] : 0]);
       else parts.creature.push([pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], nor[i * 3], nor[i * 3 + 1], nor[i * 3 + 2], 1, 1, 1, 0, b0[i], b1[i], w[i], uv[i * 2], uv[i * 2 + 1]]);
     }
     var size = box.getSize(new T.Vector3()), center = box.getCenter(new T.Vector3());
     var g = new T.Group();
-    var sh = new T.Mesh(new T.CircleGeometry(1, 20), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false }));
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.scale.setScalar(Math.max(size.x, size.z) * 0.55); g.add(sh);
+    var shR = Math.max(size.x, size.z) * (data.softShadow ? 0.75 : 0.55);
+    var sh = new T.Mesh(new T.CircleGeometry(1, data.softShadow ? 36 : 20), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.28, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.005; sh.scale.setScalar(shR); g.add(sh);
     var K = { bones: data.bones.map(function (b) { return { parent: b.parent, role: b.role, rank: b.rank, p: new T.Vector3(b.p[0], b.p[1], b.p[2]) }; }), S: { root: 0 } };
     collect(g, [], parts.shadow, { kind: data.kind }, K);
+    if (data.softShadow) {
+      // Ombre douce : dégradé radial (rouge = opacité relative), octet 23 > 0 pour le shader.
+      var R = shR;
+      parts.shadow.forEach(function (v) {
+        var r = Math.hypot(v[0], v[2]) / R;
+        v[6] = v[7] = v[8] = Math.max(0, 1 - r); v[13] = 255;
+      });
+    }
     collect(decor(T, islandSp, Math.max(0.85, Math.max(size.x, size.z) * 0.44 * 1.6)), parts.decor, null, null, null);
     var rad = Math.max(size.length() / 2, 0.9);
     var dist = rad / Math.sin(15 * Math.PI / 180) * 0.74 * 1.12;
