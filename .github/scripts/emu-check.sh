@@ -64,7 +64,7 @@ run() {
 }
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
 # Familier et déco d'île portés : pd <familier> <déco>.
-pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string>"; }
+pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string><set name=\\\"owned\\\"><string>$1</string>${2:+<string>$2</string>}</set>"; }
 # Défis et « Revoir ma dernière course » (branche emu/defis) : onglet Défis, Profil, Accueil, balade rejouée.
 if [ "${GITHUB_REF_NAME:-}" = "emu/defis" ]; then
   prefs coureuse_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />" "8.0;60;330,10.0;140;315,6.0;30;300"
