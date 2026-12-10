@@ -109,6 +109,8 @@ data class Challenge(
     val shards: Int = 0,
     val done: Boolean = false,
     val claimed: Boolean = false,
+    /** Période affichée en intertitre dans l'onglet Défis (Aujourd’hui, Cette semaine…). */
+    val period: String = "",
 )
 
 /** Données de démonstration, utilisées tant que Strava n'est pas relié. */

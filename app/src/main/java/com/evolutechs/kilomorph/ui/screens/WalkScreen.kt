@@ -237,7 +237,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Pill("Nouvelle course · Strava", Km.Strava)
+                if (run.replay) Pill("Ta dernière course · revue", Km.Lime) else Pill("Nouvelle course · Strava", Km.Strava)
                 Text(
                     "Sortie de ${Fmt.km(run.km)}",
                     style = MaterialTheme.typography.headlineMedium.copy(color = onSky, fontWeight = FontWeight.Bold),

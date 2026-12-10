@@ -18,8 +18,8 @@ import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.RunNotifier
 
 /**
- * Strava relié : synchronisation. GOD mode (ou vérification sur émulateur) : en plus, « Générer
- * une course » ajoute une course de test de 10 km, toujours marquée comme générée.
+ * Profil seulement. Strava relié : synchronisation. GOD mode (ou vérification sur émulateur) : en
+ * plus, « Générer une course » ajoute une course de test, toujours marquée comme générée.
  * Demande l'autorisation des notifications (Android 13+) la première fois.
  */
 @Composable
@@ -39,7 +39,7 @@ fun DemoRunButton(state: AppState, modifier: Modifier = Modifier) {
                 }
             }
             Text(
-                "GOD mode : course de test générée par l’app, jamais présentée comme une sortie Strava. Touche la notification pour la balade.",
+                "GOD mode : course de test générée par l’app, jamais présentée comme une sortie Strava. Touche la notification pour la balade, ou « Revoir ma dernière course ».",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
