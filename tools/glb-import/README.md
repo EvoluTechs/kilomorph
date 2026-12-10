@@ -115,3 +115,15 @@ Dans l'app : `gl/ShopModels.kt` charge les modèles ; le familier se pose devant
 vol plané si `fly`) et trottine à côté du compagnon en balade ; la déco se pose derrière, à gauche ;
 les chapeaux GLB passent par `Accessories.hat` (taille max = `size`). Récupération : pages Pixabay lues
 dans Chrome (fetch du GLB « processed_… » depuis la page), regroupées en un seul fichier téléchargé.
+
+## Familiers animés (pets.py, v0.28.0)
+
+Les animaux Quaternius sont riggés et livrés avec leurs animations. `pets.py` garde le maillage
+skinné (2 os par sommet, 30 os au plus) et échantillonne 24 images des clips repos / marche /
+course (Gallop, Run, Walk) ou vol (Flying) dans `assets/models/shop/<id>.kma` ; le `.kmm` du
+familier est remplacé. `gl/PetBody.kt` mélange les clips selon la vitesse.
+
+    python3 pets.py /mnt/project-files/boutique/glb ../../app/src/main/assets/models/shop shop-items.tsv [id ...]
+
+Sans GLB d'origine (cheval blanc 1081, baleine 1472, araignée 1368, guêpe 1463, poisson-globe 1265),
+le familier reste rigide et n'a que le mouvement procédural.
