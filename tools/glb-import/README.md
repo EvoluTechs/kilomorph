@@ -116,7 +116,7 @@ vol plané si `fly`) et trottine à côté du compagnon en balade ; la déco se 
 les chapeaux GLB passent par `Accessories.hat` (taille max = `size`). Récupération : pages Pixabay lues
 dans Chrome (fetch du GLB « processed_… » depuis la page), regroupées en un seul fichier téléchargé.
 
-## Familiers animés (pets.py, v0.28.0)
+## Familiers animés (pets.py, v0.29.0)
 
 Les animaux Quaternius sont riggés et livrés avec leurs animations. `pets.py` garde le maillage
 skinné (2 os par sommet, 30 os au plus) et échantillonne 24 images des clips repos / marche /
