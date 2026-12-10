@@ -65,6 +65,26 @@ run() {
 off() { echo "<string name=\\\"demo_offset_km\\\">$1</string>"; }
 # Familier et déco d'île portés : pd <familier> <déco>.
 pd() { echo "<string name=\\\"eq_FAMILIER\\\">$1</string><string name=\\\"eq_DECO\\\">$2</string>"; }
+# Défis et « Revoir ma dernière course » (branche emu/defis) : onglet Défis, Profil, Accueil, balade rejouée.
+if [ "${GITHUB_REF_NAME:-}" = "emu/defis" ]; then
+  prefs coureuse_route "<boolean name=\\\"god_mode\\\" value=\\\"true\\\" />" "8.0;60;330,10.0;140;315,6.0;30;300"
+  tab defis 1
+  adb shell input swipe 540 1700 540 600 500; sleep 3
+  adb exec-out screencap -p > $OUT/defis_d.png
+  adb shell input swipe 540 1700 540 600 500; sleep 3
+  adb exec-out screencap -p > $OUT/defis_e.png
+  tab profil 4
+  tab accueil 0
+  adb shell am force-stop $PKG
+  adb shell am start -n $PKG/.MainActivity; sleep 8; nodialog
+  adb logcat -c
+  adb shell am start -n $PKG/.MainActivity --ez kilomorph.replay true
+  t=0
+  for s in 3 3 4 4 6; do sleep $s; t=$((t+s)); adb exec-out screencap -p > $OUT/revoir_$(printf %02d $t)s.png; done
+  adb logcat -d > $OUT/revoir_logcat.txt
+  grep -E "FATAL|AndroidRuntime" $OUT/revoir_logcat.txt | head -40
+  exit 0
+fi
 # Boutique seule (branche emu/boutique, ou lancement manuel sur une branche claude/…) : rayons familiers, déco, chapeaux, îles ; accueil et balade avec familier.
 case "${GITHUB_REF_NAME:-}" in emu/boutique|claude/*) BOUTIQUE=1 ;; esac
 if [ -n "${BOUTIQUE:-}" ]; then

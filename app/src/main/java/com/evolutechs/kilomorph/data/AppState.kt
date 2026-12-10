@@ -30,6 +30,8 @@ data class WalkRun(
     val gaugesBefore: Gauges = Gauges.FULL, val gaugesAfter: Gauges = Gauges.FULL,
     /** Défis (Solo et Saison) avant et après la course, pour le récapitulatif. */
     val challengesBefore: List<Challenge> = emptyList(), val challengesAfter: List<Challenge> = emptyList(),
+    /** Balade rejouée à la demande (« Revoir ma dernière course »), pas une course qui vient d'arriver. */
+    val replay: Boolean = false,
 )
 
 const val DEMO_RUN_KM = 10.0
@@ -58,6 +60,8 @@ const val EXTRA_JOURNEY = "kilomorph.journey"
 /** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
 const val EXTRA_TAB = "kilomorph.tab"
 const val EXTRA_SHOP = "kilomorph.shop"
+/** Rejoue la dernière course au lancement (vérifications sur émulateur). */
+const val EXTRA_REPLAY = "kilomorph.replay"
 
 /** État de l'app, sauvegardé dans les préférences du téléphone. */
 class AppState(context: Context) {
@@ -104,8 +108,9 @@ class AppState(context: Context) {
         get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } + generatedRuns else demoRuns
 
     /**
-     * GOD mode (code « promo » secret) : tout est débloqué et le bouton de génération de courses
-     * apparaît. Les courses générées s'ajoutent aux sorties Strava, toujours marquées comme générées.
+     * GOD mode (code « promo » secret) : seul le bouton « Générer une course » apparaît, dans le
+     * Profil (rien n'est débloqué). Les courses générées s'ajoutent aux sorties Strava, toujours
+     * marquées comme générées.
      */
     var godMode by mutableStateOf(prefs.getBoolean("god_mode", false))
         private set
@@ -152,7 +157,9 @@ class AppState(context: Context) {
 
     /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
     fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
-        val e = if (trying != null) equipped + (trying.slot to trying.id) else equipped
+        // Objets portés du temps où le GOD mode débloquait tout : retirés s'ils ne sont pas possédés.
+        val worn = equipped.filterValues { id -> Cosmetics.byId(id)?.let { owns(it) } ?: true }
+        val e = if (trying != null) worn + (trying.slot to trying.id) else worn
         return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE], e[CosmeticSlot.FAMILIER], e[CosmeticSlot.DECO])
     }
 
@@ -166,7 +173,7 @@ class AppState(context: Context) {
     )
         private set
 
-    fun ownsSpecies(s: Species): Boolean = godMode || s.free || s.id in ownedSpecies
+    fun ownsSpecies(s: Species): Boolean = s.free || s.id in ownedSpecies
 
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
@@ -183,7 +190,7 @@ class AppState(context: Context) {
     val inventory: List<Cosmetic> get() = Cosmetics.all.filter { owns(it) }
 
     /** Les objets du Passe sont débloqués d'office en mode démo (palier atteint). */
-    fun owns(c: Cosmetic): Boolean = godMode || c.pass || c.id in owned
+    fun owns(c: Cosmetic): Boolean = c.pass || c.id in owned
 
     /** Achète avec les éclats ; renvoie false s'il n'y en a pas assez. */
     fun buy(c: Cosmetic): Boolean {
@@ -335,7 +342,7 @@ class AppState(context: Context) {
         if (c.isEmpty() || bonusBusy) return
         if (isGodCode(c)) {
             setGod(true)
-            bonusMessage = "GOD mode activé : tout est débloqué et le bouton « Générer une course » apparaît (Accueil et Profil)." to true
+            bonusMessage = "GOD mode activé : le bouton « Générer une course » apparaît dans le Profil." to true
             return
         }
         if (!bonusReady) {
@@ -568,6 +575,20 @@ class AppState(context: Context) {
         )
     }
 
+    /** Dernière sortie à revoir en balade 3D (null s'il n'y en a pas). */
+    val canReplay: Boolean get() = lastActivity != null && species != null
+
+    /**
+     * Rejoue la balade 3D de la dernière sortie (Strava, générée ou de démo), avec son récap :
+     * jauges et défis avant et après. Les badges déjà annoncés ne reviennent pas.
+     */
+    fun replayLastRun() {
+        val act = lastActivity ?: return
+        if (species == null) return
+        newBadges = emptyList()
+        walk = walkFor(act.km, act.xp).copy(replay = true)
+    }
+
     fun closeWalk() {
         walk = null
     }
@@ -630,6 +651,11 @@ class AppState(context: Context) {
         if (intent?.getBooleanExtra(EXTRA_JOURNEY, false) == true) {
             intent.removeExtra(EXTRA_JOURNEY)
             journeyOpen = true
+            return
+        }
+        if (intent?.getBooleanExtra(EXTRA_REPLAY, false) == true) {
+            intent.removeExtra(EXTRA_REPLAY)
+            replayLastRun()
             return
         }
         if (intent?.hasExtra(RunNotifier.EXTRA_WALK_KM) == true) {

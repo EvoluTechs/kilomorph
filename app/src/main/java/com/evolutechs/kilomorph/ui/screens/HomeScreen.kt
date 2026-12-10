@@ -37,6 +37,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Demo
+import com.evolutechs.kilomorph.data.Challenges
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.ui.components.VerticalGauges
 import com.evolutechs.kilomorph.ui.components.moodFor
@@ -49,7 +50,8 @@ import com.evolutechs.kilomorph.data.Badges
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.width
-import com.evolutechs.kilomorph.ui.components.DemoRunButton
+import com.evolutechs.kilomorph.ui.components.StravaSyncButton
+import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.BiomeVignette
@@ -224,11 +226,12 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 }
                 Text("+${Fmt.int(act.xp)} XP", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold))
             }
+            if (state.canReplay) OutlineButton("Revoir ma dernière course", Modifier.fillMaxWidth()) { state.replayLastRun() }
             if (state.real) com.evolutechs.kilomorph.ui.components.PoweredByStrava()
         }
 
         // Défi de la semaine (calculé sur les sorties), ouvre l'onglet Défis.
-        state.challenges(0).firstOrNull { it.kind == "Hebdo" }?.let { c ->
+        state.challenges(0).firstOrNull { it.period == Challenges.WEEK }?.let { c ->
             KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { goTo(1) }, color = Km.Glass) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Défi de la semaine · ${c.title}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -239,7 +242,8 @@ fun HomeScreen(state: AppState, goTo: (Int) -> Unit) {
                 Text(c.meta, style = MaterialTheme.typography.bodySmall)
             }
         }
-        DemoRunButton(state, Modifier.fillMaxWidth())
+        // Le générateur de course (GOD mode) n'est que dans le Profil.
+        if (state.real) StravaSyncButton(state, Modifier.fillMaxWidth())
     }
 }
 

@@ -94,7 +94,17 @@ private fun ChallengeList(state: AppState, tab: Int, color: Color, goTo: (Int) -
             style = MaterialTheme.typography.titleSmall.merge(shadowed).copy(color = Km.Lime),
         )
     }
+    val done = list.count { it.done }
+    Text(
+        "$done défi${if (done > 1) "s" else ""} réussi${if (done > 1) "s" else ""} sur ${list.size}",
+        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+    )
+    var lastPeriod: String? = null
     list.forEach { c ->
+        if (c.period != lastPeriod) {
+            lastPeriod = c.period
+            Text(c.period, style = MaterialTheme.typography.titleMedium.merge(shadowed), modifier = Modifier.padding(top = 6.dp))
+        }
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
