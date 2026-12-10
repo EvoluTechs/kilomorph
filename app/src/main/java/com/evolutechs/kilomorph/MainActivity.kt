@@ -1,58 +1,65 @@
 package com.evolutechs.kilomorph
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.activity.result.contract.ActivityResultContracts
+import com.evolutechs.kilomorph.data.RunNotifier
+import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Sounds
+import com.evolutechs.kilomorph.data.StravaSync
+import com.evolutechs.kilomorph.ui.KilomorphApp
 import com.evolutechs.kilomorph.ui.theme.KilomorphTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var state: AppState
+    /** Accès aux notifications (Android 13+), demandé dès le premier lancement. */
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) state.setNotifications(false)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(0xFF0B161C.toInt()),
+        )
+        state = AppState(applicationContext)
+        Sounds.init(applicationContext)
+        com.evolutechs.kilomorph.gl.ShopModels.init(applicationContext)
+        state.handleIntent(intent)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && RunNotifier.needsPermission(this) && state.firstNotificationAsk()) {
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
-            KilomorphTheme {
-                HomeScreen()
-            }
+            KilomorphTheme { KilomorphApp(state) }
         }
     }
-}
 
-@Composable
-fun HomeScreen() {
-    Scaffold { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Kilomorph", style = MaterialTheme.typography.displaySmall)
-            Text(
-                "Cours, gagne de l'expérience et fais évoluer ton personnage.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = { /* Connexion Strava : étape suivante */ }) {
-                Text("Connecter Strava")
-            }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        state.reload()
+        state.handleIntent(intent)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Sounds.setForeground(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Sounds.setForeground(true)
+        // Ce que la vérification de fond a trouvé, puis une vérification si la dernière date un peu.
+        state.reload()
+        state.syncPlayer()
+        if (state.real) {
+            StravaSync.schedule(applicationContext)
+            state.syncStrava()
+            state.refreshBonus()
         }
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun HomeScreenPreview() {
-    KilomorphTheme { HomeScreen() }
 }

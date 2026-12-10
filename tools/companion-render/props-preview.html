@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#BFDDEA}canvas{display:block;width:100%;height:100%}</style></head>
+<body><canvas id="cv"></canvas>
+<script src="three.min.js"></script>
+<script src="props.js"></script>
+<script>
+// Aperçu des décors GLB importés (props.js), côte à côte. #<angle>
+(function () {
+  var T = window.THREE;
+  var ang = Number(location.hash.slice(1) || 0.6);
+  var r = new T.WebGLRenderer({ canvas: document.getElementById('cv'), antialias: true });
+  r.setSize(innerWidth, innerHeight, false); r.outputColorSpace = T.SRGBColorSpace;
+  var sc = new T.Scene(); sc.background = new T.Color(0xBFDDEA);
+  sc.add(new T.HemisphereLight(0xffffff, 0x445544, 1.6));
+  var sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 6, 4); sc.add(sun);
+  var names = Object.keys(TRAIL_PROPS), x = 0;
+  names.forEach(function (n) {
+    var P = TRAIL_PROPS[n], geo = new T.BufferGeometry(), col = [];
+    geo.setAttribute('position', new T.Float32BufferAttribute(P.p, 3));
+    P.c.forEach(function (h) { var c = new T.Color(h); for (var k = 0; k < 3; k++) col.push(c.r, c.g, c.b); });
+    geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    var m = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }));
+    m.position.x = x + P.w / 2; m.rotation.y = ang; x += P.w + 0.3; sc.add(m);
+  });
+  var cam = new T.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100);
+  cam.position.set(x / 2, 0.9, x * 0.95); cam.lookAt(x / 2, 0.45, 0);
+  r.render(sc, cam); window.done = true;
+})();
+</script></body></html>

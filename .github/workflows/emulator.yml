@@ -1,0 +1,49 @@
+name: Emulator check
+
+on:
+  push:
+    branches: ["emu/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleDebug $( [ "$GITHUB_REF_NAME" = emu/strava ] || echo assembleRelease )
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: sh .github/scripts/emu-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emu-out
+          path: emu-out/
+      - name: Publier les captures (Release « emu-shots »)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd emu-out && zip -q -r ../emu-out.zip . && cd ..
+          gh release delete emu-shots --yes --cleanup-tag || true
+          gh release create emu-shots emu-out.zip --target "$GITHUB_SHA" --prerelease --title "Captures émulateur" --notes "Captures de la balade de fin de course (CI)."

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône de notification : œuf Kilomorph (monochrome). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2C8.1,2 5,8.2 5,13.2C5,18 8.1,22 12,22C15.9,22 19,18 19,13.2C19,8.2 15.9,2 12,2ZM9,10.5L11,12.5L9,14.5L7.8,13.3L8.6,12.5L7.8,11.7ZM13,9L15.6,11.6L13,14.2L11.8,13L13.2,11.6L11.8,10.2Z" />
+</vector>

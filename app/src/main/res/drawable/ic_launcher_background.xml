@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Fond sombre Kilomorph et crête de montagnes -->
+    <path android:fillColor="#0E1B22" android:pathData="M0.00,0.00 L108.00,0.00 L108.00,108.00 L0.00,108.00 Z" />
+    <path android:fillColor="#14303A" android:pathData="M0.00,82.00 L24.00,64.00 L40.00,74.00 L62.00,54.00 L84.00,72.00 L108.00,60.00 L108.00,108.00 L0.00,108.00 Z" />
+</vector>

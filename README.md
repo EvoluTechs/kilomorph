@@ -1,14 +1,24 @@
 # Kilomorph
 
-Application Android de défis de course : les km parcourus (via Strava) font évoluer un personnage 3D.
+Application Android de défis de course : chaque km couru (via Strava) fait évoluer un compagnon 3D.
+
+## Ce que contient la v1 (version de test)
+- 4 compagnons 3D originaux (Braise, Sylve, Galet, Brise), 7 stades chacun, rendus en 3D
+  (modèles 3D pré-calculés en vues tournantes, `app/src/main/assets/frames/`).
+- Fond nature lac et montagne animé, plans en parallaxe pendant les changements d'écran.
+- Écrans : accueil en 2 étapes (choix du compagnon, connexion Strava), Accueil, Défis,
+  Compagnon (évolution), Boutique et Passe de saison, Profil.
+- Données de démonstration tant que Strava et le serveur ne sont pas branchés.
 
 ## Stack
-- Kotlin + Jetpack Compose (Material 3)
-- 3D : SceneView (Filament), modèles glTF/GLB — à venir
-- Données de course : API Strava (OAuth + webhooks) — à venir
-- Backend : Supabase — à venir
+- Kotlin + Jetpack Compose (Material 3), minSdk 26
+- 3D : modèles three.js (r159) pré-calculés en 36 vues par créature (`tools/companion-render`), affichés en rotation dans Compose
+- Strava : OAuth mobile (`kilomorph://kilomorph.app/strava`), voir [docs/STRAVA_SETUP.md](docs/STRAVA_SETUP.md)
+- Backend : Supabase, à venir (échange de jeton Strava, webhooks, XP)
 
 ## Construire
-- Android Studio : ouvrir le dossier, puis Run.
-- Ligne de commande : `./gradlew assembleDebug` (JDK 17+).
-- Chaque push sur `main` produit un APK de debug téléchargeable dans l'onglet Actions de GitHub.
+- Chaque push sur `main` produit un APK de test dans l'onglet **Actions** (artefact `kilomorph-debug-apk`).
+- En local : `./gradlew assembleDebug` (JDK 17+, SDK Android 37).
+
+## Crédits
+- three.js (licence MIT), polices Inter et Space Grotesk (SIL Open Font License).

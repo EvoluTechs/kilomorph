@@ -1,0 +1,15 @@
+# Le fichier de configuration (Client Secret) n'est jamais servi.
+<Files "config.php">
+  Require all denied
+</Files>
+<Files "config.example.php">
+  Require all denied
+</Files>
+Options -Indexes
+AcceptPathInfo On
+<Files "bonus.php">
+  Require all denied
+</Files>
+<Files "social.php">
+  Require all denied
+</Files>
