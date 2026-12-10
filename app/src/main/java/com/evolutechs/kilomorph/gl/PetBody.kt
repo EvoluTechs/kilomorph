@@ -169,7 +169,7 @@ internal class PetBody(private val seed: Int = 1) {
         }
         // Vitesse de la cible (lissée) : le familier l'anticipe, sinon il traînerait loin derrière.
         if (dt > 1e-4f) {
-            val k = 1f - exp(-dt * 10f)
+            val k = 1f - exp(-dt * 25f)
             tvx += ((tx - prevTx) / dt - tvx) * k
             tvz += ((tz - prevTz) / dt - tvz) * k
         }
@@ -186,6 +186,17 @@ internal class PetBody(private val seed: Int = 1) {
             val accZ = om * om * (gz - z) + 2f * ze * om * (tvz - vz)
             vx += accX * hs; vz += accZ * hs
             x += vx * hs; z += vz * hs
+        }
+        // Laisse : le coureur file très vite (une course en ~11 s) ; dans les virages, l'inertie
+        // l'enverrait loin du chemin. Il ne s'écarte jamais de plus d'une demi-taille de coureur.
+        val maxDev = (if (fly) 0.7f else 0.5f) * reach
+        val dx = x - gx; val dz = z - gz
+        val dev = hypot(dx, dz)
+        if (dev > maxDev) {
+            val ux = dx / dev; val uz = dz / dev
+            x = gx + ux * maxDev; z = gz + uz * maxDev
+            val out = (vx - tvx) * ux + (vz - tvz) * uz
+            if (out > 0f) { vx -= out * ux; vz -= out * uz }
         }
         if (dt > 1e-4f) {
             val k = 1f - exp(-dt * 6f)
