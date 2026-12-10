@@ -1,6 +1,7 @@
 package com.evolutechs.kilomorph.gl
 
 import android.opengl.Matrix
+import com.evolutechs.kilomorph.data.Cosmetics
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -42,6 +43,8 @@ class CompanionScene(
         sqrt(r).coerceAtLeast(model.height * 0.25f)
     }
     private val hats = HatSlot(model, speciesId)
+    private val pet = PropSlot()
+    private val deco = PropSlot()
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
     private val skeleton = Skeleton(model)
@@ -162,6 +165,15 @@ class CompanionScene(
         mesh.draw(model.decorStart, model.decorCount)
         program.tint(1f, 1f, 1f, 0f, 0f)
         mesh.draw(model.shadowStart, model.shadowCount)
+        // Familier (devant, à droite) et déco (derrière, à gauche), posés sur l'île.
+        // Un peu plus grand que dans la balade, et rapproché de la caméra pour rester dans le cadre.
+        val petScale = pet.scale(lk.pet, (Cosmetics.byId(lk.pet)?.size ?: 0f) * 1.25f, 0.5f)
+        if (petScale > 0f) {
+            val petYaw = -0.3f + 0.4f * sin(t * 0.37f) + 0.2f * sin(t * 0.11f)
+            pet.draw(program, lk.pet, m, 0.3f, PetMotion.lift(lk.pet, t) * 1.25f, 0.5f, petYaw, petScale)
+        }
+        val decoScale = deco.scale(lk.deco, Cosmetics.byId(lk.deco)?.size ?: 0f, 0.5f)
+        if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale)
     }
 }
 
@@ -202,6 +214,8 @@ class TrailScene(
     private val skeleton = Skeleton(walker)
     private val life = Life(skeleton, walker.height, walker.eyeR, 11).also { it.mood = Expression.JOIE }
     private val hats = HatSlot(walker, speciesId)
+    private val pet = PropSlot()
+    private val ident = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private var phase = 0f
     private var lastS = 0f
     private var celebrated = false
@@ -439,6 +453,18 @@ class TrailScene(
         Matrix.scaleM(m, 0, sc, sc, sc)
         program.model(m)
         mesh.draw(model.shadowStart, model.shadowCount)
+        // Familier : il trottine à côté du compagnon, un peu en retrait.
+        val petId = style.pet
+        val ps = pet.scale(petId, (Cosmetics.byId(petId)?.size ?: 0f) * sc, 0.42f * sc)
+        if (ps > 0f) {
+            val q = at(s - 0.45f * sc)
+            val nx = -tz; val nz = tx
+            pet.draw(
+                program, petId, ident,
+                q[0] + nx * 0.42f * sc, q[1] + 0.12f + PetMotion.lift(petId, t * 1.7f) * sc, q[2] + nz * 0.42f * sc,
+                yaw + PI.toFloat() / 2f, ps,
+            )
+        }
     }
 
     private fun at(dist: Float): FloatArray {

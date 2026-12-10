@@ -43,6 +43,12 @@ object Thumbnails {
         draw(m, 0, m.count, null, floatArrayOf(0.55f, 0.75f, 1f), 1.02f)
     }
 
+    /** Objet de boutique tiré d'un GLB (familier, déco), vu de trois quarts face. */
+    suspend fun prop(id: String): Bitmap? = render("prop:$id") {
+        val sh = ShopModels.load(id) ?: return@render null
+        draw(sh.model, 0, sh.model.count, null, floatArrayOf(0.6f, 0.45f, 1f), 0.95f)
+    }
+
     /** Île de [speciesId] avec le thème [islandId] (sans le compagnon). */
     suspend fun island(ctx: Context, speciesId: String, islandId: String): Bitmap? = render("ile:$speciesId:$islandId") {
         val m = Models.load(ctx, speciesId)

@@ -153,7 +153,7 @@ class AppState(context: Context) {
     /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
     fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
         val e = if (trying != null) equipped + (trying.slot to trying.id) else equipped
-        return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE])
+        return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE], e[CosmeticSlot.FAMILIER], e[CosmeticSlot.DECO])
     }
 
     /** Compagnons achetés dans la boutique (les 4 coureurs sont gratuits). */

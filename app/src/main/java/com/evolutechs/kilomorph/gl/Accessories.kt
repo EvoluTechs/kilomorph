@@ -1,5 +1,6 @@
 package com.evolutechs.kilomorph.gl
 
+import com.evolutechs.kilomorph.data.Cosmetics
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -15,6 +16,10 @@ data class Look(
     val hat: String? = null,
     val island: String? = null,
     val emote: String? = null,
+    /** Familier qui accompagne le compagnon (sur l'île et en balade). */
+    val pet: String? = null,
+    /** Objet de décor posé sur l'île. */
+    val deco: String? = null,
 )
 
 /**
@@ -55,6 +60,12 @@ object Accessories {
         "ile_nuit" -> floatArrayOf(0.5f, 0.55f, 1.05f, 0.8f, 0f)
         "ile_fee" -> floatArrayOf(1.4f, 0.8f, 1.25f, 0.8f, 0f)
         "ile_aurore" -> floatArrayOf(0.55f, 1.3f, 1.05f, 0.75f, 0.35f)
+        "ile_sakura" -> floatArrayOf(1.45f, 0.95f, 1.1f, 0.8f, 0f)
+        "ile_lagon" -> floatArrayOf(0.6f, 1.2f, 1.3f, 0.75f, 0f)
+        "ile_menthe" -> floatArrayOf(0.8f, 1.4f, 1.0f, 0.75f, 0f)
+        "ile_or" -> floatArrayOf(1.5f, 1.25f, 0.45f, 0.85f, 0f)
+        "ile_cendre" -> floatArrayOf(0.62f, 0.62f, 0.66f, 0.9f, 0.15f)
+        "ile_corail" -> floatArrayOf(1.5f, 0.75f, 0.65f, 0.8f, 0f)
         else -> floatArrayOf(1f, 1f, 1f, 0f, 0f)
     }
 
@@ -87,7 +98,22 @@ object Accessories {
             "hat_helice" -> propeller(b)
             "hat_fleurs" -> flowers(b)
             "hat_noel" -> santa(b)
-            else -> return null
+            "hat_casquette_rouge" -> cap(b, 0xD8343A, 0xF5F0E6)
+            "hat_casquette_bleue" -> cap(b, 0x2F7DE1, 0xC6F432)
+            "hat_sombrero" -> sombrero(b)
+            "hat_cowboy" -> cowboy(b)
+            "hat_beret" -> beret(b)
+            "hat_toque" -> toque(b)
+            "hat_paille" -> boater(b)
+            "hat_lapin" -> bunny(b)
+            "hat_pirate" -> pirate(b)
+            "hat_chantier" -> hardHat(b)
+            else -> {
+                // Chapeaux rigolos tirés de modèles GLB (boutique, voir ShopModels).
+                if (Cosmetics.byId(id)?.model != true) return null
+                val sh = ShopModels.load(id!!) ?: return null
+                b.model(sh, minOf(0.95f / maxOf(sh.w, sh.d, 1e-3f), Cosmetics.byId(id)!!.size))
+            }
         }
         return b.build(a, headBone)
     }
@@ -167,6 +193,71 @@ object Accessories {
         b.sphere(-0.36f, 0.49f, 0f, 0.09f, 0xF7F7F2)
     }
 
+    private fun cap(b: Builder, c: Int, visor: Int) {
+        b.dome(0.43f, 0.3f, 0.02f, c)
+        b.frustum(0.44f, 0.43f, -0.01f, 0.06f, c)
+        b.sphere(0.42f, 0.04f, 0f, 0.2f, visor, sx = 1.35f, sy = 0.12f, sz = 1.55f)
+        b.sphere(0f, 0.33f, 0f, 0.04f, visor)
+    }
+
+    private fun sombrero(b: Builder) {
+        val straw = 0xE8C46A; val red = 0xD8343A
+        b.frustum(0.8f, 0.8f, 0.0f, 0.03f, straw)
+        b.torus(0.8f, 0.05f, 0.06f, straw)
+        b.frustum(0.32f, 0.24f, 0.03f, 0.5f, straw)
+        b.frustum(0.33f, 0.3f, 0.05f, 0.14f, red)
+        b.sphere(0f, 0.5f, 0f, 0.24f, straw, sy = 0.35f)
+    }
+
+    private fun cowboy(b: Builder) {
+        val c = 0x8A5A2B
+        b.frustum(0.62f, 0.62f, 0f, 0.03f, c)
+        b.torus(0.62f, 0.045f, 0.06f, c)
+        b.frustum(0.33f, 0.29f, 0.03f, 0.36f, c)
+        b.frustum(0.34f, 0.32f, 0.04f, 0.11f, 0x2A1A10)
+        b.sphere(0f, 0.36f, 0f, 0.29f, c, sy = 0.25f, sz = 0.7f)
+    }
+
+    private fun beret(b: Builder) {
+        b.sphere(0.02f, 0.08f, 0f, 0.44f, 0xC0304A, sy = 0.3f)
+        b.frustum(0.03f, 0.015f, 0.2f, 0.27f, 0xC0304A)
+    }
+
+    private fun toque(b: Builder) {
+        val w = 0xF7F7F2
+        b.frustum(0.4f, 0.42f, 0f, 0.28f, w)
+        b.sphere(0f, 0.42f, 0f, 0.46f, w, sy = 0.45f)
+        b.sphere(0.2f, 0.46f, 0.12f, 0.2f, w); b.sphere(-0.18f, 0.48f, -0.1f, 0.2f, w)
+    }
+
+    private fun boater(b: Builder) {
+        val straw = 0xE8CF8A
+        b.frustum(0.6f, 0.6f, 0f, 0.025f, straw)
+        b.frustum(0.34f, 0.34f, 0.025f, 0.24f, straw)
+        b.frustum(0.35f, 0.35f, 0.03f, 0.1f, 0x2F7DE1)
+    }
+
+    private fun bunny(b: Builder) {
+        b.torus(0.36f, 0.03f, 0.04f, 0xF2F2F2)
+        for (s in floatArrayOf(-1f, 1f)) {
+            b.sphere(-0.02f, 0.38f, s * 0.17f, 0.1f, 0xF7F7F2, sy = 3.4f, sx = 0.8f)
+            b.sphere(0.06f, 0.38f, s * 0.17f, 0.06f, 0xFFA7C4, sy = 4.4f, sx = 0.5f)
+        }
+    }
+
+    private fun pirate(b: Builder) {
+        b.sphere(0f, 0.16f, 0f, 0.55f, 0x1E1E24, sx = 0.4f, sy = 0.4f, sz = 1.0f)
+        b.sphere(0.2f, 0.2f, 0f, 0.07f, 0xF7F7F2)
+        b.torus(0.33f, 0.03f, 0.02f, 0xF2C230)
+    }
+
+    private fun hardHat(b: Builder) {
+        val y = 0xF6C41D
+        b.frustum(0.52f, 0.46f, 0f, 0.04f, y)
+        b.dome(0.43f, 0.36f, 0.04f, y)
+        b.sphere(0f, 0.34f, 0f, 0.07f, y, sx = 4f, sy = 0.8f, sz = 0.9f)
+    }
+
     /** Petit constructeur de maillage : triangles à facettes, une couleur par pièce. */
     private class Builder {
         val pos = ArrayList<Float>()
@@ -237,6 +328,18 @@ object Accessories {
                 return floatArrayOf(rr * cos(u), y + r * sin(v), rr * sin(u))
             }
             for (i in 0 until su) for (j in 0 until sv) quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), color, em)
+        }
+
+        /** Ajoute un modèle de boutique (hauteur 1, base à y = 0), réduit de [k]. */
+        fun model(sh: ShopModels.Shape, k: Float) {
+            val m = sh.model
+            val v = m.vertices.duplicate().order(ByteOrder.nativeOrder())
+            for (t in 0 until m.count / 3) {
+                val p = Array(3) { j -> val o = (t * 3 + j) * m.stride; floatArrayOf(v.getFloat(o) * k, v.getFloat(o + 4) * k, v.getFloat(o + 8) * k) }
+                val o = t * 3 * m.stride + 16
+                val c = ((v.get(o).toInt() and 255) shl 16) or ((v.get(o + 1).toInt() and 255) shl 8) or (v.get(o + 2).toInt() and 255)
+                tri(p[0], p[1], p[2], c, 0f)
+            }
         }
 
         /** Sommets au format KMM4 (24 octets), tous liés à l'os de la tête. */
