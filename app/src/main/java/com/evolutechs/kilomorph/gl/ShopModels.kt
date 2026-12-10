@@ -6,7 +6,6 @@ import android.util.LruCache
 import com.evolutechs.kilomorph.data.Cosmetics
 import java.nio.ByteOrder
 import kotlin.math.max
-import kotlin.math.sin
 
 /**
  * Petits modèles statiques des objets de boutique tirés de GLB (familiers, déco d'île, chapeaux
@@ -78,16 +77,20 @@ internal class PropSlot {
         mm.bind()
         mm.draw(0, sh.model.count)
     }
-}
 
-/** Mouvement d'un familier : petits sauts au sol, vol plané pour ceux qui volent. */
-internal object PetMotion {
-    /** Hauteur au-dessus du sol à l'instant [t] (secondes). */
-    fun lift(petId: String?, t: Float): Float {
-        val c = Cosmetics.byId(petId) ?: return 0f
-        if (c.fly) return c.size * 1.1f + 0.03f * sin(t * 2.2f)
-        // Un petit bond toutes les ~2,6 s.
-        val ph = (t % 2.6f) / 2.6f
-        return if (ph < 0.18f) 0.06f * sin(ph / 0.18f * Math.PI.toFloat()) else 0f
+    /** Dessine le familier [id] dans la pose calculée par [body], à l'échelle [scale]. */
+    fun draw(program: GlProgram, id: String?, parent: FloatArray, body: PetBody, scale: Float) {
+        prepare(id)
+        val mm = mesh ?: return
+        val sh = shape ?: return
+        val deg = 180f / Math.PI.toFloat()
+        Matrix.translateM(m.also { parent.copyInto(it) }, 0, body.x, body.y, body.z)
+        Matrix.rotateM(m, 0, body.yaw * deg, 0f, 1f, 0f)
+        Matrix.rotateM(m, 0, body.pitch * deg, 1f, 0f, 0f)
+        Matrix.rotateM(m, 0, body.roll * deg, 0f, 0f, 1f)
+        Matrix.scaleM(m, 0, scale * body.sx, scale * body.sy, scale * body.sz)
+        program.model(m)
+        mm.bind()
+        mm.draw(0, sh.model.count)
     }
 }
