@@ -109,4 +109,36 @@ expect "liste vide" "$(post '?r=friends' "{\"key\":\"$K3\"}"; cat $tmp/out)" '{"
 expect "clé jamais stockée en clair" "$(q "select count(*) from kilomorph_players where key_hash = '$K1'")" 0
 expect "social.php jamais servi" "$(grep -c 'social.php' kilomorph/.htaccess)" 1
 expect "tables préfixées (2)" "$(q "select count(*) from sqlite_master where type='table' and name not like 'kilomorph_%' and name not like 'sqlite_%'")" 0
+
+# --- Progression (réinstallation) ---
+F1=$(printf '1%.0s' {1..64}); F2=$(printf '2%.0s' {1..64}); F3=$(printf '3%.0s' {1..64})
+D='{"species":"coureuse_route","shards":740,"since":1790000000,"records_from":0,"owned":["hat_viking","<x>"],"owned_species":["raton"],"claimed":["jour3:2026-12-08"],"credited":["1"],"equipped":{"CHAPEAU":"hat_viking"},"performance":true,"strava_runs":"9001;12;Run"}'
+count() { php -r 'echo count(json_decode(file_get_contents($argv[1]))->friends);' "$tmp/out"; }
+expect "progression sans jeton" "$(post '?r=progress_get' '{}')" 401
+expect "progression jeton refusé" "$(post '?r=progress_save' "{\"access_token\":\"faux\",\"data\":$D}")" 401
+expect "rien d'enregistré" "$(post '?r=progress_get' "{\"access_token\":\"acc\",\"key\":\"$F1\"}"; cat $tmp/out)" '{"found":false}'
+post '?r=player' "{\"key\":\"$F1\",\"pseudo\":\"Retour\",\"species\":\"coureuse_route\"}" >/dev/null
+tr=$(php -r 'echo json_decode(file_get_contents($argv[1]))->tag;' "$tmp/out")
+post '?r=friend_add' "{\"key\":\"$F1\",\"pseudo\":\"YanRun\",\"tag\":\"$t1\"}" >/dev/null
+expect "progression invalide" "$(post '?r=progress_save' "{\"access_token\":\"acc\",\"data\":{\"shards\":-5}}")" 400
+expect "enregistrée" "$(post '?r=progress_save' "{\"access_token\":\"acc\",\"key\":\"$F1\",\"data\":$D}")" 200
+expect "aucune sortie Strava gardée" "$(q "select count(*) from kilomorph_progress where data like '%9001%' or data like '%<x>%'")" 0
+expect "autre athlète, rien" "$(post '?r=progress_get' '{"access_token":"amie"}'; cat $tmp/out)" '{"found":false}'
+expect "réinstallation" "$(post '?r=progress_get' "{\"access_token\":\"acc\",\"key\":\"$F2\"}"; cat $tmp/out)" '"shards":740,"since":1790000000'
+expect "pseudo retrouvé" "$(cat $tmp/out)" "\"player\":{\"pseudo\":\"Retour\",\"tag\":\"$tr\""
+post '?r=friends' "{\"key\":\"$F2\"}" >/dev/null; expect "amis retrouvés" "$(count)" 1
+post '?r=friends' "{\"key\":\"$F1\"}" >/dev/null; expect "ancienne installation encore valable" "$(count)" 1
+post '?r=player' "{\"key\":\"$F3\",\"pseudo\":\"Doublon\"}" >/dev/null
+post '?r=friend_add' "{\"key\":\"$F3\",\"pseudo\":\"Élodie_92\",\"tag\":\"$(q "select tag from kilomorph_players where pseudo='Élodie_92'")\"}" >/dev/null
+post '?r=friend_add' "{\"key\":\"$F3\",\"pseudo\":\"YanRun\",\"tag\":\"$t1\"}" >/dev/null
+expect "réinstallation avec pseudo ressaisi" "$(post '?r=progress_get' "{\"access_token\":\"acc\",\"key\":\"$F3\"}"; cat $tmp/out)" '"pseudo":"Retour"'
+expect "doublon supprimé" "$(q "select count(*) from kilomorph_players where pseudo='Doublon'")" 0
+post '?r=friends' "{\"key\":\"$F3\"}" >/dev/null; expect "amis réunis" "$(count)" 2
+expect "clé rattachée, pas de nouveau joueur" "$(post '?r=player' "{\"key\":\"$F3\",\"species\":\"raton\"}"; cat $tmp/out)" "\"tag\":\"$tr\""
+expect "mise à jour" "$(post '?r=progress_save' "{\"access_token\":\"acc\",\"key\":\"$F3\",\"data\":{\"shards\":10,\"since\":1790000000}}")" 200
+expect "mise à jour relue" "$(post '?r=progress_get' '{"access_token":"acc"}'; cat $tmp/out)" '"data":{"shards":10,"since":1790000000,"equipped":{}}'
+expect "effacement" "$(post '?r=progress_delete' '{"access_token":"acc"}')" 200
+expect "effacée" "$(post '?r=progress_get' '{"access_token":"acc"}'; cat $tmp/out)" '{"found":false}'
+expect "progress.php jamais servi" "$(grep -c 'progress.php' kilomorph/.htaccess)" 1
+expect "tables préfixées (3)" "$(q "select count(*) from sqlite_master where type='table' and name not like 'kilomorph_%' and name not like 'sqlite_%'")" 0
 echo "Serveur PHP : tous les tests passent"

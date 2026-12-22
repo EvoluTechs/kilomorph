@@ -13,3 +13,6 @@ AcceptPathInfo On
 <Files "social.php">
   Require all denied
 </Files>
+<Files "progress.php">
+  Require all denied
+</Files>

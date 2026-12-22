@@ -22,10 +22,10 @@ Compter 15 minutes. Trois morceaux :
 
 ## 2. Installer le serveur sur l'hébergement OVH
 
-Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `bonus.php`, `social.php`, `.htaccess`, `config.example.php`).
+Fichiers : dossier `server/kilomorph/` du dépôt (`strava.php`, `bonus.php`, `social.php`, `progress.php`, `.htaccess`, `config.example.php`).
 
 1. Avec le gestionnaire FTP d'OVH (ou FileZilla), créer un dossier `kilomorph` à la racine
-   du site (souvent `www/`), puis y envoyer les 5 fichiers.
+   du site (souvent `www/`), puis y envoyer les 6 fichiers.
    Le fichier `.htaccess` commence par un point : certains outils le masquent, l'envoyer quand même.
 2. Dans ce dossier sur le serveur, copier `config.example.php` en **`config.php`** et le remplir :
    - `STRAVA_CLIENT_ID` : le Client ID ;
@@ -54,12 +54,23 @@ un nouvel APK. Le bouton « Se connecter avec Strava » apparaît alors à l'acc
   `kilomorph://kilomorph.app/strava`.
 - Le serveur échange le code contre des jetons avec le Client Secret, et les rafraîchit
   (un jeton Strava dure 6 heures). Il ne stocke aucune activité.
-- L'app lit les sorties directement chez Strava : les 30 derniers jours à la connexion, puis
+- L'app lit les sorties directement chez Strava : les 30 derniers jours à la première connexion, puis
   toutes les 30 minutes environ en arrière-plan et à chaque ouverture. Chaque nouvelle course
   envoie la notification « nouvelle course » qui ouvre la balade 3D.
 - Comptent : course, trail, tapis (100 XP/km) ; marche et rando à moitié ; jamais les saisies
   manuelles ni les autres sports.
 - « Débrancher Strava » dans le Profil révoque l'accès chez Strava et repasse en mode démo.
+
+## Réinstallation et changement de téléphone
+
+- La progression est sauvegardée sur le serveur (`progress.php`, table `kilomorph_progress`) quelques
+  secondes après chaque changement, rattachée à l'athlète Strava. Au premier écran, « Déjà joueur ? »
+  puis Strava rend pseudo, amis, compagnon, éclats, objets et défis récupérés.
+- Aucune donnée d'activité n'est sauvegardée : seulement la date de début de partie. L'app relit les
+  sorties chez Strava depuis cette date, puis recalcule km, niveau, badges et records.
+- « Débrancher Strava » garde la sauvegarde ; « Recommencer » l'efface.
+- Deux téléphones utilisés en même temps : le dernier changement envoyé l'emporte.
+- Test émulateur : workflow « Emulator check », script `emu-reinstall.sh`.
 
 ## Limites Strava
 

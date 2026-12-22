@@ -22,6 +22,7 @@ if (!defined('FRIENDS_MAX')) define('FRIENDS_MAX', 200);
 
 const T_PLAYERS = 'kilomorph_players';
 const T_FRIENDS = 'kilomorph_friends';
+const T_KEYS = 'kilomorph_player_keys';
 const T_SIGNUPS = 'kilomorph_signups';
 const TAG_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -45,6 +46,12 @@ function social_schema(PDO $pdo): void
         friend_id BIGINT NOT NULL,
         created_at DATETIME NOT NULL,
         PRIMARY KEY (player_id, friend_id)
+    )');
+    // Autres installations du même joueur (réinstallation, 2e téléphone), voir adopt_player().
+    $pdo->exec('CREATE TABLE IF NOT EXISTS ' . T_KEYS . ' (
+        key_hash CHAR(64) NOT NULL PRIMARY KEY,
+        player_id BIGINT NOT NULL,
+        created_at DATETIME NOT NULL
     )');
     $pdo->exec('CREATE TABLE IF NOT EXISTS ' . T_SIGNUPS . ' (
         ip_hash CHAR(64) NOT NULL,
@@ -89,11 +96,74 @@ function free_tag(PDO $pdo, string $pseudoLc, ?string $keep = null): string
     reply(['error' => 'pseudo_full', 'message' => 'Ce pseudo est très demandé : choisis-en un autre.'], 409);
 }
 
+/** Joueur de cette installation : clé d'origine, ou clé rattachée après une réinstallation. */
 function player_row(PDO $pdo, string $keyHash): ?array
 {
     $s = $pdo->prepare('SELECT id, pseudo, tag, species FROM ' . T_PLAYERS . ' WHERE key_hash = ?');
     $s->execute([$keyHash]);
+    if ($r = $s->fetch(PDO::FETCH_ASSOC)) return $r;
+    $k = $pdo->prepare('SELECT player_id FROM ' . T_KEYS . ' WHERE key_hash = ?');
+    $k->execute([$keyHash]);
+    $id = $k->fetchColumn();
+    return $id === false ? null : player_by_id($pdo, (int)$id);
+}
+
+function player_by_id(PDO $pdo, int $id): ?array
+{
+    $s = $pdo->prepare('SELECT id, pseudo, tag, species FROM ' . T_PLAYERS . ' WHERE id = ?');
+    $s->execute([$id]);
     return $s->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+/**
+ * Rattache une installation au joueur retrouvé grâce à son compte Strava. Si elle avait déjà créé
+ * un autre joueur (pseudo saisi avant la reconnexion), ses amis passent au joueur retrouvé et le
+ * doublon disparaît. Les autres installations du joueur continuent de marcher.
+ */
+function adopt_player(PDO $pdo, int $playerId, string $keyHash): void
+{
+    $dup = player_row($pdo, $keyHash);
+    if ($dup !== null && (int)$dup['id'] === $playerId) return;
+    $pdo->beginTransaction();
+    try {
+        if ($dup !== null) {
+            $old = (int)$dup['id'];
+            $s = $pdo->prepare('SELECT player_id, friend_id, created_at FROM ' . T_FRIENDS . ' WHERE player_id = ? OR friend_id = ?');
+            $s->execute([$old, $old]);
+            $links = $s->fetchAll(PDO::FETCH_ASSOC);
+            $pdo->prepare('DELETE FROM ' . T_FRIENDS . ' WHERE player_id = ? OR friend_id = ?')->execute([$old, $old]);
+            $has = $pdo->prepare('SELECT 1 FROM ' . T_FRIENDS . ' WHERE player_id = ? AND friend_id = ?');
+            $add = $pdo->prepare('INSERT INTO ' . T_FRIENDS . ' (player_id, friend_id, created_at) VALUES (?, ?, ?)');
+            foreach ($links as $l) {
+                $a = (int)$l['player_id'] === $old ? $playerId : (int)$l['player_id'];
+                $b = (int)$l['friend_id'] === $old ? $playerId : (int)$l['friend_id'];
+                $has->execute([$a, $b]);
+                $exists = (bool)$has->fetchColumn();
+                $has->closeCursor();
+                if ($a !== $b && !$exists) $add->execute([$a, $b, $l['created_at']]);
+            }
+            // L'ancienne clé d'origine du doublon et ses clés rattachées passent au joueur retrouvé.
+            $s = $pdo->prepare('SELECT key_hash FROM ' . T_PLAYERS . ' WHERE id = ?');
+            $s->execute([$old]);
+            $origin = (string)$s->fetchColumn();
+            $s->closeCursor();
+            $pdo->prepare('UPDATE ' . T_KEYS . ' SET player_id = ? WHERE player_id = ?')->execute([$playerId, $old]);
+            $pdo->prepare('DELETE FROM ' . T_PLAYERS . ' WHERE id = ?')->execute([$old]);
+            $keys = array_unique([$origin, $keyHash]);
+        } else {
+            $keys = [$keyHash];
+        }
+        $pdo->prepare('DELETE FROM ' . T_KEYS . ' WHERE key_hash = ?')->execute([$keyHash]);
+        foreach ($keys as $k) {
+            $pdo->prepare('INSERT INTO ' . T_KEYS . ' (key_hash, player_id, created_at) VALUES (?, ?, ?)')
+                ->execute([$k, $playerId, gmdate('Y-m-d H:i:s')]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('kilomorph: rattachement impossible : ' . $e->getMessage());
+        reply(['error' => 'retry', 'message' => 'Réessaie.'], 409);
+    }
 }
 
 function public_player(array $r, bool $friend = false): array

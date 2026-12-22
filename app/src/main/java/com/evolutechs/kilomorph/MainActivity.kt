@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        state.syncProgress()
         Sounds.setForeground(false)
     }
 
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
             StravaSync.schedule(applicationContext)
             state.syncStrava()
             state.refreshBonus()
+            state.syncProgress()
         }
     }
 }

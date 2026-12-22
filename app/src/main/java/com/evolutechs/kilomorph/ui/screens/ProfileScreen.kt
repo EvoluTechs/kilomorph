@@ -136,8 +136,14 @@ fun ProfileScreen(state: AppState) {
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Recommencer", style = MaterialTheme.typography.titleMedium)
-            Text("Choisir un autre compagnon et refaire l’accueil (version de test).", style = MaterialTheme.typography.bodySmall)
-            OutlineButton("Recommencer l’accueil") { state.restart() }
+            Text(
+                "Repartir de zéro : ton compagnon, tes éclats, tes objets et ta sauvegarde sont effacés. Ton pseudo reste.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            var confirmRestart by remember { mutableStateOf(false) }
+            OutlineButton(if (confirmRestart) "Confirmer : tout effacer" else "Recommencer l’accueil") {
+                if (confirmRestart) state.restart() else confirmRestart = true
+            }
         }
 
         Text(

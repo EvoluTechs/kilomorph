@@ -131,7 +131,8 @@ class AppState(context: Context) {
         private set
     var onboardingStep by mutableStateOf(if (species == null) 0 else 2)
 
-    val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE
+    /** L'étape 0 (choix du compagnon) reste ouverte jusqu'à « Continuer », même Strava déjà relié. */
+    val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE && onboardingStep > 0
 
     // Progression : données de démo en attendant le serveur et l'import Strava.
     /** Courses simulées par le bouton du mode démo (km, D+, allure). */
@@ -400,6 +401,7 @@ class AppState(context: Context) {
 
     fun resetRecords() {
         records = Records()
+        prefs.edit().putLong(Progress.RECORDS_FROM, System.currentTimeMillis() / 1000).apply()
         saveRecords(records)
     }
 
@@ -612,10 +614,7 @@ class AppState(context: Context) {
     }
 
     fun restart() {
-        if (real) {
-            val ctx = app
-            scope.launch(Dispatchers.IO) { StravaSync.disconnect(ctx) }
-        }
+        val session = if (real) StravaSync.Session(prefs) else null
         stravaRuns = emptyList()
         stravaMessage = null
         species = null
@@ -637,7 +636,12 @@ class AppState(context: Context) {
         // Le compte joueur (clé, pseudo#code) survit à « Recommencer ».
         val key = prefs.getString(Players.KEY, null)
         prefs.edit().clear().apply { if (key != null) putString(Players.KEY, key) }
+            .apply { if (session != null) putLong(Progress.WIPE, session.athlete) }
             .putString(Players.PSEUDO, pseudo).putString(Players.TAG_CODE, playerTag).apply()
+        if (session != null) {
+            val ctx = app
+            scope.launch(Dispatchers.IO) { StravaSync.close(ctx, session) }
+        }
     }
 
     /** Retour de l'autorisation Strava (kilomorph://kilomorph.app/strava?code=...). */
@@ -685,7 +689,54 @@ class AppState(context: Context) {
         if (fresh.size != stravaRuns.size && !stravaBusy) stravaMessage = null
         stravaRuns = fresh
         records = loadRecords()
-        if (real) announceBadges(initial = false)
+        // Relecture complète en attente : badges annoncés seulement une fois toutes les sorties revenues.
+        if (real && !prefs.getBoolean(StravaStore.FULL_IMPORT, false)) announceBadges(initial = false)
+    }
+
+    // Progression sauvegardée sur le serveur (Progress.kt), rattachée au compte Strava.
+    private var progressJob: kotlinx.coroutines.Job? = null
+    /** Référence gardée ici : les préférences ne retiennent pas leurs observateurs. */
+    private val progressWatcher = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (real && Progress.watches(key)) {
+            progressJob?.cancel()
+            progressJob = scope.launch {
+                kotlinx.coroutines.delay(3_000)
+                launch(Dispatchers.IO) { Progress.upload(app) }
+            }
+        }
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(progressWatcher)
+    }
+
+    /** Relit ce qu'une progression restaurée a remplacé dans les préférences. */
+    private fun reloadGame() {
+        species = Species.fromId(prefs.getString("species", null))
+        pseudo = prefs.getString(Players.PSEUDO, null)
+        playerTag = prefs.getString(Players.TAG_CODE, null)
+        shards = prefs.getInt("shards", Cosmetics.DEMO_SHARDS)
+        owned = prefs.getStringSet("owned", emptySet())!!.toSet()
+        ownedSpecies = prefs.getStringSet("owned_species", emptySet())!!.toSet()
+        equipped = CosmeticSlot.entries.mapNotNull { sl -> prefs.getString("eq_" + sl.name, null)?.let { sl to it } }.toMap()
+        claimedChallenges = prefs.getStringSet("challenges_claimed", emptySet())!!.toSet()
+        performanceMode = prefs.getBoolean("perf", false)
+        friends = null
+    }
+
+    /**
+     * Envoie la progression si elle a changé. Première fois depuis la connexion (ou la mise à jour
+     * de l'app) : consulte d'abord la sauvegarde existante et la réunit avec ce téléphone.
+     */
+    fun syncProgress() {
+        if (!real) return
+        scope.launch {
+            val restored = withContext(Dispatchers.IO) { Progress.link(app).also { Progress.upload(app) } }
+            if (restored) {
+                reloadGame()
+                syncStrava(manual = true)
+            }
+        }
     }
 
     /**
@@ -715,6 +766,8 @@ class AppState(context: Context) {
         this.scope.launch {
             val r = withContext(Dispatchers.IO) { StravaSync.connect(app, code, scope) }
             stravaBusy = false
+            // Même si l'import a échoué, une progression a pu être restaurée.
+            if (r.restored) reloadGame()
             if (r.error != null) {
                 stravaMessage = r.error
                 return@launch
@@ -722,13 +775,18 @@ class AppState(context: Context) {
             prefs.edit().remove(StravaStore.LOST).apply()
             updateStrava(StravaStatus.AUTHORIZED)
             stravaRuns = StravaStore.runs(prefs)
+            records = loadRecords()
+            if (species != null) onboardingStep = 2
             announceBadges(initial = true)
             refreshBonus(force = true)
+            syncProgress()
             val n = r.added.size
-            stravaMessage = when (n) {
+            stravaMessage = if (r.restored) "Bon retour${pseudo?.let { " $it" } ?: ""} ! Ta progression est de retour."
+            else if (pseudo == null) "Strava est relié. Pas encore de progression pour ce compte : choisis ton pseudo pour commencer."
+            else when (n) {
                 0 -> "Strava est relié ! Ta prochaine sortie fera avancer ${species?.label ?: "ton compagnon"}."
-                1 -> "Strava est relié : 1 sortie des 30 derniers jours importée."
-                else -> "Strava est relié : $n sorties des 30 derniers jours importées."
+                1 -> "Strava est relié : 1 sortie importée."
+                else -> "Strava est relié : $n sorties importées."
             }
         }
     }
@@ -745,12 +803,18 @@ class AppState(context: Context) {
         scope.launch {
             val r = withContext(Dispatchers.IO) { StravaSync.sync(app) }
             stravaBusy = false
+            if (r.initial) {
+                stravaRuns = StravaStore.runs(prefs)
+                announceBadges(initial = true)
+            }
             reload()
-            stravaMessage = r.error ?: if (manual) {
+            stravaMessage = r.error ?: if (r.initial) "Ta progression sauvegardée est de retour." else if (manual) {
                 if (r.added.isEmpty()) "Aucune nouvelle sortie." else "${r.added.size} nouvelle(s) sortie(s) !"
             } else null
             val newest = r.added.lastOrNull()
-            if (newest != null && (!notificationsOn || RunNotifier.needsPermission(app))) walk = walkFor(newest.km, newest.xp)
+            if (newest != null && !r.initial && (!notificationsOn || RunNotifier.needsPermission(app))) walk = walkFor(newest.km, newest.xp)
+            // Progression restaurée pendant cette vérification : toutes ses sorties sont à relire.
+            if (r.error == null && !r.initial && prefs.getBoolean(StravaStore.FULL_IMPORT, false)) syncStrava(manual = true)
         }
     }
 
@@ -758,7 +822,7 @@ class AppState(context: Context) {
     fun disconnectStrava() {
         stravaBusy = true
         scope.launch {
-            withContext(Dispatchers.IO) { StravaSync.disconnect(app) }
+            withContext(Dispatchers.IO) { Progress.upload(app); StravaSync.disconnect(app) }
             stravaBusy = false
             stravaRuns = emptyList()
             referral = null

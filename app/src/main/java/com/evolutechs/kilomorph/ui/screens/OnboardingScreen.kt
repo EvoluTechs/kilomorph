@@ -83,6 +83,25 @@ fun OnboardingScreen(state: AppState) {
                 )
             }
             PseudoField(state, "Continuer")
+            // Réinstallation : la connexion Strava rend la progression sauvegardée, pseudo compris.
+            if (state.strava == StravaStatus.NONE && Strava.configured) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Km.Card).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Déjà joueur ?", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Reconnecte-toi avec Strava pour retrouver ton pseudo, ton compagnon et ta progression.",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = Km.Muted),
+                    )
+                    com.evolutechs.kilomorph.ui.components.StravaConnectButton(state.stravaBusy) {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Strava.authorizeUri()))
+                    }
+                }
+            }
+            state.stravaMessage?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium.copy(color = Km.Lime), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
         } else if (state.onboardingStep == 0 || state.species == null) {
             Spacer(Modifier.height(60.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
