@@ -74,7 +74,7 @@ fun PseudoCard(state: AppState, modifier: Modifier = Modifier) {
             if (editing) OutlineButton("Annuler") { editing = false }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(p, style = MaterialTheme.typography.headlineSmall)
+                Text(p, style = MaterialTheme.typography.headlineSmall.copy(color = Km.Text))
                 Text(
                     state.playerTag?.let { "#$it" } ?: " #…",
                     style = MaterialTheme.typography.headlineSmall.copy(color = Km.Lime),
