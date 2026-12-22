@@ -88,17 +88,26 @@ fi
 # Familiers en mouvement (branche emu/familiers) : balades avec des familiers d'allures différentes.
 if [ "${GITHUB_REF_NAME:-}" = "emu/familiers" ]; then
   prefs coureuse_route "$(pd pet_husky '')$(off -200)"; run fam_husky 10.0 1000
-  prefs coureur_trail "$(pd pet_slime '')$(off -190)"; run fam_slime 8.0 800
+  prefs coureur_trail "$(pd pet_cheval '')$(off -190)"; run fam_cheval 8.0 800
   prefs coureur_route "$(pd pet_dragon '')$(off -180)"; run fam_dragon 6.0 600
-  prefs coureuse_trail "$(pd pet_crabe '')$(off -170)"; run fam_crabe 5.0 500
+  prefs coureuse_trail "$(pd pet_poussin '')$(off -170)"; run fam_poussin 5.0 500
+  prefs coureur_route "$(pd pet_trex '')$(off -160)"; run fam_trex 5.0 500
   mkdir -p $OUT/ile
-  for p in pet_chien pet_abeille; do
+  for p in pet_chien pet_chauvesouris pet_vache; do
     prefs coureur_route "$(eq hat_casquette_rouge '' '')$(pd $p deco_banc)"
     adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 8; nodialog
-    for k in 1 2 3; do adb exec-out screencap -p > $OUT/ile/${p}_$k.png; sleep 1; done
+    adb shell "screenrecord --time-limit 8 --size 540x1200 /sdcard/ile_$p.mp4"
+    adb pull /sdcard/ile_$p.mp4 $OUT/ile/$p.mp4 || true
   done
   exit 0
 fi
+# Rendu des 4 coureurs (branches emu/coureurs…) : accueil sans chapeau, puis deux balades.
+case "${GITHUB_REF_NAME:-}" in emu/coureurs*)
+  for sp in coureuse_route coureuse_trail coureur_route coureur_trail; do home $sp ""; done
+  prefs coureuse_route "$(off -200)"; run balade_coureuse 10.0 1000
+  prefs coureur_trail "$(off -190)"; run balade_coureur 8.0 800
+  exit 0 ;;
+esac
 # Boutique seule (branche emu/boutique, ou lancement manuel sur une branche claude/…) : rayons familiers, déco, chapeaux, îles ; accueil et balade avec familier.
 case "${GITHUB_REF_NAME:-}" in emu/boutique|claude/*) BOUTIQUE=1 ;; esac
 if [ -n "${BOUTIQUE:-}" ]; then

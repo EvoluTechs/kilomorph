@@ -13,6 +13,7 @@ Usage : python3 skinned.py <femme.glb> <homme.glb>
 """
 import base64, json, os, struct, sys
 import numpy as np
+import smooth
 from rig import ROOT, SPINE, CHEST, NECK, HEAD, LEG_UP, LEG_LOW, FOOT, ARM_UP, ARM_LOW, HAND
 
 
@@ -74,6 +75,8 @@ BONES = [('root', None, ROOT, 0), ('spine', 'root', SPINE, 0), ('chest', 'spine'
          ('armL', 'chest', ARM_UP, 0), ('foreL', 'armL', ARM_LOW, 0), ('handL', 'foreL', HAND, 0),
          ('armR', 'chest', ARM_UP, 1), ('foreR', 'armR', ARM_LOW, 1), ('handR', 'foreR', HAND, 1)]
 BI = {b[0]: i for i, b in enumerate(BONES)}
+# Passes de subdivision de Loop (1 : 4 fois plus de triangles).
+LEVELS = int(os.environ.get('KM_LEVELS', '1'))
 # Articulation du GLB -> os de l'app.
 JMAP = {'Bone': 'root', 'Body': 'root', 'Hips': 'root', 'Abdomen': 'spine', 'Torso': 'chest', 'Neck': 'neck',
         'Head': 'head', 'Head_end': 'head'}
@@ -99,30 +102,39 @@ def load(path):
     Jm = np.array([W[j] @ ibm[k] for k, j in enumerate(joints)])
     jname = [G['nodes'][j]['name'] for j in joints]
     jbone = np.array([BI[JMAP[n]] for n in jname])
-    P, N, B0, B1, WW, MAT = [], [], [], [], [], []
+    P, ACC, MAT = [], [], []
     for prim in G['meshes'][0]['primitives']:
         a = prim['attributes']
-        p = g.acc(a['POSITION']).astype(float); nrm = g.acc(a['NORMAL']).astype(float)
+        p = g.acc(a['POSITION']).astype(float)
         js = g.acc(a['JOINTS_0']).astype(int); ws = g.acc(a['WEIGHTS_0']).astype(float)
         ws = ws / ws.sum(1, keepdims=True)
         M = np.einsum('vk,vkij->vij', ws, Jm[js])
         ph = np.concatenate([p, np.ones((len(p), 1))], 1)
         pp = np.einsum('vij,vj->vi', M, ph)[:, :3]
-        nn = np.einsum('vij,vj->vi', M[:, :3, :3], nrm); nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12
-        # Poids regroupés par os de l'app, 2 plus lourds gardés.
+        # Poids regroupés par os de l'app (les 2 plus lourds sont choisis après l'affinage).
         acc = np.zeros((len(p), len(BONES)))
         for k in range(4):
             np.add.at(acc, (np.arange(len(p)), jbone[js[:, k]]), ws[:, k])
-        order = np.argsort(-acc, 1)
-        b0 = order[:, 0]; b1 = order[:, 1]
-        w0 = acc[np.arange(len(p)), b0]; w1 = acc[np.arange(len(p)), b1]
-        b1 = np.where(w1 < 1e-4, b0, b1); w = w0 / np.maximum(w0 + w1, 1e-9)
         I = g.acc(prim['indices']).astype(int).reshape(-1, 3)
         base = sum(len(x) for x in P)
-        P.append(pp); N.append(nn); B0.append(b0); B1.append(b1); WW.append(w)
+        P.append(pp); ACC.append(acc)
         MAT.append((G['materials'][prim['material']]['name'], I + base))
-    P = np.concatenate(P); N = np.concatenate(N)
+    P = np.concatenate(P); ACC = np.concatenate(ACC)
     F = np.concatenate([m[1] for m in MAT]); fmat = np.concatenate([[m[0]] * len(m[1]) for m in MAT])
+    # Affinage : sommets soudés, subdivision de Loop (arêtes vives gardées), normales lissées.
+    P, F, _, first = smooth.weld(P, F)
+    ACC = ACC[first]
+    for _ in range(LEVELS):
+        P, F, ACC, parent = smooth.loop(P, F, ACC)
+        fmat = fmat[parent]
+    Nc = smooth.corner_normals(P, F)
+    # Soupe de triangles (un sommet par coin) : cut() et dress() travaillent triangle par triangle.
+    ACC = ACC[F].reshape(-1, len(BONES)); P = P[F].reshape(-1, 3); N = Nc.reshape(-1, 3)
+    F = np.arange(len(P)).reshape(-1, 3)
+    order = np.argsort(-ACC, 1)
+    b0 = order[:, 0]; b1 = order[:, 1]
+    w0 = ACC[np.arange(len(P)), b0]; w1 = ACC[np.arange(len(P)), b1]
+    b1 = np.where(w1 < 1e-4, b0, b1); w = w0 / np.maximum(w0 + w1, 1e-9)
     piv = {b: W[next(j for j in joints if G['nodes'][j]['name'] == PIVOT[b])][:3, 3] for b in PIVOT}
     toe = {s: W[next(j for j in joints if G['nodes'][j]['name'] == f'Foot.{s}_end')][:3, 3] for s in 'LR'}
     # Échelle : hauteur 1, pieds au sol, bassin à l'aplomb de l'origine.
@@ -132,7 +144,7 @@ def load(path):
     piv = {k: (v - sh) * sc for k, v in piv.items()}
     toe = {k: (v - sh) * sc for k, v in toe.items()}
     matcol = {mt['name']: mt['pbrMetallicRoughness'].get('baseColorFactor', [1, 1, 1, 1]) for mt in G['materials']}
-    return dict(matcol=matcol, P=P, N=N, F=F, fmat=fmat, b0=np.concatenate(B0), b1=np.concatenate(B1), w=np.concatenate(WW), piv=piv, toe=toe)
+    return dict(matcol=matcol, P=P, N=N, F=F, fmat=fmat, b0=b0, b1=b1, w=w, piv=piv, toe=toe)
 
 
 def hexc(h):
@@ -208,18 +220,30 @@ def ring(c, r, h, bone, color, thick=0.012, seg=16):
     return np.array(V), np.array(Nn), bone, color
 
 
+# Brillance par matériau (0 mat, 1 très brillant) pour l'éclairage des personnages.
+GLOSS = {'Skin': 0.38, 'Eyes': 1.0, 'Hair': 0.55, 'Hair2': 0.55, 'HairBase': 0.45, 'Shirt': 0.32, 'Shirt2': 0.32,
+         'Pants': 0.28, 'Socks': 0.1, 'Shoes': 0.6}
+
 # ---------- Tenues ----------
 # Couleurs en sRGB. Règles appliquées triangle par triangle (centre du triangle).
 OUTFITS = {
     'coureuse_route': dict(src='femme', label='route', shirt='#C6F432', tank=0.088, shorts=0.335, socks='#F4F4F0',
-                           pants='#1E2226', shoes='#FF4F8B', sole='#FFFFFF', bib=True, headband='#FF4F8B'),
+                           pants='#1E2226', shoes='#FF4F8B', sole='#FFFFFF', bib=True, headband='#FF4F8B',
+                           accent='#1E2226', midsole='#FFFFFF', laces='#FFFFFF', waist='#FF4F8B', waist_y=0.5, hem='#FF4F8B',
+                           trim='#FF4F8B', watch='#1E2226', watch_face='#C6F432'),
     'coureuse_trail': dict(src='femme', label='trail', shirt='#E8743B', tights=0.125, pants='#2E3A3F', shoes='#3E8E7E',
-                           sole='#F2C14E', vest='#2A6F68', flasks='#9AD7F0', pack='#2A6F68'),
+                           sole='#F2C14E', vest='#2A6F68', flasks='#9AD7F0', pack='#2A6F68',
+                           accent='#F2C14E', midsole='#E9E4D8', laces='#F2C14E', watch='#2E3A3F',
+                           watch_face='#9AD7F0'),
     'coureur_route': dict(src='homme', label='route', shirt='#2F80ED', shorts=0.30, socks='#F4F4F0', pants='#15181C',
-                          shoes='#FFD23F', sole='#FFFFFF', bib=True, headband=None),
+                          shoes='#FFD23F', sole='#FFFFFF', bib=True, headband=None,
+                          accent='#2F80ED', midsole='#FFFFFF', laces='#15181C', waist='#2F80ED', waist_y=0.5, hem='#FFFFFF',
+                          watch='#15181C', watch_face='#FFD23F'),
     'coureur_trail': dict(src='homme', label='trail', shirt='#6B7F3A', shirt2='#4F5E2A', shorts=0.285, calf='#2B2F33',
                           pants='#3B3F44', socks='#3B3F44', shoes='#E86A2C', sole='#3B3F44', vest='#B33A2E',
-                          flasks='#F0E6C8', pack='#B33A2E'),
+                          flasks='#F0E6C8', pack='#B33A2E',
+                          accent='#3B3F44', midsole='#D9D4C7', laces='#3B3F44', waist='#4F5E2A', waist_y=0.5, hem='#4F5E2A',
+                          trim='#4F5E2A', watch='#3B3F44', watch_face='#F0E6C8'),
 }
 
 
@@ -267,6 +291,10 @@ def outfit_cuts(m, o):
         cuts += [(['Pants'], 1, 0.22), (['Pants'], 1, 0.075)]
     if o.get('socks') and o.get('shorts'):
         cuts.append((['Pants'], 1, 0.085))
+    if o.get('waist'):
+        cuts.append((['Pants'], 1, o['waist_y']))
+    if o.get('hem') and o.get('shorts'):
+        cuts.append((['Pants'], 1, o['shorts'] + 0.014))
     if o.get('tank'):
         cuts += [(cl, 0, o['tank']), (cl, 0, -o['tank'])]
     if o.get('vest'):
@@ -274,6 +302,16 @@ def outfit_cuts(m, o):
         m = dict(m); m['zc'] = zc
         cuts += [(cl, 2, zc), (cl, 0, 0.085), (cl, 0, -0.085), (cl, 1, 0.56)]
         cuts += [(cl, 0, x) for x in (0.035, 0.062, -0.035, -0.062)]
+    if o.get('accent'):
+        # Chaussures : plans de coupe pour semelle, talon, bout, laçage et bande latérale.
+        sv = m['P'][m['F'][m['fmat'] == 'Shoes']].reshape(-1, 3)
+        xc = {s: sv[np.sign(sv[:, 0]) == s][:, 0].mean() for s in (-1, 1)}
+        m = dict(m); m['shoe_xc'] = xc
+        sh = ['Shoes']
+        cuts += [(sh, 1, v) for v in (0.008, 0.013, 0.016, 0.022, 0.027)]
+        cuts += [(sh, 2, v) for v in (-0.045, -0.03, 0.03, 0.042)]
+        for s_ in (-1, 1):
+            cuts += [(sh, 0, xc[s_] + d) for d in (-0.024, -0.012, 0.012, 0.024)]
     for mats, ax, v in cuts:
         m = cut(m, mats, ax, v)
     return m
@@ -319,6 +357,40 @@ def dress(m, o):
         # Bretelles du gilet sur le devant.
         v |= torso & (c[:, 2] >= zc) & (np.abs(c[:, 0]) > 0.035) & (np.abs(c[:, 0]) < 0.062)
         C[v] = hexc(o['vest'])
+    # ---------- Détails de la tenue (v0.28) ----------
+    fnr = m['N'][F].mean(1); fnr /= np.linalg.norm(fnr, axis=1, keepdims=True) + 1e-12
+    G = np.array([GLOSS.get(x, 0.3) for x in fmat])
+    isskin = np.all(np.abs(C - skin) < 1e-6, 1)
+    G[isskin] = GLOSS['Skin']
+    # Chaussure : semelle intermédiaire plus haute, pare-pierres et talon d'une autre teinte,
+    # laçage clair sur le dessus, bande latérale.
+    if o.get('accent'):
+        xc = m['shoe_xc']
+        lx = c[:, 0] - np.where(c[:, 0] > 0, xc[1], xc[-1])
+        C[shoes & (y < 0.013) & (y >= 0.008)] = hexc(o.get('midsole', o['sole']))
+        up = shoes & (y >= 0.013)
+        C[up & ((c[:, 2] > 0.042) | (c[:, 2] < -0.045))] = hexc(o['accent'])
+        C[up & (y > 0.016) & (y < 0.022) & (np.abs(lx) > 0.024) & (c[:, 2] > -0.045) & (c[:, 2] < 0.03)] = hexc(o['accent'])
+        C[up & (y > 0.027) & (np.abs(lx) < 0.012) & (c[:, 2] > -0.03) & (c[:, 2] < 0.03)] = hexc(o.get('laces', '#F4F4F0'))
+        G[shoes & (y < 0.013)] = 0.2
+    # Short : ceinture et ourlet (bords nets : plans de coupe dans outfit_cuts).
+    if o.get('waist'):
+        C[pants & (y > o['waist_y'])] = hexc(o['waist'])
+    if o.get('hem') and o.get('shorts'):
+        C[pants & ~isskin & (y > o['shorts']) & (y < o['shorts'] + 0.014)] = hexc(o['hem'])
+    # Liserés du haut (encolure, emmanchures, manches) : bord du tissu contre la peau, couleur
+    # posée par coin de triangle pour un bord fondu plutôt qu'en dents de scie.
+    C3 = np.repeat(C[:, None], 3, 1)
+    if o.get('trim'):
+        from scipy.spatial import cKDTree
+        sk = isskin & ~np.isin(fmat, ['Eyes', 'Hair', 'Hair2', 'HairBase'])
+        cl = shirt & ~isskin & ~np.all(np.abs(C - hexc(o.get('vest', '#000000'))) < 1e-6, 1)
+        if sk.any() and cl.any():
+            sv = P[F[sk]].reshape(-1, 3)
+            d, _ = cKDTree(sv).query(P[F[cl]].reshape(-1, 3))
+            d = d.reshape(-1, 3)
+            t = (d < o.get('trimw', 0.008))
+            sub = C3[cl]; sub[t] = hexc(o['trim']); C3[cl] = sub
     extra = []
     sh = shirt & ~np.isin(bname, ['armL', 'armR'])
     def front(y0, y1, x0):
@@ -359,20 +431,39 @@ def dress(m, o):
         rr[seg] = rr[0]
         rr = (np.roll(rr[:seg], 1) + 2 * rr[:seg] + np.roll(rr[:seg], -1)) / 4; rr = np.append(rr, rr[0])
         extra.append(ring((cx, yb, cz), rr, 0.022, 'head', o['headband'], thick=0.008, seg=seg))
-    return C, extra
+    if o.get('watch'):
+        # Montre GPS au poignet gauche : bracelet (anneau) et cadran.
+        side = o.get('watch_side', 'L')
+        fk = (fmat == 'Skin') & (bname == 'fore' + side)
+        hy = m['piv']['hand' + side][1] + 0.032
+        wv = P[F[fk]].reshape(-1, 3); wv = wv[np.abs(wv[:, 1] - hy) < 0.008]
+        cx, cz = wv[:, 0].mean(), wv[:, 2].mean()
+        r = np.hypot(wv[:, 0] - cx, wv[:, 2] - cz).max() + 0.002
+        extra.append(ring((cx, hy, cz), np.full(17, r), 0.012, 'fore' + side, o['watch'], thick=0.004, seg=16) + (0.5,))
+        sx = np.sign(cx)
+        extra.append(cyl((cx + sx * (r + 0.002), hy, cz), 0.0085, 0.005, 'fore' + side, '#1E2226', seg=12, axis=0) + (0.9,))
+        extra.append(cyl((cx + sx * (r + 0.0047), hy, cz), 0.0068, 0.0008, 'fore' + side, o.get('watch_face', '#7FD8F5'), seg=12, axis=0) + (1.0,))
+    return C3, G, extra
 
 
 def assemble(m, o):
     m = outfit_cuts(m, o)
-    C, extra = dress(m, o)
+    C, G, extra = dress(m, o)
     P, N, F = m['P'], m['N'], m['F']
     tri = F.reshape(-1)
-    pos = [P[tri]]; nor = [N[tri]]; col = [np.repeat(C, 3, 0)]
+    pos = [P[tri]]; nor = [N[tri]]; col = [C.reshape(-1, 3)]; gl = [np.repeat(G, 3)]
     b0 = [m['b0'][tri]]; b1 = [m['b1'][tri]]; w = [m['w'][tri]]
-    for V, Nn, bone, color in extra:
+    for e in extra:
+        V, Nn, bone, color = e[:4]
         pos.append(V); nor.append(Nn); col.append(np.tile(hexc(color), (len(V), 1)))
+        gl.append(np.full(len(V), e[4] if len(e) > 4 else 0.3))
         b0.append(np.full(len(V), BI[bone])); b1.append(np.full(len(V), BI[bone])); w.append(np.ones(len(V)))
-    return [np.concatenate(x) for x in (pos, nor, col, b0, b1, w)]
+    pos, nor, col, gl, b0, b1, w = [np.concatenate(x) for x in (pos, nor, col, gl, b0, b1, w)]
+    # Occlusion ambiante cuite (aisselles, cou, plis, dessous du gilet), en sRGB.
+    vis = smooth.ambient_occlusion(pos, nor)
+    ao = 0.42 + 0.58 * vis
+    col = np.clip(col * (ao ** (1 / 2.2))[:, None], 0, 1)
+    return pos, nor, col, b0, b1, w, gl
 
 
 def to_app(p):
@@ -381,7 +472,7 @@ def to_app(p):
 
 
 def export(m, o, name):
-    pos, nor, col, b0, b1, w = assemble(m, o)
+    pos, nor, col, b0, b1, w, gl = assemble(m, o)
     bones = []
     for nm, par, role, rank in BONES:
         p = m['piv'][nm]
@@ -390,6 +481,8 @@ def export(m, o, name):
     u8 = lambda a: base64.b64encode(np.ascontiguousarray(a, dtype=np.uint8).tobytes()).decode()
     data = {'pos': f32(to_app(pos)), 'nor': f32(to_app(nor)), 'col': f32(col),
             'b0': u8(b0), 'b1': u8(b1), 'w': f32(w), 'count': int(len(pos)), 'bones': bones,
+            # Matière (brillance 1..254, 0 = éclairage simple) et ombre au sol adoucie.
+            'mat': u8(np.clip(np.round(1 + gl * 253), 1, 254)), 'softShadow': True,
             'kind': 6, 'eyeR': 0.0, 'headR': 0.12}
     os.makedirs('/tmp/rig', exist_ok=True)
     json.dump(data, open(f'/tmp/rig/{name}.json', 'w'))

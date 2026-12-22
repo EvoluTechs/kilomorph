@@ -115,3 +115,28 @@ Dans l'app : `gl/ShopModels.kt` charge les modèles ; le familier se pose devant
 vol plané si `fly`) et trottine à côté du compagnon en balade ; la déco se pose derrière, à gauche ;
 les chapeaux GLB passent par `Accessories.hat` (taille max = `size`). Récupération : pages Pixabay lues
 dans Chrome (fetch du GLB « processed_… » depuis la page), regroupées en un seul fichier téléchargé.
+
+### Rendu affiné (v0.28.0)
+
+`skinned.py` affine maintenant le maillage (`smooth.py`, il faut `pip install scipy trimesh embreex`) :
+sommets soudés, une passe de subdivision de Loop (4 fois plus de triangles, arêtes de plus de
+55° gardées vives ; `KM_LEVELS=0` pour s'en passer), normales lissées par groupes (50°), poids de
+peau interpolés puis 2 os gardés. L'occlusion ambiante (lancer de rayons, 40 par sommet) est
+cuite dans les couleurs. Chaque sommet porte une brillance (octet 23 du sommet KMM4, `GLOSS` par
+matériau) : quand elle est non nulle, le shader (GlView.kt, skin-shaders.js) passe en éclairage
+« personnage » (lumière enveloppante, reflet du soleil, liseré de ciel sur les contours) ; les
+autres modèles (octet à 0) ne changent pas. L'ombre au sol de ces modèles est un dégradé radial
+(`softShadow`). Détails de tenue : semelle intermédiaire, talon et bout de chaussure, laçage,
+bande latérale, ceinture et ourlet du short, liserés du haut, montre au poignet.
+
+## Familiers animés (pets.py, v0.29.0)
+
+Les animaux Quaternius sont riggés et livrés avec leurs animations. `pets.py` garde le maillage
+skinné (2 os par sommet, 30 os au plus) et échantillonne 24 images des clips repos / marche /
+course (Gallop, Run, Walk) ou vol (Flying) dans `assets/models/shop/<id>.kma` ; le `.kmm` du
+familier est remplacé. `gl/PetBody.kt` mélange les clips selon la vitesse.
+
+    python3 pets.py /mnt/project-files/boutique/glb ../../app/src/main/assets/models/shop shop-items.tsv [id ...]
+
+Sans GLB d'origine (cheval blanc 1081, baleine 1472, araignée 1368, guêpe 1463, poisson-globe 1265),
+le familier reste rigide et n'a que le mouvement procédural.
