@@ -60,7 +60,10 @@ start "$PAST"
 shot solo_1_a_faire
 sleep 5
 tap Récupérer; shot solo_2_recupere
-adb shell run-as $PKG cat shared_prefs/kilomorph.xml | grep -q "jour3:$(adb shell date +%F | tr -d '\r')" || { echo "ECHEC : défi non récupéré"; FAILED=1; }
+# Fichier intermédiaire : dans un tube, « adb shell date » avalerait l'entrée de grep.
+TODAY=$(adb shell date +%F | tr -d '\r')
+adb shell run-as $PKG cat shared_prefs/kilomorph.xml > $OUT/prefs_recupere.xml
+grep -q "jour3:$TODAY" $OUT/prefs_recupere.xml || { echo "ECHEC : défi non enregistré"; FAILED=1; }
 sleep 3
 tap "Défi réalisé"; shot solo_3_realise
 up; shot solo_4_realise_bas

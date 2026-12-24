@@ -130,7 +130,7 @@ private fun SoloTab(state: AppState) {
         DemoNote(state)
         ReadyNote(todo.count { it.done })
         if (todo.isEmpty()) Text("Tout est récupéré, bravo ! De nouveaux défis arrivent demain.", style = MaterialTheme.typography.bodyMedium.merge(shadowed))
-        ChallengeCards(state, todo, Km.Blue, "ajoutés, défi rangé dans « Défi réalisé »")
+        ChallengeCards(state, todo, Km.Blue, "ajoutés, défi rangé dans «\u00A0Défi réalisé\u00A0»")
         RulesNote()
     }
 }
