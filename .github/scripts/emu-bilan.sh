@@ -74,7 +74,7 @@ FULL="$CONN<string name=\"strava_runs\">$OLD
 $WEEK</string>"
 LAST="$CONN<string name=\"strava_runs\">$OLD</string>"
 
-start "$FULL" ""; up 1100; shot 01_accueil; tap "Partager mon bilan"; sleep 5; shot 02_bilan
+start "$FULL" ""; up 1100; sleep 4; shot 01_accueil; tap "Partager mon bilan"; sleep 5; shot 02_bilan
 tap "Partager mon bilan"; sleep 5; shot 03_partage
 adb exec-out run-as $PKG cat cache/share/kilomorph.png > $OUT/04_image.png
 [ "$(wc -c < $OUT/04_image.png)" -gt 50000 ] || fail "image vide"
@@ -84,7 +84,7 @@ tap "Semaine derni"; sleep 1; shot 06_semaine_passee
 start "$LAST" "--es kilomorph.club bilan"; shot 07_lundi_semaine_passee; tap "Voir cette semaine"; shot 08_vide
 start "$FULL<boolean name=\"god_mode\" value=\"true\" /><string name=\"demo_runs3\">10.0;60;330</string><string name=\"demo_times\">$((NOW-9000))</string>" "--es kilomorph.club bilan"; shot 09_courses_generees
 # Le studio photo partage maintenant par le même code.
-start "$FULL" "--es kilomorph.club studio"; adb shell run-as $PKG rm -f cache/share/kilomorph.png; tap "Partager la photo"; sleep 5; shot 10_studio
+start "$FULL" "--es kilomorph.club studio"; adb shell run-as $PKG rm -f cache/share/kilomorph.png; tap "Partager la photo"; sleep 9; shot 10_studio
 adb exec-out run-as $PKG cat cache/share/kilomorph.png > $OUT/11_photo.png
 [ "$(wc -c < $OUT/11_photo.png)" -gt 50000 ] || fail "photo vide"
 adb shell input keyevent 4; sleep 1

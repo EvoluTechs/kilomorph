@@ -152,7 +152,7 @@ private fun Summary(recap: WeekRecap, withKm: Boolean, strava: Boolean, modifier
                 if (withKm) Fmt.km(recap.km) else n(recap.outings, "sortie"),
                 style = type.headlineLarge.copy(color = Km.Lime), maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline(),
             )
-            if (withKm) Text("en ${n(recap.outings, "sortie")}", style = type.titleSmall, modifier = Modifier.alignByBaseline())
+            if (withKm && !recap.empty) Text("en ${n(recap.outings, "sortie")}", style = type.titleSmall, modifier = Modifier.alignByBaseline())
         }
         val names = recap.shownNames(withKm).take(2).joinToString(" · ")
         Column {
