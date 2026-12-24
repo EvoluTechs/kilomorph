@@ -10,6 +10,7 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell settings put global hide_error_dialogs 1
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
 # start <compagnon> <île> <familier> <déco> <onglet> [rayon] : mode GOD, tout est prêté.
+e() { [ -z "$2" ] || echo "<string name=\"$1\">$2</string>"; }
 start() {
   cat > $OUT/p.xml <<XML
 <?xml version="1.0" encoding="utf-8" standalone="yes" ?>
@@ -19,9 +20,9 @@ start() {
 <boolean name="debug_demo" value="true" />
 <boolean name="god_mode" value="true" />
 <int name="shards" value="3000" />
-${2:+<string name="eq_ILE">$2</string>}
-${3:+<string name="eq_FAMILIER">$3</string>}
-${4:+<string name="eq_DECO">$4</string>}
+$(e eq_ILE "$2")
+$(e eq_FAMILIER "$3")
+$(e eq_DECO "$4")
 </map>
 XML
   adb push $OUT/p.xml /data/local/tmp/p.xml
@@ -31,7 +32,7 @@ XML
   adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab $5 ${6:+--es kilomorph.shop $6}; sleep 10
 }
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
-start coureuse_route "" "" "" 0; start coureuse_route "" "" "" 0; shot accueil_base
+start coureuse_route "" "" "" 0; sleep 10; start coureuse_route "" "" "" 0; sleep 5; shot accueil_base
 start coureur_trail ile_sanctuaire pet_chien deco_puits 0; shot accueil_sanctuaire
 start coureuse_trail ile_cite "" "" 0; shot accueil_cite
 start taureau ile_volcan pet_trex "" 0; shot accueil_volcan_taureau
