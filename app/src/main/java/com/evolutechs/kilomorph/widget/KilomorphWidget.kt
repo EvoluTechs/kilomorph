@@ -119,18 +119,19 @@ class KilomorphWidget : AppWidgetProvider() {
             val w = size.width; val h = size.height
             val shape = when {
                 w < 240 -> Shape.SQUARE
-                h < 220 -> Shape.WIDE
+                h < 280 -> Shape.WIDE
                 else -> Shape.TALL
             }
             val v = RemoteViews(
                 ctx.packageName,
                 when (shape) { Shape.SQUARE -> R.layout.widget_square; Shape.WIDE -> R.layout.widget_wide; Shape.TALL -> R.layout.widget_tall },
             )
-            // Place du compagnon (dp), à côté ou au-dessus du panneau du défi. Il peut le frôler, pas passer dessous.
+            // Place du compagnon (dp), à côté ou au-dessus du panneau du défi. Seul le dessous de l'île
+            // passe derrière le panneau, ou sous le bord d'un widget très plat : le compagnon reste grand.
             val place = when (shape) {
-                Shape.SQUARE -> RectF(8f, 8f, w - 8f, h - 74f)
-                Shape.WIDE -> RectF(6f, 8f, w * 0.44f - 2f, h - 8f)
-                Shape.TALL -> RectF(12f, 12f, w - 12f, h - 142f)
+                Shape.SQUARE -> RectF(8f, 8f, w - 8f, h - 58f)
+                Shape.WIDE -> RectF(6f, 8f, w * 0.44f - 2f, if (h < 150) h + 14f else h - 8f)
+                Shape.TALL -> RectF(12f, 12f, w - 12f, h - 112f)
             }
             val radius = if (Build.VERSION.SDK_INT >= 31) {
                 ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / ctx.resources.displayMetrics.density

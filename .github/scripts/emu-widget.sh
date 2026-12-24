@@ -36,7 +36,7 @@ prefs() {
 }
 clock() { adb shell "TZ=Europe/Paris date $1"; adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null; }
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
-galerie() { adb shell am start -n $PKG/.WidgetGalleryActivity; sleep ${2:-12}; shot $1; adb shell input swipe 540 1900 540 300 400; sleep 2; shot $1-bas; adb shell am force-stop $PKG; }
+galerie() { adb shell am start -n $PKG/.WidgetGalleryActivity; sleep ${2:-12}; shot $1; adb shell input swipe 540 2000 540 200 300; sleep 2; shot $1-bas; adb shell am force-stop $PKG; }
 # touche <texte> : appuie au milieu du premier élément qui porte ce texte.
 touche() {
   adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml $OUT/ui.xml
@@ -62,7 +62,7 @@ adb shell settings put system font_scale 1.0
 clock 122412002026
 prefs coureuse_route "" "" "" "$UNE"
 adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 4; sleep 12
-for i in 1 2 3 4 5; do adb shell input swipe 540 1700 540 900 400; sleep 1; shot profil-$i; done
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 900 400; sleep 1; shot profil-$i; done
 adb shell input keyevent HOME; sleep 5
 adb shell am start -n $PKG/.WidgetGalleryActivity --ez pin true; sleep 8; shot ajout-demande
 touche "Add to home" || touche "Add auto"; sleep 5
@@ -79,5 +79,5 @@ clock 122422002026; sleep 12; shot lanceur-nuit
 adb logcat -d > $OUT/logcat.txt
 grep -E "KilomorphWidget|KilomorphPortrait|AppWidget" $OUT/logcat.txt | head -40
 if grep -A40 "AndroidRuntime: Process: $PKG" $OUT/logcat.txt || grep -E "ANR in $PKG|Mise à jour du widget" $OUT/logcat.txt; then exit 1; fi
-grep -q "$PKG/.widget.KilomorphWidget" $OUT/appwidget.txt || exit 1
+grep -q "$PKG.widget.KilomorphWidget" $OUT/appwidget.txt || exit 1
 exit 0

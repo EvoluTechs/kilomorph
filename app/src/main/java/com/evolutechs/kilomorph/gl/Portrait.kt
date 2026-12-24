@@ -32,6 +32,7 @@ object Portrait {
         val scene = CompanionScene(Models.load(ctx, species.id), seed = species.ordinal * 10 + 3, speciesId = species.id)
         scene.look = look
         scene.mood = mood
+        scene.stepBack = 1.5f
         offScreen {
             scene.onCreated(GlProgram())
             var t = 1L

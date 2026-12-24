@@ -23,7 +23,7 @@ class WidgetGalleryActivity : Activity() {
         thread {
             val game = WidgetGame.read(this)
             val companion = WidgetArt.companion(this, game)
-            val all = listOf(SizeF(160f, 170f), SizeF(350f, 112f), SizeF(350f, 180f), SizeF(350f, 380f)).map { s ->
+            val all = listOf(SizeF(160f, 170f), SizeF(350f, 112f), SizeF(350f, 180f), SizeF(368f, 223f), SizeF(350f, 380f)).map { s ->
                 s to KilomorphWidget.views(this, listOf(s), game, companion)
             }
             runOnUiThread {

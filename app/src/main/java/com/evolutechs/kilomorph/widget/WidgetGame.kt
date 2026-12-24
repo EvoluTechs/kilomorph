@@ -78,11 +78,14 @@ class WidgetGame(
             fun best(list: List<Challenge>) = list.filter { !it.claimed }.maxByOrNull { it.pct }
             val c = week.firstOrNull()?.takeIf { !it.claimed } ?: best(week) ?: best(month)
                 ?: return WidgetText("Bravo !", "Tous tes défis sont réussis", 100, "Rendez-vous le mois prochain")
-            if (c.done) return WidgetText("Défi réussi !", c.title, 100, "${c.reward} à récupérer")
+            val weekly = c.period == Challenges.WEEK
+            // « cette semaine » est déjà dans l'intitulé.
+            val title = if (weekly) c.title.replace(" cette semaine", "") else c.title
+            if (c.done) return WidgetText("Défi réussi !", title, 100, "${c.reward} à récupérer")
             // L'échéance reste dans l'app : ici, seulement où on en est.
             val parts = c.meta.split(" · ")
             val meta = parts.dropLastWhile { parts.size > 1 && (it.startsWith("finit ") || it.startsWith("jusqu’au ")) }.joinToString(" · ")
-            return WidgetText(if (c.period == Challenges.WEEK) "Défi de la semaine" else "Défi du mois", c.title, c.pct, meta)
+            return WidgetText(if (weekly) "Défi de la semaine" else "Défi du mois", title, c.pct, meta)
         }
     }
 }
