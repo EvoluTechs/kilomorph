@@ -103,10 +103,10 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
  * [prize] : ce qui attend à l'arrivée, montré avant la route et à son bout.
  *
  * [scroll] : défilement de l'écran, qui accompagne le coureur pendant qu'il avance. Poser le doigt
- * rend la main aussitôt.
+ * rend la main aussitôt. [follows] : faux quand le haut de l'écran a quelque chose à montrer.
  */
 @Composable
-fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, scroll: ScrollState, onClaim: (Challenge) -> Unit, onClaimClub: (Challenge) -> Unit, onClub: () -> Unit, prize: @Composable () -> Unit) {
+fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, scroll: ScrollState, onClaim: (Challenge) -> Unit, onClaimClub: (Challenge) -> Unit, onClub: () -> Unit, follows: Boolean = true, prize: @Composable () -> Unit) {
     val steps = road.sortedByDescending { it.pct }
     val percent = if (steps.isEmpty()) 0 else steps.sumOf { it.pct } / steps.size
     val filled = remember { Animatable(0f) }
@@ -140,7 +140,7 @@ fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, scroll: ScrollState, onC
             LaunchedEffect(percent) {
                 val goal = percent / 100f
                 if (filled.value == goal) return@LaunchedEffect
-                launch { follow(scroll, filled) { area[0]?.let { it to latest.position(filled.value) } } }
+                if (follows) launch { follow(scroll, filled) { area[0]?.let { it to latest.position(filled.value) } } }
                 filled.animateTo(goal, tween(1_800 + (4_200 * abs(goal - filled.value)).toInt(), easing = FastOutSlowInEasing))
             }
             Canvas(Modifier.fillMaxSize().onPlaced { area[0] = it }) {

@@ -141,7 +141,7 @@ class Creature:
             b = self.bones[i]; ab = b['b'] - b['a']
             t = np.clip((p - b['a']) @ ab / max(ab @ ab, 1e-9), 0, 1)
             D.append(np.linalg.norm(p - b['a'] - t[:, None] * ab, axis=1) - b['r'])
-        D = np.array(D); w = np.maximum(1 - (D - D.min(0)) / 0.055, 0) ** 2
+        D = np.array(D); w = np.maximum(1 - (D - D.min(0)) / 0.075, 0) ** 2
         o = np.argsort(-w, axis=0)[:2]; k = np.arange(len(p)); w0, w1 = w[o[0], k], w[o[1], k]
         return ids[o[0]], ids[o[1]], w0 / (w0 + w1)
 

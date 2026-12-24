@@ -578,7 +578,10 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
                     sk.sy[i] = mouthOpen + abs(sin(breathPhase)) * 0.5f * tiredAmt + rear * 0.9f
                 }
                 Role.EYE_L, Role.EYE_R -> {
-                    sk.sx[i] = eyeScale; sk.sz[i] = eyeScale; sk.sy[i] = eyeScale * eyeOpen * blink
+                    sk.sx[i] = eyeScale; sk.sz[i] = eyeScale; 
+                    // Grands yeux ronds : content ou fier, ils se plissent à peine ; seule la fatigue les ferme à moitié.
+                    val open = if (eyeOpen < 1f) 1f - (1f - eyeOpen) * (0.25f + 0.75f * tiredAmt) else eyeOpen
+                    sk.sy[i] = eyeScale * open * blink
                 }
                 Role.PUPIL_L, Role.PUPIL_R -> { sk.ty[i] = lookY * eyeR; sk.tz[i] = lookZ * eyeR }
                 Role.BROW_L, Role.BROW_R -> { sk.ty[i] = browY * eyeR; sk.pitch[i] = browTilt }

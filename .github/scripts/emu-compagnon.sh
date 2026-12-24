@@ -74,32 +74,30 @@ adb logcat -c
 
 # 1. Route pas finie : ce qu'il reste à faire, rien à accueillir.
 clock 021512002027
-start coureuse_trail "$PEU" "--ei kilomorph.tab 1"; tap Saison; sees "Encore"; hides "Accueillir"
-sleep 8; adb shell input swipe 540 900 540 2100 200; adb shell input swipe 540 900 540 2100 200; sleep 3; shot 01_route_en_cours
+start coureuse_trail "$PEU" "--ei kilomorph.tab 1"; tap Saison; sleep 9; for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Encore"; hides "Accueillir"; shot 01_route_en_cours
 
 # 2. Route finie : accueil du renard, enregistré comme compagnon possédé et choisi.
 start coureuse_trail "$TOUT" "--ei kilomorph.tab 1"; tap Saison; sleep 9; shot 02_bout_de_route
-adb shell input swipe 540 900 540 2100 200; adb shell input swipe 540 900 540 2100 200; sleep 3; shot 03_pret
 adb shell "screenrecord --time-limit 9 --bit-rate 8000000 /sdcard/v.mp4" & R=$!
 sleep 1; tap "Accueillir Boréal"; shot 04_bienvenue; wait $R; adb pull /sdcard/v.mp4 $OUT/bienvenue.mp4
 saved gagne '<string>boreal</string>'; saved gagne2 'name="species">boreal'
-tap "Courir avec"; sleep 2; sees "Il est avec toi"; shot 05_avec_toi
+tap "Courir avec"; sleep 2; for i in 1 2 3 4; do up; done; sees "Il est avec toi"; shot 05_avec_toi
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 11; shot 06_accueil_renard
 saved relance 'name="species">boreal'
 
 # 3. Saison suivante, dans l'autre mode : le renard gagné attend toujours, la lapine est à gagner.
 clock 030212002027
-start coureuse_trail "$TOUT<boolean name=\"perf\" value=\"true\" />" "--ei kilomorph.tab 1"; tap Saison; sees "Accueillir Boréal"; sees "Pétale"; shot 07_saison_suivante
+start coureuse_trail "$TOUT<boolean name=\"perf\" value=\"true\" />" "--ei kilomorph.tab 1"; tap Saison; sleep 7; sees "Accueillir Boréal"; sees "Pétale"; shot 07_saison_suivante
 tap "Accueillir Boréal"; saved tard '<string>boreal</string>'
 
 # 4. Boutique : jamais en vente, le bouton mène à la route.
 start coureuse_trail "$PEU" "--ei kilomorph.tab 3"
 adb shell am start -n $PKG/.MainActivity > /dev/null; sleep 1
 for i in 1 2 3 4 5 6 7; do dump; grep -q 'text="Compagnons"' $OUT/ui.xml && break; adb shell input swipe 900 1000 200 1000 300; sleep 1; done
-tap "Compagnons"; sleep 2; shot 08_boutique
-for i in 1 2 3 4 5 6; do dump; grep -q 'text="Boréal"' $OUT/ui.xml && break; up 900; tap "Tout voir"; done
+tap "Compagnons"; sleep 2; shot 08_boutique; tap "Tout voir"
+for i in 1 2 3 4 5 6; do dump; grep -q 'text="Boréal"' $OUT/ui.xml && break; up 1200; done
 tap "Boréal"; sleep 3; shot 09_boutique_renard; saved boutique 'owned_species' absent
-tap "Voir la route"; sleep 3; sees "Compagnon de saison"; shot 10_route_depuis_boutique
+tap "Voir la route"; sleep 9; for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Compagnon de saison"; shot 10_route_depuis_boutique
 
 # 5. Les quatre : accueil avec chapeau, puis en balade (course).
 GOD='<boolean name="god_mode" value="true" />'
@@ -111,8 +109,9 @@ done
 start solal "$PEU$GOD" "--ei kilomorph.tab 2"; shot 30_compagnon; up; up; shot 31_mes_compagnons
 
 # 6. Petit écran, texte agrandi.
+clock 021512002027
 adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3
-start coureuse_trail "$TOUT" "--ei kilomorph.tab 1"; tap Saison; shot 40_petit_ecran; tap "Accueillir"; sleep 2; shot 41_petit_bienvenue
+start coureuse_trail "$TOUT" "--ei kilomorph.tab 1"; tap Saison; sleep 9; up 900; shot 40_petit_ecran; tap "Accueillir"; sleep 2; shot 41_petit_bienvenue
 adb shell wm size reset; adb shell wm density reset; adb shell settings put system font_scale 1.0
 
 adb logcat -d > $OUT/logcat.txt

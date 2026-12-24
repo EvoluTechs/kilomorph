@@ -213,6 +213,7 @@ private fun SeasonTab(state: AppState, scroll: ScrollState) {
         onClaim = { c -> if (state.claimChallenge(c)) Toast.makeText(ctx, "${c.reward} ajoutés !", Toast.LENGTH_SHORT).show() },
         onClaimClub = { c -> takeClub(listOf(c)) },
         onClub = { state.clubOpen = true },
+        follows = arrived.all { it == prize },
         prize = { SeasonPrize(prize, road, state.ownsSpecies(prize), prize in arrived) { state.welcomeCompanion(prize) } },
     )
     if (!state.hasClub) PrimaryButton("Découvrir le Kilomorph Club", color = Km.Orange) { state.clubOpen = true }
