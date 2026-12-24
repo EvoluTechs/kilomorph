@@ -138,7 +138,7 @@ fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, scroll: ScrollState, onC
                 val goal = percent / 100f
                 if (filled.value == goal) return@LaunchedEffect
                 launch { follow(scroll, filled) { area[0]?.let { it to latest.position(filled.value) } } }
-                filled.animateTo(goal, tween(1_600 + (2_800 * abs(goal - filled.value)).toInt(), easing = FastOutSlowInEasing))
+                filled.animateTo(goal, tween(1_800 + (4_200 * abs(goal - filled.value)).toInt(), easing = FastOutSlowInEasing))
             }
             Canvas(Modifier.fillMaxSize().onPlaced { area[0] = it }) {
                 val road = route.path
@@ -222,11 +222,13 @@ private suspend fun follow(scroll: ScrollState, filled: Animatable<Float, *>, ru
     var still = 0
     while (still < 3) {
         val now = withFrameNanos { it }
-        val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
+        val dt = ((now - last) / 1e9f).coerceAtMost(0.1f)
         last = now
         val (area, at) = runner()?.takeIf { it.first.isAttached } ?: continue
-        val gap = area.localToRoot(at).y - area.findRootCoordinates().size.height * 0.45f
-        val moved = scrollBy(gap * (1f - exp(-7f * dt)))
+        val height = area.findRootCoordinates().size.height
+        val gap = area.localToRoot(at).y - height * 0.45f
+        // Le retard reste borné : le coureur ne sort jamais de l'écran, même au plus vite.
+        val moved = scrollBy(maxOf(gap * (1f - exp(-7f * dt)), gap - height * 0.15f))
         // Arrivé, ou bloqué en haut ou en bas de l'écran.
         still = if (!filled.isRunning && (abs(gap) < 2f || abs(moved) < 0.1f)) still + 1 else 0
     }

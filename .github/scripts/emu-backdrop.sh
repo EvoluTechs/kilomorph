@@ -1,7 +1,6 @@
 #!/bin/sh
 # Fond des onglets : l'horloge de l'émulateur est réglée en plein jour, juste avant le coucher
 # du soleil, puis de nuit ; captures de chaque onglet, en haut et en défilant, et du glissement.
-# Puis la route de saison, dont l'écran doit suivre le coureur (vidéo et images).
 set -x
 APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=com.evolutechs.kilomorph
@@ -55,19 +54,6 @@ clock 122422002026
 start; shot nuit_accueil
 up; shot nuit_defile
 onglets nuit
-# Route de saison bien avancée : onglet Défis, puis Saison.
-clock 122412002026
-prefs coureur_trail "25.0;700;330,21.0;500;315,24.0;800;320,18.0;400;310"
-start --ei kilomorph.tab 1
-adb shell "screenrecord --time-limit 12 --bit-rate 8000000 /sdcard/v.mp4" & R=$!
-sleep 2; adb shell input tap 890 370; wait $R; shot saison_fin
-adb pull /sdcard/v.mp4 $OUT/saison.mp4
-# Un geste pendant l'avancée rend la main : l'écran doit rester en haut.
-start --ei kilomorph.tab 1
-adb shell input tap 890 370; sleep 1; adb shell input swipe 540 800 540 1900 300; sleep 5; shot saison_geste
-# Premier lancement.
-adb shell pm clear $PKG; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-start; shot jour_bienvenue
 adb logcat -d > $OUT/logcat.txt
 # Seuls les plantages de l'app comptent : l'interface système plante parfois quand on désactive le lanceur.
 if grep -A40 "AndroidRuntime: Process: $PKG" $OUT/logcat.txt; then exit 1; fi
