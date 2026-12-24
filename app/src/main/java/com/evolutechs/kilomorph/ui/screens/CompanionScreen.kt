@@ -92,7 +92,7 @@ fun CompanionScreen(state: AppState, scroll: ScrollState) {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        SkyText("D’autres compagnons t’attendent dans la boutique.", style = MaterialTheme.typography.bodySmall)
+        SkyText("D’autres compagnons t’attendent dans la boutique, et un au bout de chaque route de saison.", style = MaterialTheme.typography.bodySmall)
 
         // Objets achetés en boutique ou gagnés (Club, Expéditions) : touche pour le porter ou le retirer.
         SkyText("Mes objets", style = MaterialTheme.typography.titleMedium)

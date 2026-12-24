@@ -188,6 +188,7 @@ class AppState(context: Context) {
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
         if (ownsSpecies(s)) { chooseSpecies(s); return true }
+        if (s.seasonal) return false
         if (shards < s.price) return false
         shards -= s.price
         ownedSpecies = ownedSpecies + s.id
@@ -446,6 +447,8 @@ class AppState(context: Context) {
     val journey: JourneySpot get() = Journey.spot(totalKm)
     /** Onglet à ouvrir (vérifications sur émulateur), puis remis à null. */
     var openTab by mutableStateOf<Int?>(null)
+    /** L'onglet Défis doit s'ouvrir sur la route de saison. */
+    var openSeason by mutableStateOf(false)
     /** Rayon de la boutique à ouvrir : nom d'un emplacement (CHAPEAU, ILE, EMOTE), sinon les compagnons. */
     var shopSlot: String? = null
     /** Écrans posés par-dessus les onglets : carte du Grand Voyage, Club, Expéditions, studio photo. */
@@ -453,7 +456,7 @@ class AppState(context: Context) {
     var clubOpen by mutableStateOf(false)
     var expeditionsOpen by mutableStateOf(false)
     var studioOpen by mutableStateOf(false)
-    val overlayOpen: Boolean get() = journeyOpen || clubOpen || expeditionsOpen || studioOpen
+    val overlayOpen: Boolean get() = welcome != null || journeyOpen || clubOpen || expeditionsOpen || studioOpen
     val weekKm: Double
         get() = Weeks.mondayEpoch().let { m -> outings.filter { it.start >= m }.sumOf { it.km } }
 
@@ -511,7 +514,26 @@ class AppState(context: Context) {
     val clubLots: Int get() = Club.lots(claimedChallenges, seasonKey)
     /** Défis de la route de saison. */
     val seasonRoad: List<Challenge>
-        get() = challenges(Challenges.SEASON_FREE).filter { it.period != Challenges.EVENT } + challenges(Challenges.SEASON_MORE)
+        get() = Challenges.road(performanceMode, outings, claimedChallenges)
+
+    // Compagnon de saison : gagné au bout de la route, sans payer. Il rejoint les compagnons possédés,
+    // déjà sauvegardés sur le serveur (Progress.kt) : rien à y changer.
+    /** Compagnon à gagner cette saison. */
+    val seasonCompanion: Species get() = Challenges.season(java.time.LocalDate.now()).companion
+    /** Compagnons de saison gagnés et pas encore accueillis : cette saison, et la précédente. */
+    val companionsWaiting: List<Species>
+        get() = listOfNotNull(Challenges.lastSeasonCompanion(outings), seasonCompanion.takeIf { seasonRoad.all { c -> c.done } }).filter { !ownsSpecies(it) }
+    /** Compagnon qui vient d'être accueilli, à fêter en plein écran. */
+    var welcome by mutableStateOf<Species?>(null)
+
+    /** Accueille un compagnon de saison gagné : il est à toi pour toujours et devient ton compagnon. */
+    fun welcomeCompanion(s: Species) {
+        if (s !in companionsWaiting) return
+        ownedSpecies = ownedSpecies + s.id
+        prefs.edit().putStringSet("owned_species", ownedSpecies).apply()
+        chooseSpecies(s)
+        welcome = s
+    }
     /** Défis réussis dont le lot Club attend (même sans le Club : c'est ce qu'on récupère en s'abonnant). */
     val clubLotsWaiting: List<Challenge> get() = seasonRoad.filter { it.done && !it.clubClaimed }
     val monthlyShardsReady: Boolean get() = hasClub && Club.monthKey() !in claimedChallenges
@@ -589,8 +611,8 @@ class AppState(context: Context) {
         return true
     }
 
-    /** Défis réussis dont les éclats attendent d'être récupérés. */
-    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed }
+    /** Défis réussis dont les éclats attendent d'être récupérés, et compagnons de saison à accueillir. */
+    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed } + companionsWaiting.size
     /**
      * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
      * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.

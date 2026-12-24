@@ -187,14 +187,14 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
         }
         val s = g.species!!
         val own = state.ownsSpecies(s)
-        return PriceTag(when { s == species -> "Choisi"; s.free -> "Gratuit"; own -> "Adopté"; else -> "${Fmt.int(s.price)} éclats" }, own, s == species)
+        return PriceTag(when { s == species -> "Choisi"; s.free -> "Gratuit"; own -> if (s.seasonal) "Gagné" else "Adopté"; s.seasonal -> s.source; else -> "${Fmt.int(s.price)} éclats" }, own, s == species)
     }
 
     fun selected(g: Good): Boolean = g.cosmetic?.let { trying[it.slot] == it } ?: (focus == Focus.Buddy(g.species!!))
 
     val stalls = remember {
         stops.filter { it.stall }.associate { s ->
-            s.slot to if (s.slot == null) Species.entries.map { Good(species = it) }
+            s.slot to if (s.slot == null) Species.entries.sortedBy { it.seasonal }.map { Good(species = it) }
             else Cosmetics.all.filter { it.slot == s.slot }.sortedWith(compareBy({ it.pass }, { it.price })).map { Good(cosmetic = it) }
         }
     }
@@ -428,7 +428,12 @@ private fun Tray(
                 }
                 is Focus.Buddy -> {
                     val s = f.s
-                    Offer(
+                    // Ne s'achète pas : le bouton mène à la route de saison.
+                    if (s.seasonal && !state.ownsSpecies(s)) Offer(
+                        "Compagnon de saison · ${s.element}", s.accent, s.label, "Se gagne en courant, au bout de la ${s.source.replaceFirstChar { it.lowercase() }}",
+                        price = 0, shards = state.shards, action = "Voir la route", onEarn = onEarn,
+                    ) { state.openSeason = true; onEarn() }
+                    else Offer(
                         s.element, s.accent, s.label, s.description,
                         price = if (state.ownsSpecies(s)) 0 else s.price, shards = state.shards,
                         done = "Avec toi", action = when { s == species -> null; state.ownsSpecies(s) -> "Choisir"; else -> "Adopter" }, onEarn = onEarn,

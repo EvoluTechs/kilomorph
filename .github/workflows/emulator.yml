@@ -8,7 +8,7 @@ on:
       script:
         description: Vérification à lancer
         type: choice
-        options: [emu-check.sh, emu-reinstall.sh, emu-defis.sh, emu-backdrop.sh, emu-menu.sh, emu-boutique.sh, emu-club.sh, emu-iles.sh, emu-saison.sh]
+        options: [emu-check.sh, emu-reinstall.sh, emu-defis.sh, emu-backdrop.sh, emu-menu.sh, emu-boutique.sh, emu-club.sh, emu-iles.sh, emu-saison.sh, emu-compagnon.sh]
         default: emu-check.sh
 
 permissions:
@@ -45,11 +45,13 @@ jobs:
         with:
           name: emu-out
           path: emu-out/
-      - name: Publier les captures (Release « emu-shots »)
+      - name: Publier les captures (une Release par script lancé à la main, sinon « emu-shots »)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          SCRIPT: ${{ inputs.script }}
         run: |
+          TAG=$(basename "${SCRIPT:-emu-shots}" .sh)
           cd emu-out && zip -q -r ../emu-out.zip . && cd ..
-          gh release delete emu-shots --yes --cleanup-tag || true
-          gh release create emu-shots emu-out.zip --target "$GITHUB_SHA" --prerelease --title "Captures émulateur" --notes "Captures de la balade de fin de course (CI)."
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" emu-out.zip --target "$GITHUB_SHA" --prerelease --title "Captures émulateur" --notes "Captures de la balade de fin de course (CI)."
