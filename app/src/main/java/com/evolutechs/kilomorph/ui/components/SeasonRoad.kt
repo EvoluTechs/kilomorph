@@ -1,5 +1,8 @@
 package com.evolutechs.kilomorph.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,12 +34,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,6 +60,8 @@ private val PassColor = Km.Orange
 
 private val RoadWidth = 22.dp
 private val MedalSize = 72.dp
+/** Repère du coureur, posé sur la route. */
+private val MarkerSize = 32.dp
 /** Bande du départ, au-dessus de la route, et de l'arrivée, en dessous. */
 private val EndBand = 62.dp
 
@@ -71,16 +83,33 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
  * Défis de saison le long d'une route sinueuse, du départ à l'arrivée. Un virage par défi : les
  * gratuits ont leur texte à gauche, ceux du Passe à droite. Chaque médaille porte l'anneau de
  * progression du défi.
+ *
+ * La route se remplit depuis le départ, avec le coureur au bout de la partie remplie : c'est
+ * l'avancement moyen des défis accessibles (les gratuits, plus ceux du Passe s'il est actif), pour
+ * que l'arrivée soit atteignable sans abonnement. Les défis les plus avancés viennent en premier :
+ * le coureur a donc toujours dépassé les défis accessibles déjà réussis.
  */
 @Composable
 fun SeasonRoad(free: List<Challenge>, pass: List<Challenge>, hasPass: Boolean, onClaim: (Challenge) -> Unit, onPass: () -> Unit) {
     // Un défi gratuit, un du Passe, etc. (les deux listes ont la même longueur).
-    val steps = free.zip(pass).flatMap { listOf(it.first, it.second) }
+    val steps = free.sortedByDescending { it.pct }.zip(pass.sortedByDescending { it.pct }).flatMap { listOf(it.first, it.second) }
+    val open = steps.filter { !it.pass || hasPass }
+    val percent = if (open.isEmpty()) 0 else open.sumOf { it.pct } / open.size
+    // Remplissage animé à l'ouverture de l'onglet, puis à chaque nouvelle sortie.
+    val filled = remember { Animatable(0f) }
+    LaunchedEffect(percent) { filled.animateTo(percent / 100f, tween(1_600, easing = FastOutSlowInEasing)) }
+    val runner = rememberVectorPainter(Icons.Runner)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Km.Card)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SideTitle("Gratuit", "Pour tous", FreeColor, false, Modifier.weight(1f))
             SideTitle("Passe de saison", if (hasPass) "Actif" else "Réservé aux abonnés", PassColor, true, Modifier.weight(1f))
         }
+        val won = open.count { it.done }
+        Text(
+            "Route parcourue : $percent % · $won défi${if (won > 1) "s" else ""} réussi${if (won > 1) "s" else ""} sur ${open.size}",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
         // Les virages grandissent avec la taille de texte choisie sur le téléphone.
         val bend = 132.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
         val radius = bend / 2
@@ -105,21 +134,34 @@ fun SeasonRoad(free: List<Challenge>, pass: List<Challenge>, hasPass: Boolean, o
                 }
                 drawPath(road, Km.Line2, style = Stroke((RoadWidth + 4.dp).toPx()))
                 drawPath(road, Km.Nav, style = Stroke(RoadWidth.toPx()))
-                drawPath(
-                    road, Km.Text.copy(alpha = 0.75f),
-                    style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 10.dp.toPx()))),
-                )
+                val dashes = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 10.dp.toPx())))
+                drawPath(road, Km.Text.copy(alpha = 0.75f), style = dashes)
+
+                // Partie parcourue, puis le coureur à son bout, tourné dans le sens de la route.
+                val measure = PathMeasure().apply { setPath(road, false) }
+                val edge = 20f + 26.dp.toPx()
+                val at = edge + (measure.length - 2 * edge) * filled.value
+                val done = Path().also { measure.getSegment(0f, at, it, true) }
+                drawPath(done, FreeColor, style = Stroke(RoadWidth.toPx()))
+                drawPath(done, Km.Bg.copy(alpha = 0.7f), style = dashes)
+                val here = measure.getPosition(at)
+                val marker = MarkerSize.toPx() / 2
+                drawCircle(FreeColor.copy(alpha = 0.25f), marker + 5.dp.toPx(), here)
+                drawCircle(Km.Bg, marker, here)
+                drawCircle(FreeColor, marker - 1.25.dp.toPx(), here, style = Stroke(2.5.dp.toPx()))
+                val icon = marker * 1.3f
+                scale(if (measure.getTangent(at).x < 0f) -1f else 1f, 1f, here) {
+                    translate(here.x - icon / 2, here.y - icon / 2) {
+                        with(runner) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Km.Text)) }
+                    }
+                }
             }
             // Départ et arrivée, posés sur la route.
-            Row(
-                Modifier.height(EndBand - RoadWidth / 2).padding(start = 14.dp, bottom = 3.dp),
-                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Box(Modifier.height(EndBand - MarkerSize / 2).padding(start = 14.dp, bottom = 6.dp), contentAlignment = Alignment.BottomStart) {
                 Text("DÉPART", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                Icon(Icons.Runner, contentDescription = null, tint = Km.Lime, modifier = Modifier.size(34.dp))
             }
             Row(
-                Modifier.align(Alignment.BottomEnd).height(EndBand - RoadWidth / 2).padding(end = 14.dp, top = 6.dp),
+                Modifier.align(Alignment.BottomEnd).height(EndBand - MarkerSize / 2).padding(end = 14.dp, top = 6.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(Icons.Flag, contentDescription = null, tint = Km.Lime, modifier = Modifier.size(24.dp))
