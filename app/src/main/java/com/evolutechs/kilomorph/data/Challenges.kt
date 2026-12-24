@@ -247,6 +247,7 @@ object Challenges {
                         did -> "Réussi le $date"
                         now.isAfter(e.date) -> "C’était le $date"
                         now == e.date -> "C’est aujourd’hui : $need" + if (e.km > 0) " (${Fmt.km(kmThatDay)} pour l’instant)" else ""
+                        now.plusDays(1) == e.date -> "C’est demain : $need"
                         else -> "Dans ${ChronoUnit.DAYS.between(now, e.date)} jours : $need"
                     }
                     add(e.id, e.date.toString(), EVENT, "Événement", e.title, e.shards, if (did) 1.0 else 0.0, 1.0, meta)
