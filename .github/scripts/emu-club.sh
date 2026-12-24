@@ -104,8 +104,11 @@ start "$REAL$GOD<string name=\"eq_CHAPEAU\">hat_couronne_givre</string>" ""; sho
 start "$REAL$GOD" "--es kilomorph.club club"; shot 34_god_club
 start "$REAL$GOD" "--es kilomorph.club expeditions"; up; up; shot 35_god_expeditions
 start "$REAL$GOD" "--ei kilomorph.tab 3 --es kilomorph.shop CHAPEAU"; shot 36_god_boutique
-start "$REAL$GOD" "--ei kilomorph.tab 2"; up; shot 37_god_compagnons; tap "Dragonnet"; saved god_choix 'name="species">dragonnet'; saved god_choix2 'name="owned_species"' absent
-start "$REAL$GOD<string name=\"species_own\">coureur_trail</string>" "--ei kilomorph.tab 4"; up 300; up 300; shot 38_god_profil; tap "Désactiver le GOD mode"; saved god_fin 'name="god_mode" value="false"'
+start "$REAL$GOD" "--ei kilomorph.tab 2"; up; shot 37_god_compagnons; tap "Citrouille"; saved god_choix 'name="species">citrouille'; saved god_choix2 'name="owned_species"' absent
+# On quitte le GOD mode avec ce compagnon prêté : le vrai revient.
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity --ei kilomorph.tab 4; sleep 10
+up 300; up 300; up 300; up 300; up 300; shot 38_god_profil; tap "Désactiver le GOD mode"
+saved god_fin 'name="god_mode" value="false"'; saved god_fin2 'name="species">coureuse_trail'
 
 # 4. Petit écran.
 adb shell wm size 720x1280; adb shell wm density 320
