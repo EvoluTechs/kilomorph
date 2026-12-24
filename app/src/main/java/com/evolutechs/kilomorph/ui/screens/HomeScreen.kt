@@ -29,9 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -62,15 +60,14 @@ import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.ui.components.Pill
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.components.ShardBadge
-import com.evolutechs.kilomorph.ui.components.shadowed
+import com.evolutechs.kilomorph.ui.components.skyHeader
 import com.evolutechs.kilomorph.ui.theme.Km
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** [day] : fond de jour (ciel clair), donc en-tête écrit en foncé. */
 @Composable
-fun HomeScreen(state: AppState, day: Boolean, scroll: ScrollState, goTo: (Int) -> Unit) {
+fun HomeScreen(state: AppState, scroll: ScrollState, goTo: (Int) -> Unit) {
     val species = state.species ?: return
     var talking by remember { mutableStateOf(false) }
     val level = state.level
@@ -79,7 +76,7 @@ fun HomeScreen(state: AppState, day: Boolean, scroll: ScrollState, goTo: (Int) -
     val today = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH))
         .replaceFirstChar { it.titlecase(Locale.FRENCH) }
 
-    val header = if (day) TextStyle(color = Color(0xFF12263F)) else shadowed.copy(color = Km.Text)
+    val header = skyHeader()
 
     ScreenColumn(scroll) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

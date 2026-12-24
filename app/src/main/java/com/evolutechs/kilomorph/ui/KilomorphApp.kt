@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -46,10 +45,9 @@ import com.evolutechs.kilomorph.ui.components.FluidNav
 import com.evolutechs.kilomorph.ui.components.HomeBackdrop
 import com.evolutechs.kilomorph.ui.components.HomeBackdropHeight
 import com.evolutechs.kilomorph.ui.components.Icons
-import com.evolutechs.kilomorph.ui.components.Landscape
+import com.evolutechs.kilomorph.ui.components.LocalDaySky
 import com.evolutechs.kilomorph.ui.components.LocalNavSpace
 import com.evolutechs.kilomorph.ui.components.LocalSwipeHold
-import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.components.NavItem
 import com.evolutechs.kilomorph.ui.components.rememberIsDay
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
@@ -66,15 +64,16 @@ import com.evolutechs.kilomorph.ui.screens.WalkScreen
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
-private data class Tab(val label: String, val icon: ImageVector, val moment: Moment)
+private data class Tab(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Accueil", Icons.Home, Moment.AUBE),
-    Tab("Défis", Icons.Flag, Moment.JOUR),
-    Tab("Compagnon", Icons.Creature, Moment.JOUR),
-    Tab("Boutique", Icons.Bag, Moment.SOIR),
-    Tab("Profil", Icons.User, Moment.AUBE),
+    Tab("Accueil", Icons.Home),
+    Tab("Défis", Icons.Flag),
+    Tab("Compagnon", Icons.Creature),
+    Tab("Boutique", Icons.Bag),
+    Tab("Profil", Icons.User),
 )
 
 private val navItems = tabs.map { NavItem(it.label, it.icon) }
@@ -121,9 +120,14 @@ private fun AppContent(state: AppState) {
         modifier = Modifier.fillMaxSize().background(Km.Bg),
     ) { ready ->
         if (ready) MainScaffold(state) else {
+            val day = rememberIsDay()
+            val scroll = rememberScrollState()
+            val cardsAt = with(LocalDensity.current) { 40.dp.toPx() }
+            val clearSky by remember { derivedStateOf { scroll.value < cardsAt } }
+            DarkStatusIcons(day && clearSky)
             Box(Modifier.fillMaxSize()) {
-                Landscape({ 0f }, listOf(Moment.AUBE), Modifier.fillMaxWidth().height(380.dp))
-                OnboardingScreen(state)
+                HomeBackdrop(day, { 0f }, Modifier.fillMaxWidth().height(HomeBackdropHeight))
+                CompositionLocalProvider(LocalDaySky provides day) { OnboardingScreen(state, scroll) }
             }
         }
     }
@@ -139,13 +143,18 @@ private fun MainScaffold(state: AppState) {
     }
 
     val position = { pager.currentPage + pager.currentPageOffsetFraction }
-    val nearHome by remember { derivedStateOf { position() < 1f } }
-    val awayFromHome by remember { derivedStateOf { position() > 0f } }
     val day = rememberIsDay()
-    val homeScroll = rememberScrollState()
+    // La boutique (onglet 3) a sa propre liste, sous une scène fixe : son défilement reste à 0 ici.
+    val scrolls = List(tabs.size) { rememberScrollState() }
     // Ciel clair derrière la barre d'état : icônes foncées, sauf si les cartes sombres sont remontées dessous.
-    val cardsAt = with(LocalDensity.current) { 420.dp.toPx() }
-    val clearSky by remember { derivedStateOf { position() < 0.5f && homeScroll.value < cardsAt } }
+    val homeCardsAt = with(LocalDensity.current) { 420.dp.toPx() }
+    val cardsAt = with(LocalDensity.current) { 64.dp.toPx() }
+    val clearSky by remember {
+        derivedStateOf {
+            val tab = position().roundToInt().coerceIn(0, tabs.size - 1)
+            scrolls[tab].value < if (tab == 0) homeCardsAt else cardsAt
+        }
+    }
     DarkStatusIcons(day && clearSky && !state.overlayOpen && state.walk == null)
 
     // Le contenu passe sous la barre du bas : on le voit dans son creux.
@@ -153,18 +162,10 @@ private fun MainScaffold(state: AppState) {
     val navSpace = with(LocalDensity.current) { navHeight.toDp() }
     val swipeHold = remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Km.Bg)) {
-        CompositionLocalProvider(LocalNavSpace provides navSpace, LocalSwipeHold provides swipeHold) {
-            // Paysage fixe en fond : ses plans glissent en parallaxe avec le carrousel.
-            // L'accueil a le sien, de jour ou de nuit, qui s'efface en changeant d'onglet.
-            if (awayFromHome) Landscape(
-                page = position,
-                moments = tabs.map { it.moment },
-                modifier = Modifier.fillMaxWidth().height(420.dp),
-            )
-            if (nearHome) HomeBackdrop(
-                day, position,
-                Modifier.fillMaxWidth().height(HomeBackdropHeight).graphicsLayer { alpha = 1f - position().coerceIn(0f, 1f) },
-            )
+        CompositionLocalProvider(LocalNavSpace provides navSpace, LocalSwipeHold provides swipeHold, LocalDaySky provides day) {
+            // Le même paysage, de jour ou de nuit, derrière tous les onglets : ses plans glissent
+            // en parallaxe avec le carrousel.
+            HomeBackdrop(day, position, Modifier.fillMaxWidth().height(HomeBackdropHeight))
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, userScrollEnabled = !swipeHold.value) { page ->
                 Box(
                     Modifier
@@ -177,11 +178,11 @@ private fun MainScaffold(state: AppState) {
                         },
                 ) {
                     when (page) {
-                        0 -> HomeScreen(state, day, homeScroll, goTo)
-                        1 -> ChallengesScreen(state)
-                        2 -> CompanionScreen(state)
+                        0 -> HomeScreen(state, scrolls[0], goTo)
+                        1 -> ChallengesScreen(state, scrolls[1])
+                        2 -> CompanionScreen(state, scrolls[2])
                         3 -> ShopScreen(state, goTo)
-                        else -> ProfileScreen(state)
+                        else -> ProfileScreen(state, scrolls[4])
                     }
                 }
             }
@@ -197,11 +198,8 @@ private fun MainScaffold(state: AppState) {
 private fun DarkStatusIcons(dark: Boolean) {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window, dark) {
-        val bars = WindowCompat.getInsetsController(window, view)
-        bars.isAppearanceLightStatusBars = dark
-        onDispose { bars.isAppearanceLightStatusBars = false }
-    }
+    // Rien à défaire en partant : l'écran suivant (accueil ou onglets) pose son propre réglage.
+    LaunchedEffect(window, dark) { WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = dark }
 }
 
 private fun pageOffset(pager: PagerState, page: Int): Float =

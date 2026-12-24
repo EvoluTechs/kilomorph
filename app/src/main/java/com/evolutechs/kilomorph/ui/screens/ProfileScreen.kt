@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import com.evolutechs.kilomorph.data.RunNotifier
 import android.content.Intent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -53,11 +54,11 @@ import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.theme.Km
 
 @Composable
-fun ProfileScreen(state: AppState) {
+fun ProfileScreen(state: AppState, scroll: ScrollState) {
     val species = state.species ?: return
     val ctx = LocalContext.current
 
-    ScreenColumn {
+    ScreenColumn(scroll) {
         ScreenHeader("Profil")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Companion3D(species, 96.dp, look = state.look)

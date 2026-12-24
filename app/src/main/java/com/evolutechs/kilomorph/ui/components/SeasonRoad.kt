@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +49,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -56,6 +63,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.Challenge
 import com.evolutechs.kilomorph.ui.theme.Km
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.exp
 
 private val FreeColor = Km.Lime
 private val ClubColor = Km.Orange
@@ -89,14 +99,15 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
  * La route se remplit depuis le départ, avec le coureur au bout de la partie remplie : c'est
  * l'avancement moyen des défis. Les plus avancés viennent en premier : le coureur a donc toujours
  * dépassé les défis déjà réussis.
+ *
+ * [scroll] : défilement de l'écran, qui accompagne le coureur pendant qu'il avance. Poser le doigt
+ * rend la main aussitôt.
  */
 @Composable
-fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, onClaim: (Challenge) -> Unit, onClaimClub: (Challenge) -> Unit, onClub: () -> Unit) {
+fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, scroll: ScrollState, onClaim: (Challenge) -> Unit, onClaimClub: (Challenge) -> Unit, onClub: () -> Unit) {
     val steps = road.sortedByDescending { it.pct }
     val percent = if (steps.isEmpty()) 0 else steps.sumOf { it.pct } / steps.size
-    // Remplissage animé à l'ouverture de l'onglet, puis à chaque nouvelle sortie.
     val filled = remember { Animatable(0f) }
-    LaunchedEffect(percent) { filled.animateTo(percent / 100f, tween(1_600, easing = FastOutSlowInEasing)) }
     val runner = rememberVectorPainter(Icons.Runner)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Km.Card)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -115,31 +126,30 @@ fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, onClaim: (Challenge) -> 
         BoxWithConstraints(Modifier.fillMaxWidth().height(EndBand * 2 + bend * steps.size)) {
             val margin = radius + RoadWidth / 2 + 8.dp
             val right = maxWidth - margin
-            Canvas(Modifier.fillMaxSize()) {
-                val r = radius.toPx()
-                val xl = margin.toPx()
-                val xr = right.toPx()
-                var y = EndBand.toPx()
-                val road = Path().apply {
-                    moveTo(-20f, y)
-                    steps.forEachIndexed { i, _ ->
-                        val toRight = i % 2 == 0
-                        val cx = if (toRight) xr else xl
-                        lineTo(cx, y)
-                        arcTo(Rect(cx - r, y, cx + r, y + 2 * r), -90f, if (toRight) 180f else -180f, false)
-                        y += 2 * r
-                    }
-                    lineTo(if (steps.size % 2 == 0) size.width + 20f else -20f, y)
-                }
+            val density = LocalDensity.current
+            val route = remember(maxWidth, bend, steps.size, density) {
+                with(density) { Route(maxWidth.toPx(), margin.toPx(), right.toPx(), EndBand.toPx(), radius.toPx(), 20f + 26.dp.toPx(), steps.size) }
+            }
+            val latest by rememberUpdatedState(route)
+            val area = remember { arrayOfNulls<LayoutCoordinates>(1) }
+            // Remplissage animé à l'ouverture de l'onglet, puis à chaque nouvelle sortie : plus il y a
+            // de route à faire, plus il dure, pour que le défilement reste agréable à suivre.
+            LaunchedEffect(percent) {
+                val goal = percent / 100f
+                if (filled.value == goal) return@LaunchedEffect
+                launch { follow(scroll, filled) { area[0]?.let { it to latest.position(filled.value) } } }
+                filled.animateTo(goal, tween(1_600 + (2_800 * abs(goal - filled.value)).toInt(), easing = FastOutSlowInEasing))
+            }
+            Canvas(Modifier.fillMaxSize().onPlaced { area[0] = it }) {
+                val road = route.path
                 drawPath(road, Km.Line2, style = Stroke((RoadWidth + 4.dp).toPx()))
                 drawPath(road, Km.Nav, style = Stroke(RoadWidth.toPx()))
                 val dashes = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 10.dp.toPx())))
                 drawPath(road, Km.Text.copy(alpha = 0.75f), style = dashes)
 
                 // Partie parcourue, puis le coureur à son bout, tourné dans le sens de la route.
-                val measure = PathMeasure().apply { setPath(road, false) }
-                val edge = 20f + 26.dp.toPx()
-                val at = edge + (measure.length - 2 * edge) * filled.value
+                val measure = route.measure
+                val at = route.distance(filled.value)
                 val done = Path().also { measure.getSegment(0f, at, it, true) }
                 drawPath(done, FreeColor, style = Stroke(RoadWidth.toPx()))
                 drawPath(done, Km.Bg.copy(alpha = 0.7f), style = dashes)
@@ -180,6 +190,45 @@ fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, onClaim: (Challenge) -> 
                 )
             }
         }
+    }
+}
+
+/** Tracé de la route, en pixels : un demi-tour par défi, d'un bord de la carte à l'autre. */
+private class Route(width: Float, left: Float, right: Float, top: Float, r: Float, private val edge: Float, bends: Int) {
+    val path = Path().apply {
+        var y = top
+        moveTo(-20f, y)
+        repeat(bends) { i ->
+            val toRight = i % 2 == 0
+            val cx = if (toRight) right else left
+            lineTo(cx, y)
+            arcTo(Rect(cx - r, y, cx + r, y + 2 * r), -90f, if (toRight) 180f else -180f, false)
+            y += 2 * r
+        }
+        lineTo(if (bends % 2 == 0) width + 20f else -20f, y)
+    }
+    val measure = PathMeasure().apply { setPath(path, false) }
+
+    fun distance(done: Float) = edge + (measure.length - 2 * edge) * done
+    fun position(done: Float) = measure.getPosition(distance(done))
+}
+
+/**
+ * Fait défiler l'écran pour garder le coureur un peu au-dessus du milieu tant qu'il avance, avec un
+ * léger retard qui lisse les virages. S'arrête une fois posé, ou dès que l'utilisateur fait défiler.
+ */
+private suspend fun follow(scroll: ScrollState, filled: Animatable<Float, *>, runner: () -> Pair<LayoutCoordinates, Offset>?) = scroll.scroll {
+    var last = withFrameNanos { it }
+    var still = 0
+    while (still < 3) {
+        val now = withFrameNanos { it }
+        val dt = ((now - last) / 1e9f).coerceAtMost(0.05f)
+        last = now
+        val (area, at) = runner()?.takeIf { it.first.isAttached } ?: continue
+        val gap = area.localToRoot(at).y - area.findRootCoordinates().size.height * 0.45f
+        val moved = scrollBy(gap * (1f - exp(-7f * dt)))
+        // Arrivé, ou bloqué en haut ou en bas de l'écran.
+        still = if (!filled.isRunning && (abs(gap) < 2f || abs(moved) < 0.1f)) still + 1 else 0
     }
 }
 

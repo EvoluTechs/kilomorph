@@ -87,7 +87,7 @@ import com.evolutechs.kilomorph.ui.components.Stall
 import com.evolutechs.kilomorph.ui.components.buzz
 import com.evolutechs.kilomorph.ui.components.keepSwipesInside
 import com.evolutechs.kilomorph.ui.components.rememberConfetti
-import com.evolutechs.kilomorph.ui.components.shadowed
+import com.evolutechs.kilomorph.ui.components.skyHeader
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -226,7 +226,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                         look = state.lookWith(trying.values), cheer = cheer,
                     )
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Boutique", style = MaterialTheme.typography.headlineMedium.merge(shadowed), modifier = Modifier.weight(1f))
+                        Text("Boutique", style = MaterialTheme.typography.headlineMedium.merge(skyHeader()), modifier = Modifier.weight(1f))
                         val shards by animateIntAsState(state.shards, tween(900), label = "éclats")
                         ShardBadge("${Fmt.int(shards)} éclats")
                     }

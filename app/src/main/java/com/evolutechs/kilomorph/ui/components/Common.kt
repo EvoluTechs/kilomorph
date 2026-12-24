@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +84,25 @@ object Icons {
 }
 
 val shadowed = TextStyle(shadow = Shadow(Color(0xCC0E1B22), blurRadius = 12f))
+
+/** Vrai quand le fond des onglets est le paysage de jour, au ciel clair. */
+val LocalDaySky = staticCompositionLocalOf { false }
+
+/** Style des titres posés sur le ciel : foncés le jour, blancs et ombrés la nuit. */
+@Composable
+fun skyHeader(): TextStyle = if (LocalDaySky.current) TextStyle(color = Color(0xFF12263F)) else shadowed.copy(color = Km.Text)
+
+/**
+ * Texte posé sur le paysage, hors des cartes. En défilant il passe du sol sombre au ciel clair :
+ * le jour, une plaque foncée le garde lisible partout.
+ */
+@Composable
+fun SkyText(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    if (LocalDaySky.current) Text(
+        text, style = style,
+        modifier = modifier.clip(RoundedCornerShape(10.dp)).background(Km.Glass).padding(horizontal = 10.dp, vertical = 6.dp),
+    ) else Text(text, style = style.merge(shadowed), modifier = modifier)
+}
 
 @Composable
 fun KmCard(
@@ -189,8 +209,8 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Un
 fun ScreenHeader(title: String, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium.merge(shadowed).copy(fontWeight = FontWeight.SemiBold))
-            Text(title, style = MaterialTheme.typography.headlineMedium.merge(shadowed))
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium.merge(skyHeader()).copy(fontWeight = FontWeight.SemiBold))
+            Text(title, style = MaterialTheme.typography.headlineMedium.merge(skyHeader()))
         }
         trailing?.invoke()
     }
