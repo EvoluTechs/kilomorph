@@ -51,7 +51,9 @@ tap "Capitaine pirate" || { down; tap "Banquise"; }; sleep 3; shot 03_tenue
 tap "Tout prendre"; sleep 0.6; shot 04_achat_a; sleep 0.5; shot 04_achat_b; sleep 4; shot 04_achat_c
 i=0; while [ $i -lt 9 ]; do down; shot 05_visite_$i; i=$((i+1)); done
 start; adb shell "screenrecord --time-limit 24 --bit-rate 10000000 /sdcard/v.mp4" & R=$!
-sleep 2; tap "Surprends-moi"; sleep 3; adb shell input swipe 900 1500 200 1500 400; sleep 1; down; down; adb shell input swipe 900 1700 200 1700 400; wait $R
+# Positions fixes (Pixel 6) : uiautomator serait trop lent pendant la vidéo.
+sleep 2; adb shell input tap 870 330; sleep 5; adb shell input swipe 900 1500 300 1500 500; sleep 1
+adb shell input tap 540 1500; sleep 3; down; down; adb shell input swipe 900 1500 200 1500 500; sleep 1; adb shell input tap 540 1500; wait $R
 adb pull /sdcard/v.mp4 $OUT/visite.mp4
 # Familier caché : on descend jusqu'à le voir, on le touche.
 start; i=0; while [ $i -lt 9 ]; do tap "Familier caché" && { sleep 1; shot 06_trouve; break; }; adb shell input swipe 1060 1900 1060 1300 600; sleep 1; i=$((i+1)); done
