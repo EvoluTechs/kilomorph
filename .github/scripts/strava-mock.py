@@ -29,6 +29,8 @@ ACTS = [
     act(5, "Sortie longue", "Run", 14.1, 180, 345, 6 * day),
     act(6, "Trail des crêtes", "TrailRun", 11.3, 540, 420, 2 * day),
 ]
+if "--ancienne" in sys.argv:  # sortie hors des 30 derniers jours (test de réinstallation)
+    ACTS.append(act(8, "Marathon d'automne", "Run", 42.2, 210, 340, 80 * day))
 NEW = act(7, "Fractionné du soir", "Run", 8.4, 60, 300, 3600)
 reads = 0
 # Codes promo et parrainage : un filleul arrivé (300 éclats en attente), code promo BIENVENUE.
@@ -102,6 +104,8 @@ class H(BaseHTTPRequestHandler):
         global reads
         u = urlparse(self.path)
         LOG.write("GET %s auth=%s\n" % (self.path, self.headers.get("Authorization")))
+        if u.path == "/api/v3/athlete":
+            return self.reply(200, {"id": 42, "firstname": "Yannick"})
         if u.path == "/api/v3/athlete/activities":
             after = int(parse_qs(u.query).get("after", ["0"])[0])
             page = int(parse_qs(u.query).get("page", ["1"])[0])

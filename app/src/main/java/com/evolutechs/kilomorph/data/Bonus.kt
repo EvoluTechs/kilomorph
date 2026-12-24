@@ -28,7 +28,7 @@ data class Referral(
 object Bonus {
     private const val TAG = "Bonus"
     /** Récompenses déjà ajoutées au solde (au cas où la confirmation au serveur se perd). */
-    private const val CREDITED = "bonus_credited"
+    const val CREDITED = "bonus_credited"
     const val REFERRAL = "bonus_referral"
 
     class Reward(val id: Long, val amount: Int, val reason: String)

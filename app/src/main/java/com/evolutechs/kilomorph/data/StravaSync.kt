@@ -100,6 +100,8 @@ object StravaStore {
     const val NAMES = "strava_names"
     private const val KEEP_NAMES = 30
     const val LAST_SYNC = "strava_last_sync"
+    /** Toutes les sorties depuis [Progress.SINCE] sont à relire (progression restaurée). */
+    const val FULL_IMPORT = "strava_full_import"
     /** Connexion perdue (accès retiré depuis Strava) : message à afficher. */
     const val LOST = "strava_lost"
 
@@ -110,7 +112,7 @@ object StravaStore {
 
     fun clear(e: SharedPreferences.Editor): SharedPreferences.Editor =
         e.remove(ACCESS).remove(REFRESH).remove(EXPIRES).remove(ATHLETE).remove(NAME)
-            .remove(RUNS).remove(SEEN).remove(LAST_TITLE).remove(LAST_SYNC).remove(NAMES)
+            .remove(RUNS).remove(SEEN).remove(LAST_TITLE).remove(LAST_SYNC).remove(NAMES).remove(FULL_IMPORT)
 
     fun names(p: SharedPreferences): Map<Long, String> =
         p.getString(NAMES, "")!!.split('\n').mapNotNull { l ->
@@ -171,12 +173,20 @@ object Weeks {
 object StravaSync {
     /** Première connexion : on reprend les sorties des 30 derniers jours. */
     private const val IMPORT_DAYS = 30L
+    /** Relecture depuis le début de la partie : 100 sorties par page, 5 000 au plus. */
+    private const val IMPORT_PAGES = 50
     /** Ensuite, on relit les 7 derniers jours (sorties envoyées en retard), sans doublon. */
     private const val RECHECK_DAYS = 7L
 
     private const val TAG = "StravaSync"
 
-    data class Result(val added: List<StravaRun> = emptyList(), val initial: Boolean = false, val error: String? = null)
+    /** [initial] : import (connexion ou progression restaurée), pas de nouvelle course à annoncer. */
+    data class Result(
+        val added: List<StravaRun> = emptyList(), val initial: Boolean = false, val error: String? = null, val restored: Boolean = false,
+    )
+
+    /** Début des sorties comptées pour une première connexion (secondes epoch). */
+    fun firstImport(): Long = System.currentTimeMillis() / 1000 - IMPORT_DAYS * 86_400
 
     private class Http(val code: Int, val body: String)
     private class Lost : Exception()
@@ -239,7 +249,10 @@ object StravaSync {
         return try { accessToken(p) } catch (e: Lost) { null }
     }
 
-    /** Retour de l'autorisation : échange du code puis import des 30 derniers jours. */
+    /**
+     * Retour de l'autorisation : échange du code, progression sauvegardée s'il y en a une, puis
+     * import des sorties depuis le début de la partie (30 derniers jours pour un nouveau joueur).
+     */
     @WorkerThread
     fun connect(ctx: Context, code: String, scope: String?): Result {
         if (scope != null && !scope.contains("activity:read")) {
@@ -251,8 +264,9 @@ object StravaSync {
             if (r.code != 200) return Result(error = "La connexion Strava a échoué (${r.code}). Réessaie dans un instant.")
             StravaStore.clear(p.edit()).remove(StravaStore.LOST).commit()
             saveTokens(p, JSONObject(r.body))
+            val restored = Progress.link(ctx)
             schedule(ctx)
-            sync(ctx, initial = true)
+            sync(ctx, initial = true).copy(restored = restored)
         } catch (e: Exception) {
             Log.w(TAG, "connexion", e)
             Result(error = "Pas de réseau : la connexion Strava n’a pas abouti.")
@@ -264,13 +278,13 @@ object StravaSync {
     fun sync(ctx: Context, initial: Boolean = false, notify: Boolean = !initial): Result {
         val p = prefs(ctx)
         if (!StravaStore.connected(p) || Strava.serverUrl.isBlank()) return Result(error = "Strava n’est pas relié.")
-        val now = System.currentTimeMillis() / 1000
-        val after = now - (if (initial) IMPORT_DAYS else RECHECK_DAYS) * 86_400
+        val full = initial || p.getBoolean(StravaStore.FULL_IMPORT, false)
+        val after = if (full) p.getLong(Progress.SINCE, firstImport()) else System.currentTimeMillis() / 1000 - RECHECK_DAYS * 86_400
         return try {
             var token = accessToken(p)
             val fetched = ArrayList<StravaRun>()
             val names = HashMap<Long, String>()
-            for (page in 1..(if (initial) 3 else 1)) {
+            for (page in 1..(if (full) IMPORT_PAGES else 1)) {
                 var r = http("${Strava.apiBase}/athlete/activities?after=$after&per_page=100&page=$page", bearer = token)
                 if (r.code == 401) {
                     token = accessToken(p, force = true)
@@ -286,7 +300,7 @@ object StravaSync {
                 }
                 if (arr.length() < 100) break
             }
-            merge(ctx, p, fetched, names, initial, notify)
+            merge(ctx, p, fetched.distinctBy { it.id }, names, full, notify && !full)
         } catch (e: Lost) {
             Log.w(TAG, "accès retiré")
             StravaStore.clear(p.edit()).putBoolean(StravaStore.LOST, true).putString("strava", StravaStatus.NONE.name).commit()
@@ -310,11 +324,14 @@ object StravaSync {
         val cutoff = System.currentTimeMillis() / 1000 - 10 * 86_400
         val recentSeen = (fetched.filter { it.start >= cutoff }.map { it.id } + all.filter { it.start >= cutoff }.map { it.id }).toSet()
         var rec = Records.read(p) ?: Records()
-        counted.filter { it.running }.forEach { rec = rec.with(it.metrics) }
+        val recordsFrom = p.getLong(Progress.RECORDS_FROM, 0L)
+        counted.filter { it.running && it.start >= recordsFrom }.forEach { rec = rec.with(it.metrics) }
         val e = p.edit()
             .putString(StravaStore.RUNS, all.joinToString("\n") { it.encode() })
             .putString(StravaStore.SEEN, recentSeen.joinToString(","))
             .putLong(StravaStore.LAST_SYNC, System.currentTimeMillis())
+        // Demandée pendant une vérification simple, la relecture complète reste à faire.
+        if (initial) e.remove(StravaStore.FULL_IMPORT)
         Records.write(e, rec)
         val newest = counted.lastOrNull()
         newest?.let { names[it.id] }?.let { e.putString(StravaStore.LAST_TITLE, it.take(60)) }
@@ -338,6 +355,30 @@ object StravaSync {
         }
         cancel(ctx)
         StravaStore.clear(p.edit()).commit()
+    }
+
+    /** Connexion Strava à fermer après « Recommencer », quand les préférences sont déjà effacées. */
+    class Session(p: SharedPreferences) {
+        val athlete: Long = p.getLong(StravaStore.ATHLETE, 0)
+        val access: String? = p.getString(StravaStore.ACCESS, null)
+        val refresh: String? = p.getString(StravaStore.REFRESH, null)
+        val fresh: Boolean = p.getLong(StravaStore.EXPIRES, 0) - System.currentTimeMillis() / 1000 > 300
+    }
+
+    /** « Recommencer » : efface la progression du serveur, puis révoque l'accès chez Strava. */
+    @WorkerThread
+    fun close(ctx: Context, s: Session) {
+        cancel(ctx)
+        if (Strava.serverUrl.isBlank()) return
+        runCatching {
+            val token = if (s.fresh && s.access != null) s.access else {
+                val r = http(server("refresh"), JSONObject().put("refresh_token", s.refresh))
+                if (r.code != 200) return
+                JSONObject(r.body).getString("access_token")
+            }
+            Progress.wipe(ctx, token)
+            http(server("revoke"), JSONObject().put("token", token).put("athlete_id", s.athlete))
+        }.onFailure { Log.w(TAG, "fermeture", it) }
     }
 
     private const val JOB_ID = 4201
