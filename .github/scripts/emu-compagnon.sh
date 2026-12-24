@@ -74,7 +74,7 @@ adb logcat -c
 
 # 1. Route pas finie : ce qu'il reste à faire, rien à accueillir.
 clock 021512002027
-start coureuse_trail "$PEU" "--ei kilomorph.tab 1"; tap Saison; sleep 9; for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Encore"; hides "Accueillir"; shot 01_route_en_cours
+start coureuse_trail "$PEU" "--ei kilomorph.tab 1"; tap Saison; sleep 9; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Encore"; hides "Accueillir"; shot 01_route_en_cours
 
 # 2. Route finie : accueil du renard, enregistré comme compagnon possédé et choisi.
 start coureuse_trail "$TOUT" "--ei kilomorph.tab 1"; tap Saison; sleep 9; shot 02_bout_de_route
@@ -97,7 +97,7 @@ for i in 1 2 3 4 5 6 7; do dump; grep -q 'text="Compagnons"' $OUT/ui.xml && brea
 tap "Compagnons"; sleep 2; shot 08_boutique; tap "Tout voir"
 for i in 1 2 3 4 5 6; do dump; grep -q 'text="Boréal"' $OUT/ui.xml && break; up 1200; done
 tap "Boréal"; sleep 3; shot 09_boutique_renard; saved boutique 'owned_species' absent
-tap "Voir la route"; sleep 9; for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Compagnon de saison"; shot 10_route_depuis_boutique
+tap "Voir la route"; sleep 9; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do adb shell input swipe 1060 700 1060 1900 150; sleep 1; done; sees "Compagnon de saison"; shot 10_route_depuis_boutique
 
 # 5. Les quatre : accueil avec chapeau, puis en balade (course).
 GOD='<boolean name="god_mode" value="true" />'
