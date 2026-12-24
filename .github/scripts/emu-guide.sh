@@ -85,7 +85,7 @@ tapon "Suivant"; sleep 5; shot 2_etape4
 adb shell input keyevent 4; sleep 5; shot 2_retour_etape3
 tapon "Boutique"; sleep 5; shot 2_onglet_etape4
 tapon "Suivant"; sleep 6; shot 2_etape5
-tapon "C’est parti"; sleep 3; shot 2_fin; dump fin; absent fin.xml guide_step
+tapon "C’est parti"; sleep 3; sleep 1; shot 2_fin; dump fin; absent fin.xml guide_step
 adb shell am force-stop $PKG; start; shot 2_relance
 
 # 2. Réinstallation : la progression revient, sans guide, même si un pseudo est retapé avant.
@@ -99,8 +99,9 @@ check restaure.xml 'player_pseudo">Nina<'
 absent restaure.xml guide_step
 
 # 3. Petit écran (360 × 640 dp) : relancé depuis le Profil.
-adb shell wm size 720x1280; adb shell wm density 320
-adb shell am force-stop $PKG; start --ei kilomorph.tab 4
+adb shell wm size 720x1280; adb shell wm density 320; sleep 5
+adb shell am force-stop $PKG; start
+tapon "Profil"; sleep 4
 for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 360 1000 360 250 250; done; sleep 2
 shot 4_profil
 tapon "Revoir le guide"; sleep 5

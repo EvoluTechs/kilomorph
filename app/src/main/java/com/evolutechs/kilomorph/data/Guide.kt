@@ -9,7 +9,7 @@ enum class GuideSpot { LEVEL, CHALLENGES, GAUGES, SHARDS, JOURNEY }
  * progression restaurée ni une mise à jour de l'app. Il se relance depuis le Profil.
  */
 enum class Guide(val tab: Int, val spot: GuideSpot, val title: String) {
-    LEVEL(0, GuideSpot.LEVEL, "Salut, on court ensemble !"),
+    LEVEL(0, GuideSpot.LEVEL, "On court ensemble !"),
     CHALLENGES(1, GuideSpot.CHALLENGES, "Relève des défis"),
     GAUGES(2, GuideSpot.GAUGES, "Garde-moi en forme"),
     SHOP(3, GuideSpot.SHARDS, "Dépense tes éclats"),

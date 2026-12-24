@@ -238,7 +238,11 @@ private fun MainScaffold(state: AppState) {
                 val species = state.species
                 if (step != null && species != null) GuideOverlay(
                     step, species, state.shards, light = { light },
-                    onNext = { state.showGuide(Guide.entries.getOrNull(step.ordinal + 1)) },
+                    onNext = {
+                        state.showGuide(Guide.entries.getOrNull(step.ordinal + 1))
+                        // Fini : on retrouve le compagnon, en haut de l'accueil.
+                        if (step.last) scope.launch { scrolls[step.tab].animateScrollTo(0, tween(900, easing = glide)) }
+                    },
                     onSkip = { state.showGuide(null) },
                     onCardHeight = { guideCard = it },
                 )
