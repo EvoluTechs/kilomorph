@@ -39,9 +39,12 @@ start taureau ile_volcan pet_trex "" 0; shot accueil_volcan_taureau
 start coureur_route ile_sakura "" deco_banc 0; shot accueil_sakura
 start coureuse_route ile_archipel "" "" 2; shot compagnon_archipel
 start coureuse_route ile_miel "" "" 3 ILE; shot boutique_a
-adb shell input swipe 900 1700 200 1700 400; sleep 3; shot boutique_b
-adb shell input tap 250 1700; sleep 3; shot boutique_essai
-adb shell input swipe 540 1900 540 1300 500; sleep 3; shot boutique_c
+# Essayer d'autres îles d'un toucher (l'étal est déplié en grille), puis parcourir la grille.
+adb shell input tap 250 1500; sleep 0.4; shot boutique_essai_a; sleep 2; shot boutique_essai_b
+adb shell input swipe 1060 1900 1060 1100 600; sleep 3; shot boutique_b
+adb shell input tap 540 1700; sleep 3; shot boutique_essai_c
+adb shell input swipe 1060 1900 1060 1100 600; sleep 3; shot boutique_c
+adb shell input swipe 1060 1900 1060 1100 600; sleep 3; shot boutique_d
 start coureuse_route ile_cascades "" "" 0
 adb shell "screenrecord --time-limit 10 --bit-rate 10000000 /sdcard/v.mp4" & R=$!
 sleep 1; adb shell input swipe 300 1000 800 1000 700; wait $R; adb pull /sdcard/v.mp4 $OUT/iles.mp4

@@ -52,7 +52,7 @@ object Thumbnails {
     suspend fun island(id: String): Bitmap? = render("ile:$id") {
         val m = Isles.load(id) ?: return@render null
         // Cadrée sur l'île seule : ce qui flotte autour peut dépasser un peu.
-        draw(m, 0, m.creatureCount, floatArrayOf(0.3f, 0.6f, 1f), 0.76f)
+        draw(m, 0, m.creatureCount, floatArrayOf(0.3f, 0.6f, 1f), 0.63f)
     }
 
     private suspend fun render(key: String, block: () -> Bitmap?): Bitmap? {
