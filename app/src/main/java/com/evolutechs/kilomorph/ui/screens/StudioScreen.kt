@@ -76,6 +76,7 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
     var cheer by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<Rect?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
 
     OverlayScreen("Studio photo", "Fais glisser ${species.label} pour le tourner", onClose) {
         // Le cadre : exactement ce qui sera partagé.
@@ -93,7 +94,7 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
                 BiomeVignette(biome, Modifier.fillMaxSize())
                 Companion3D(
                     species, w, modifier = Modifier.align(Alignment.Center), mood = Expression.JOIE,
-                    look = state.look, height = h, hero = true, cheer = cheer,
+                    look = state.look, height = h, hero = true, cheer = cheer, onReady = { ready = true },
                 )
                 Text(
                     "KILOMORPH", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime),
@@ -109,10 +110,10 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
             OutlineButton("Changer le texte", Modifier.weight(1f)) { caption++ }
             OutlineButton("Fais la fête !", Modifier.weight(1f)) { cheer++ }
         }
-        PrimaryButton(if (busy) "Préparation…" else "Partager la photo") {
+        PrimaryButton(if (busy || !ready) "Préparation…" else "Partager la photo") {
             val win = window
             val r = frame
-            if (busy || win == null || r == null) return@PrimaryButton
+            if (busy || !ready || win == null || r == null) return@PrimaryButton
             busy = true
             scope.launch {
                 val shot = captureWindow(win, r)

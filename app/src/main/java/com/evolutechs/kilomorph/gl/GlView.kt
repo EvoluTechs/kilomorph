@@ -59,7 +59,12 @@ class GlView(
         return true
     }
 
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+    /** Appelé une fois, dès que la première image 3D est à l'écran. */
+    var onFirstFrame: (() -> Unit)? = null
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+        onFirstFrame?.let { onFirstFrame = null; it() }
+    }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)

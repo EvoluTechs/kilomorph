@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,8 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,9 +75,11 @@ fun WeekRecapScreen(state: AppState, onClose: () -> Unit) {
     var last by remember { mutableStateOf(current.empty && !previous.empty) }
     val recap = if (last) previous else current
     val withKm = WeekRecap.KM_ALLOWED && state.recapKm
-    var cheer by remember { mutableStateOf(0) }
+    var cheer by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<Rect?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
+    var panel by remember { mutableIntStateOf(0) }
 
     OverlayScreen("Bilan de la semaine", "Fais glisser ${species.label} pour le tourner", onClose) {
         // Le cadre : exactement ce qui sera partagé.
@@ -88,26 +93,28 @@ fun WeekRecapScreen(state: AppState, onClose: () -> Unit) {
         ) {
             val w = maxWidth
             val h = w * 1.25f
+            // La vue 3D s'arrête juste sous le haut du bandeau, quelle que soit sa hauteur.
+            val scene = if (panel == 0) h * 0.68f else maxOf(h * 0.5f, h - with(LocalDensity.current) { panel.toDp() } + 16.dp)
             Box(Modifier.fillMaxWidth().height(h).background(Km.Bg).clipToBounds()) {
                 // Un peu plus grand que le cadre : les coins arrondis de la vignette restent dehors.
                 BiomeVignette(state.journey.biome, Modifier.align(Alignment.Center).requiredSize(w + 26.dp, h + 26.dp))
                 Companion3D(
                     species, w, modifier = Modifier.align(Alignment.TopCenter), mood = Expression.JOIE,
-                    look = state.look, height = h * 0.64f, hero = true, cheer = cheer,
+                    look = state.look, height = scene, hero = true, cheer = cheer, onReady = { ready = true },
                 )
                 Text(
                     "KILOMORPH", style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime, fontWeight = FontWeight.Bold),
                     modifier = Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(8.dp)).background(Km.Glass).padding(horizontal = 9.dp, vertical = 5.dp),
                 )
-                Summary(recap, withKm, strava = state.real, Modifier.align(Alignment.BottomCenter))
+                Summary(recap, withKm, strava = state.real, Modifier.align(Alignment.BottomCenter).onSizeChanged { panel = it.height })
             }
         }
         if (recap.empty) {
             Text("Pas encore de sortie sur cette semaine : cours, et ton bilan se remplira ici.", style = MaterialTheme.typography.bodyMedium)
-        } else PrimaryButton(if (busy) "Préparation…" else "Partager mon bilan") {
+        } else PrimaryButton(if (busy || !ready) "Préparation…" else "Partager mon bilan") {
             val win = window
             val r = frame
-            if (busy || win == null || r == null) return@PrimaryButton
+            if (busy || !ready || win == null || r == null) return@PrimaryButton
             busy = true
             scope.launch {
                 val shot = captureWindow(win, r)
@@ -140,24 +147,28 @@ private fun Summary(recap: WeekRecap, withKm: Boolean, strava: Boolean, modifier
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text("Ma semaine ${recap.label}", style = type.labelMedium.copy(color = Km.Muted))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (withKm) Fmt.km(recap.km) else n(recap.outings, "sortie"), style = type.headlineLarge.copy(color = Km.Lime), maxLines = 1)
-                if (withKm) Text(n(recap.outings, "sortie"), style = type.titleSmall)
-            }
-            Days(recap.days)
+        Row(Modifier.fillMaxWidth()) {
+            Text(
+                if (withKm) Fmt.km(recap.km) else n(recap.outings, "sortie"),
+                style = type.headlineLarge.copy(color = Km.Lime), maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline(),
+            )
+            if (withKm) Text("en ${n(recap.outings, "sortie")}", style = type.titleSmall, modifier = Modifier.alignByBaseline())
         }
-        if (recap.challenges > 0) {
-            val names = recap.shownNames(withKm).take(2).joinToString(" · ")
-            Column {
-                Text(if (recap.challenges > 1) "${recap.challenges} défis réussis" else "1 défi réussi", style = type.titleSmall)
-                if (names.isNotEmpty()) Text(names, style = type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val names = recap.shownNames(withKm).take(2).joinToString(" · ")
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (recap.challenges) { 0 -> "Mes jours actifs"; 1 -> "1 défi réussi"; else -> "${recap.challenges} défis réussis" },
+                    style = type.titleSmall, modifier = Modifier.weight(1f),
+                )
+                Days(recap.days)
             }
+            if (names.isNotEmpty()) Text(names, style = type.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (recap.generated) Text("Avec des courses générées (GOD mode)", style = type.labelSmall.copy(color = Km.Orange))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Kilomorph, sur Google Play", style = type.labelSmall, modifier = Modifier.weight(1f))
-            if (strava) PoweredByStrava(height = 11.dp)
+            if (strava) PoweredByStrava(height = 10.dp)
         }
     }
 }

@@ -74,13 +74,13 @@ FULL="$CONN<string name=\"strava_runs\">$OLD
 $WEEK</string>"
 LAST="$CONN<string name=\"strava_runs\">$OLD</string>"
 
-start "$FULL" ""; up 1100; shot 01_accueil; tap "Partager mon bilan"; shot 02_bilan
+start "$FULL" ""; up 1100; shot 01_accueil; tap "Partager mon bilan"; sleep 5; shot 02_bilan
 tap "Partager mon bilan"; sleep 5; shot 03_partage
 adb exec-out run-as $PKG cat cache/share/kilomorph.png > $OUT/04_image.png
 [ "$(wc -c < $OUT/04_image.png)" -gt 50000 ] || fail "image vide"
 adb shell input keyevent 4; sleep 1
 start "$FULL" "--es kilomorph.club bilan"; tap "Masquer mes km"; saved sans_km 'name="recap_km" value="false"'; shot 05_sans_km
-tap "Semaine derni"; shot 06_semaine_passee
+tap "Semaine derni"; sleep 1; shot 06_semaine_passee
 start "$LAST" "--es kilomorph.club bilan"; shot 07_lundi_semaine_passee; tap "Voir cette semaine"; shot 08_vide
 start "$FULL<boolean name=\"god_mode\" value=\"true\" /><string name=\"demo_runs3\">10.0;60;330</string><string name=\"demo_times\">$((NOW-9000))</string>" "--es kilomorph.club bilan"; shot 09_courses_generees
 # Le studio photo partage maintenant par le même code.
@@ -88,6 +88,13 @@ start "$FULL" "--es kilomorph.club studio"; adb shell run-as $PKG rm -f cache/sh
 adb exec-out run-as $PKG cat cache/share/kilomorph.png > $OUT/11_photo.png
 [ "$(wc -c < $OUT/11_photo.png)" -gt 50000 ] || fail "photo vide"
 adb shell input keyevent 4; sleep 1
+# Grosse semaine et changement de mois : le bandeau tient sur une ligne ; un autre compagnon.
+BIG=$(for i in 1 2 3 4 5 6; do echo "$((10+i));$(T "2026-12-$((27+i > 31 ? 31 : 27+i)) 0$i:00");Run;27.45;300;9000;0"; done)
+adb shell "TZ=Europe/Paris date 123118002026"; adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null
+NOW=$(T "2026-12-31 18:00")
+start "$(echo "$CONN" | sed "s/value=\"[0-9]*\"/value=\"$((NOW+90000))\"/")<string name=\"strava_runs\">$BIG</string>" "--es kilomorph.club bilan"; sleep 3; shot 15_grosse_semaine
+adb shell wm size 720x1280; adb shell wm density 320; sleep 6; shot 16_grosse_petit; adb shell wm size reset; adb shell wm density reset
+adb shell "TZ=Europe/Paris date 122418002026"; adb shell am broadcast -a android.intent.action.TIME_SET > /dev/null
 # Petit écran.
 adb shell wm size 720x1280; adb shell wm density 320
 start "$FULL" "--es kilomorph.club bilan"; shot 12_petit
