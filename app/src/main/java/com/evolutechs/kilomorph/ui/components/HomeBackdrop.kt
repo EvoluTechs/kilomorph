@@ -41,18 +41,23 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Hauteur du fond de l'accueil. */
+/** Hauteur du fond, commun à l'accueil et aux autres onglets. */
 val HomeBackdropHeight = 660.dp
 
-// Repère du dessin (tools/home-backdrop/render.js) : écran de 411 × 660, image large de 471.
+// Repère du dessin (tools/home-backdrop/render.js) : écran de 411 × 660, image large de 571.
+// Le débord couvre les 4 glissements de NEAR, de l'accueil au dernier onglet.
 private const val VIEW_W = 411f
 private const val VIEW_H = 660f
-private const val IMAGE_W = 471f
+private const val IMAGE_W = 571f
 
-/** Calque du dessin : bande verticale occupée et glissement quand on change d'onglet. */
+private const val LAST_PAGE = 4f
+
+/** Calque du dessin : bande verticale occupée et glissement à chaque onglet. */
 private enum class Layer(val file: String, val top: Float, val bottom: Float, val drift: Float) {
     SKY("sky", 0f, 400f, 6f),
     FAR("far", 200f, 400f, 18f),
+    // Le lac suit le ciel : le reflet reste sous le soleil ou la lune.
+    LAKE("lake", 350f, 540f, 6f),
     NEAR("near", 240f, 660f, 40f),
 }
 
@@ -70,8 +75,8 @@ fun rememberIsDay(): Boolean {
 }
 
 /**
- * Fond de l'accueil : lac et collines au soleil le jour, montagnes sous la lune la nuit.
- * [page] : position du carrousel ; les calques glissent en parallaxe en quittant l'accueil.
+ * Fond des onglets : lac et collines au soleil le jour, montagnes sous la lune la nuit.
+ * [page] : position du carrousel ; les calques glissent en parallaxe d'un onglet à l'autre.
  */
 @Composable
 fun HomeBackdrop(day: Boolean, page: () -> Float, modifier: Modifier = Modifier) {
@@ -86,7 +91,7 @@ fun HomeBackdrop(day: Boolean, page: () -> Float, modifier: Modifier = Modifier)
         Canvas(Modifier.fillMaxSize()) {
             val s = max(size.width / VIEW_W, size.height / VIEW_H)
             val left = (size.width - VIEW_W * s) / 2f
-            val p = page().coerceIn(0f, 1f)
+            val p = page().coerceIn(0f, LAST_PAGE)
             val sky = if (isDay) Color(0xFFC6E5E4) else Color(0xFF224873)
             val images = layers
             if (images == null) {

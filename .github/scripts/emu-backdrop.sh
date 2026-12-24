@@ -1,6 +1,6 @@
 #!/bin/sh
-# Fond de l'accueil : l'horloge de l'émulateur est réglée en plein jour, juste avant le coucher
-# du soleil, puis de nuit ; captures de l'accueil, du défilement et des onglets voisins.
+# Fond des onglets : l'horloge de l'émulateur est réglée en plein jour, juste avant le coucher
+# du soleil, puis de nuit ; captures de chaque onglet, en haut et en défilant, et du glissement.
 set -x
 APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=com.evolutechs.kilomorph
@@ -21,7 +21,7 @@ prefs() {
 <string name="species">$1</string>
 <string name="strava">DEMO</string>
 <boolean name="debug_demo" value="true" />
-<string name="demo_runs3">8.0;60;330,10.0;140;315</string>
+<string name="demo_runs3">${2:-8.0;60;330,10.0;140;315}</string>
 </map>
 XML
   adb push $OUT/p.xml /data/local/tmp/p.xml
@@ -33,6 +33,9 @@ start() { adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 up() { adb shell input swipe 540 1700 540 600 500; sleep 3; }
 
+onglets() { for i in 1 2 3 4; do start --ei kilomorph.tab $i; shot $1_onglet$i; up; shot $1_onglet$i-bas; done; }
+
+adb shell settings put global animator_duration_scale 1
 adb logcat -c
 prefs coureur_trail
 # Midi, le 24 décembre.
@@ -41,6 +44,7 @@ start; shot jour_accueil
 adb shell input swipe 950 1900 150 1900 3000 & sleep 1.8; shot jour_glissement; wait; sleep 3
 shot jour_defis
 start; up; shot jour_defile
+onglets jour
 # 17 h 07 : le soleil se couche vers 17 h 08, le fond doit changer sans relancer l'app.
 clock 122417072026
 start; shot coucher_avant
@@ -49,10 +53,7 @@ sleep 150; shot coucher_apres
 clock 122422002026
 start; shot nuit_accueil
 up; shot nuit_defile
-prefs taureau
-start; shot nuit_taureau
-clock 062120002026
-start; shot ete_20h
+onglets nuit
 adb logcat -d > $OUT/logcat.txt
 # Seuls les plantages de l'app comptent : l'interface système plante parfois quand on désactive le lanceur.
 if grep -A40 "AndroidRuntime: Process: $PKG" $OUT/logcat.txt; then exit 1; fi

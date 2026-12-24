@@ -32,6 +32,8 @@ class CompanionScene(
      * l'essentiel de la hauteur de la vue et son île lui sert de socle.
      */
     @Volatile var hero = false
+    /** Recul de la caméra, pour voir l'île entière, falaise comprise (widget) ; 1 : cadrage habituel. */
+    var stepBack = 1f
     /** Rayon horizontal du compagnon au repos (pour qu'il ne sorte pas de la vue en se tournant). */
     private val reach: Float = run {
         val v = model.vertices.duplicate().order(java.nio.ByteOrder.nativeOrder())
@@ -167,12 +169,13 @@ class CompanionScene(
             )
         } else {
             val l = sqrt(0.12f * 0.12f + 0.38f * 0.38f + 1f)
-            val dist = model.dist
+            val dist = model.dist * stepBack
             camDist = dist
+            val targetY = model.lookY - (stepBack - 1f) * model.dist * 0.12f
             Matrix.setLookAtM(
                 view, 0,
-                0.12f / l * dist, model.lookY + 0.38f / l * dist, 1f / l * dist,
-                0f, model.lookY, 0f,
+                0.12f / l * dist, targetY + 0.38f / l * dist, 1f / l * dist,
+                0f, targetY, 0f,
                 0f, 1f, 0f,
             )
         }

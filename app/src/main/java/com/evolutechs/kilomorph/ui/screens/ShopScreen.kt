@@ -68,6 +68,8 @@ import com.evolutechs.kilomorph.data.Cosmetic
 import com.evolutechs.kilomorph.data.CosmeticSlot
 import com.evolutechs.kilomorph.data.Cosmetics
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.data.Outfit
 import com.evolutechs.kilomorph.data.ShopFront
 import com.evolutechs.kilomorph.data.Species
@@ -87,7 +89,7 @@ import com.evolutechs.kilomorph.ui.components.Stall
 import com.evolutechs.kilomorph.ui.components.buzz
 import com.evolutechs.kilomorph.ui.components.keepSwipesInside
 import com.evolutechs.kilomorph.ui.components.rememberConfetti
-import com.evolutechs.kilomorph.ui.components.shadowed
+import com.evolutechs.kilomorph.ui.components.skyHeader
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -187,14 +189,14 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
         }
         val s = g.species!!
         val own = state.ownsSpecies(s)
-        return PriceTag(when { s == species -> "Choisi"; s.free -> "Gratuit"; own -> "Adopté"; else -> "${Fmt.int(s.price)} éclats" }, own, s == species)
+        return PriceTag(when { s == species -> "Choisi"; s.free -> "Gratuit"; own -> if (s.seasonal) "Gagné" else "Adopté"; s.seasonal -> s.source; else -> "${Fmt.int(s.price)} éclats" }, own, s == species)
     }
 
     fun selected(g: Good): Boolean = g.cosmetic?.let { trying[it.slot] == it } ?: (focus == Focus.Buddy(g.species!!))
 
     val stalls = remember {
         stops.filter { it.stall }.associate { s ->
-            s.slot to if (s.slot == null) Species.entries.map { Good(species = it) }
+            s.slot to if (s.slot == null) Species.entries.sortedBy { it.seasonal }.map { Good(species = it) }
             else Cosmetics.all.filter { it.slot == s.slot }.sortedWith(compareBy({ it.pass }, { it.price })).map { Good(cosmetic = it) }
         }
     }
@@ -226,9 +228,9 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                         look = state.lookWith(trying.values), cheer = cheer,
                     )
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Boutique", style = MaterialTheme.typography.headlineMedium.merge(shadowed), modifier = Modifier.weight(1f))
+                        Text("Boutique", style = MaterialTheme.typography.headlineMedium.merge(skyHeader()), modifier = Modifier.weight(1f))
                         val shards by animateIntAsState(state.shards, tween(900), label = "éclats")
-                        ShardBadge("${Fmt.int(shards)} éclats")
+                        ShardBadge("${Fmt.int(shards)} éclats", Modifier.guideSpot(GuideSpot.SHARDS))
                     }
                     if (trying.isNotEmpty() || buddy != null) StageButton("Tout enlever", Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 58.dp)) { clear() }
                     val turn by animateFloatAsState(rolls * 360f, tween(700), label = "dé")
@@ -428,7 +430,12 @@ private fun Tray(
                 }
                 is Focus.Buddy -> {
                     val s = f.s
-                    Offer(
+                    // Ne s'achète pas : le bouton mène à la route de saison.
+                    if (s.seasonal && !state.ownsSpecies(s)) Offer(
+                        "Compagnon de saison · ${s.element}", s.accent, s.label, "Se gagne en courant, au bout de la ${s.source.replaceFirstChar { it.lowercase() }}",
+                        price = 0, shards = state.shards, action = "Voir la route", onEarn = onEarn,
+                    ) { state.openSeason = true; onEarn() }
+                    else Offer(
                         s.element, s.accent, s.label, s.description,
                         price = if (state.ownsSpecies(s)) 0 else s.price, shards = state.shards,
                         done = "Avec toi", action = when { s == species -> null; state.ownsSpecies(s) -> "Choisir"; else -> "Adopter" }, onEarn = onEarn,

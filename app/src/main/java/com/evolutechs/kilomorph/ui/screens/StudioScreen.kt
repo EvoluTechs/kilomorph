@@ -1,14 +1,6 @@
 package com.evolutechs.kilomorph.ui.screens
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.Rect
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
-import android.view.Window
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -47,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.evolutechs.kilomorph.ui.components.DOWNLOAD_URL
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Biome
@@ -59,14 +50,11 @@ import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.OverlayScreen
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
+import com.evolutechs.kilomorph.ui.components.captureWindow
+import com.evolutechs.kilomorph.ui.components.shareImage
 import com.evolutechs.kilomorph.ui.theme.Km
-import java.io.File
-import kotlin.coroutines.resume
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 
 /**
  * Studio photo : le compagnon habillé, dans le paysage de son choix, à partager en image. L'image ne
@@ -88,6 +76,7 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
     var cheer by remember { mutableIntStateOf(0) }
     var frame by remember { mutableStateOf<Rect?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
 
     OverlayScreen("Studio photo", "Fais glisser ${species.label} pour le tourner", onClose) {
         // Le cadre : exactement ce qui sera partagé.
@@ -105,7 +94,7 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
                 BiomeVignette(biome, Modifier.fillMaxSize())
                 Companion3D(
                     species, w, modifier = Modifier.align(Alignment.Center), mood = Expression.JOIE,
-                    look = state.look, height = h, hero = true, cheer = cheer,
+                    look = state.look, height = h, hero = true, cheer = cheer, onReady = { ready = true },
                 )
                 Text(
                     "KILOMORPH", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime),
@@ -121,14 +110,16 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
             OutlineButton("Changer le texte", Modifier.weight(1f)) { caption++ }
             OutlineButton("Fais la fête !", Modifier.weight(1f)) { cheer++ }
         }
-        PrimaryButton(if (busy) "Préparation…" else "Partager la photo") {
+        PrimaryButton(if (busy || !ready) "Préparation…" else "Partager la photo") {
             val win = window
             val r = frame
-            if (busy || win == null || r == null) return@PrimaryButton
+            if (busy || !ready || win == null || r == null) return@PrimaryButton
             busy = true
             scope.launch {
-                val shot = capture(win, r)
-                val ok = shot != null && share(ctx, shot)
+                val shot = captureWindow(win, r)
+                val ok = shot != null && shareImage(
+                    ctx, shot, "Mon compagnon sur Kilomorph ! Télécharge l’app sur Google Play : $DOWNLOAD_URL", "Partager la photo",
+                )
                 busy = false
                 if (!ok) Toast.makeText(ctx, "La photo n’a pas pu être prise. Remonte en haut de l’écran et réessaie.", Toast.LENGTH_LONG).show()
             }
@@ -162,27 +153,3 @@ fun StudioScreen(state: AppState, onClose: () -> Unit) {
         )
     }
 }
-
-/** Copie de la zone [r] de la fenêtre, vue 3D comprise (null si elle n'est pas entièrement visible). */
-private suspend fun capture(window: Window, r: Rect): Bitmap? {
-    val root = window.decorView
-    if (r.width() <= 0 || r.height() <= 0 || r.left < 0 || r.top < 0 || r.right > root.width || r.bottom > root.height) return null
-    val bmp = Bitmap.createBitmap(r.width(), r.height(), Bitmap.Config.ARGB_8888)
-    return suspendCancellableCoroutine { k ->
-        runCatching {
-            PixelCopy.request(window, r, bmp, { code -> k.resume(if (code == PixelCopy.SUCCESS) bmp else null) }, Handler(Looper.getMainLooper()))
-        }.onFailure { k.resume(null) }
-    }
-}
-
-private suspend fun share(ctx: Context, bmp: Bitmap): Boolean = runCatching {
-    val file = withContext(Dispatchers.IO) {
-        File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("kilomorph.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-    }
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.share", file)
-    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_TEXT, "Mon compagnon sur Kilomorph ! Télécharge l’app sur Google Play : $DOWNLOAD_URL")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri(null, uri)
-    ctx.startActivity(Intent.createChooser(send, "Partager la photo"))
-}.isSuccess

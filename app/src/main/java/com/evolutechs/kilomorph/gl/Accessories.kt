@@ -47,6 +47,11 @@ object Accessories {
         "fantome" to HatAnchor(0.10f, 0.94f, 0f, 0.26f),
         "faucheuse" to HatAnchor(-0.03f, 0.95f, 0f, 0.32f),
         "dragonnet" to HatAnchor(-0.02f, 0.98f, 0f, 0.32f),
+        // Compagnons de saison : entre les oreilles.
+        "boreal" to HatAnchor(0.19f, 0.725f, 0f, 0.27f),
+        "petale" to HatAnchor(0.02f, 0.845f, 0f, 0.27f),
+        "solal" to HatAnchor(0.03f, 0.845f, 0f, 0.30f),
+        "noisette" to HatAnchor(0.03f, 0.835f, 0f, 0.27f),
     )
 
     fun anchor(speciesId: String): HatAnchor = anchors[speciesId] ?: HatAnchor(0f, 1f, 0f, 0.35f)

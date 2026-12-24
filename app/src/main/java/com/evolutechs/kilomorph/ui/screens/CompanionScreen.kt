@@ -1,5 +1,6 @@
 package com.evolutechs.kilomorph.ui.screens
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,12 +27,15 @@ import com.evolutechs.kilomorph.data.CosmeticSlot
 import com.evolutechs.kilomorph.ui.components.CosmeticTile
 import com.evolutechs.kilomorph.ui.components.SpeciesTile
 import com.evolutechs.kilomorph.data.GaugeRules
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.CompanionStill
 import com.evolutechs.kilomorph.ui.components.GaugesPanel
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
+import com.evolutechs.kilomorph.ui.components.SkyText
 import com.evolutechs.kilomorph.ui.components.moodFor
 import com.evolutechs.kilomorph.ui.theme.Km
 
@@ -41,14 +45,14 @@ import com.evolutechs.kilomorph.ui.theme.Km
  * (parmi ceux qu'on possède) et porter ses objets.
  */
 @Composable
-fun CompanionScreen(state: AppState) {
+fun CompanionScreen(state: AppState, scroll: ScrollState) {
     val species = state.species ?: return
     val gauges = state.gauges
     val runs = state.runs
     val last = runs.lastOrNull()
     val previous = runs.getOrNull(runs.size - 2)
 
-    ScreenColumn {
+    ScreenColumn(scroll) {
         ScreenHeader("Compagnon", subtitle = "${species.label} · niveau ${state.level}")
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -66,7 +70,7 @@ fun CompanionScreen(state: AppState) {
 
         com.evolutechs.kilomorph.ui.components.OutlineButton("Studio photo : prends ${species.label} en photo", Modifier.fillMaxWidth()) { state.studioOpen = true }
 
-        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        KmCard(Modifier.fillMaxWidth().guideSpot(GuideSpot.GAUGES), radius = 16.dp) {
             Text("Jauges de forme", style = MaterialTheme.typography.titleMedium)
             GaugesPanel(gauges, last, previous, if (last != null && previous != null) GaugeRules.delta(previous, last) else null)
         }
@@ -81,7 +85,7 @@ fun CompanionScreen(state: AppState) {
             )
         }
 
-        Text("Mes compagnons", style = MaterialTheme.typography.titleMedium)
+        SkyText("Mes compagnons", style = MaterialTheme.typography.titleMedium)
         Species.entries.filter { state.ownsSpecies(it) }.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { sp ->
@@ -90,17 +94,17 @@ fun CompanionScreen(state: AppState) {
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Text("D’autres compagnons t’attendent dans la boutique.", style = MaterialTheme.typography.bodySmall)
+        SkyText("D’autres compagnons t’attendent dans la boutique, et un au bout de chaque route de saison.", style = MaterialTheme.typography.bodySmall)
 
         // Objets achetés en boutique ou gagnés (Club, Expéditions) : touche pour le porter ou le retirer.
-        Text("Mes objets", style = MaterialTheme.typography.titleMedium)
+        SkyText("Mes objets", style = MaterialTheme.typography.titleMedium)
         val inv = state.inventory
         if (inv.isEmpty()) {
-            Text("Rien pour l’instant : les objets achetés en boutique et ceux que tu gagnes apparaîtront ici.", style = MaterialTheme.typography.bodySmall)
+            SkyText("Rien pour l’instant : les objets achetés en boutique et ceux que tu gagnes apparaîtront ici.", style = MaterialTheme.typography.bodySmall)
         }
         CosmeticSlot.entries.forEach { sl ->
             val items = inv.filter { it.slot == sl }
-            if (items.isNotEmpty()) Text(sl.label, style = MaterialTheme.typography.labelLarge.copy(color = Km.Muted))
+            if (items.isNotEmpty()) SkyText(sl.label, style = MaterialTheme.typography.labelLarge.copy(color = Km.Muted))
             items.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { c ->

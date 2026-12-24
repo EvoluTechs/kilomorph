@@ -1,6 +1,7 @@
 package com.evolutechs.kilomorph.ui.screens
 
 import android.widget.Toast
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,8 @@ import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Challenge
 import com.evolutechs.kilomorph.data.Challenges
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
@@ -44,23 +48,25 @@ import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.FriendsSearch
 import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
+import com.evolutechs.kilomorph.ui.components.SeasonPrize
 import com.evolutechs.kilomorph.ui.components.SeasonRoad
 import com.evolutechs.kilomorph.ui.components.clubGain
-import com.evolutechs.kilomorph.ui.components.shadowed
+import com.evolutechs.kilomorph.ui.components.SkyText
 import com.evolutechs.kilomorph.ui.theme.Km
 
 @Composable
-fun ChallengesScreen(state: AppState) {
+fun ChallengesScreen(state: AppState, scroll: ScrollState) {
     var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.openSeason) { if (state.openSeason) { tab = 2; state.openSeason = false } }
     val perf = state.performanceMode
     val labels = listOf("Solo", "Amis", "Saison")
 
-    ScreenColumn {
+    ScreenColumn(scroll) {
         ScreenHeader("Défis") {
             OutlineButton("Mode ${if (perf) "Performance" else "Découverte"}") { state.togglePerformance() }
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Card2).padding(4.dp),
+            Modifier.fillMaxWidth().guideSpot(GuideSpot.CHALLENGES).clip(RoundedCornerShape(14.dp)).background(Km.Card2).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             labels.forEachIndexed { i, l ->
@@ -78,15 +84,15 @@ fun ChallengesScreen(state: AppState) {
                 }
             }
         }
-        Text(
+        SkyText(
             if (perf) "Performance : objectifs en km, D+ et allure."
             else "Découverte : objectifs doux, en nombre de sorties, pour prendre l’habitude.",
-            style = MaterialTheme.typography.bodyMedium.merge(shadowed),
+            style = MaterialTheme.typography.bodyMedium,
         )
         when (tab) {
             0 -> SoloTab(state)
             1 -> FriendsTab(state)
-            else -> SeasonTab(state)
+            else -> SeasonTab(state, scroll)
         }
     }
 }
@@ -94,26 +100,26 @@ fun ChallengesScreen(state: AppState) {
 @Composable
 private fun DemoNote(state: AppState) {
     if (state.real) return
-    Text(
+    SkyText(
         "Mode démo : les défis comptent 3 sorties d’exemple et tes courses simulées. Relie Strava dans le Profil pour tes vraies sorties.",
-        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 
 @Composable
 private fun RulesNote() {
-    Text(
+    SkyText(
         "Les défis se mettent à jour à chaque sortie Strava (course, trail ; marche et rando comptent pour moitié, jamais les saisies manuelles).",
-        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+        style = MaterialTheme.typography.bodySmall,
     )
 }
 
 @Composable
 private fun ReadyNote(ready: Int) {
     if (ready == 0) return
-    Text(
+    SkyText(
         "$ready défi${if (ready > 1) "s" else ""} réussi${if (ready > 1) "s" else ""} : récupère tes éclats !",
-        style = MaterialTheme.typography.titleSmall.merge(shadowed).copy(color = Km.Lime),
+        style = MaterialTheme.typography.titleSmall.copy(color = Km.Lime),
     )
 }
 
@@ -130,7 +136,7 @@ private fun SoloTab(state: AppState) {
     if (showAchieved) AchievedList(achieved) else {
         DemoNote(state)
         ReadyNote(todo.count { it.done })
-        if (todo.isEmpty()) Text("Tout est récupéré, bravo ! De nouveaux défis arrivent demain.", style = MaterialTheme.typography.bodyMedium.merge(shadowed))
+        if (todo.isEmpty()) SkyText("Tout est récupéré, bravo ! De nouveaux défis arrivent demain.", style = MaterialTheme.typography.bodyMedium)
         ChallengeCards(state, todo, Km.Blue, "ajoutés, défi rangé dans «\u00A0Défi réalisé\u00A0»")
         RulesNote()
     }
@@ -163,9 +169,9 @@ private fun AchievedList(list: List<Challenges.Achieved>) {
         return
     }
     val won = list.sumOf { it.challenge.shards }
-    Text("${list.size} défi${if (list.size > 1) "s" else ""} · ${Fmt.int(won)} éclats gagnés", style = MaterialTheme.typography.bodyMedium.merge(shadowed))
+    SkyText("${list.size} défi${if (list.size > 1) "s" else ""} · ${Fmt.int(won)} éclats gagnés", style = MaterialTheme.typography.bodyMedium)
     list.take(MAX_ACHIEVED).groupBy { it.period }.forEach { (period, items) ->
-        Text(period, style = MaterialTheme.typography.titleMedium.merge(shadowed), modifier = Modifier.padding(top = 6.dp))
+        SkyText(period, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             items.forEach { a ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 3.dp)) {
@@ -187,24 +193,30 @@ private const val MAX_ACHIEVED = 80
 
 /** Saison : la route des défis (un lot gratuit et un lot Club par défi), puis les journées spéciales du mois. */
 @Composable
-private fun SeasonTab(state: AppState) {
+private fun SeasonTab(state: AppState, scroll: ScrollState) {
     val ctx = LocalContext.current
     val road = state.seasonRoad
     val events = state.challenges(Challenges.SEASON_FREE).filter { it.period == Challenges.EVENT }
     val waiting = state.clubLotsWaiting
+    val prize = state.seasonCompanion
+    val arrived = state.companionsWaiting
     val takeClub = { list: List<Challenge> ->
         val (shards, objects) = state.claimClubLots(list)
         if (shards > 0) Toast.makeText(ctx, clubGain(shards, objects), Toast.LENGTH_LONG).show()
     }
     DemoNote(state)
     ReadyNote((road + events).count { it.done && !it.claimed })
-    Text(road.first().period, style = MaterialTheme.typography.titleMedium.merge(shadowed))
+    // Gagné la saison passée, pas encore accueilli.
+    arrived.filter { it != prize }.forEach { SeasonPrize(it, road, owned = false, ready = true) { state.welcomeCompanion(it) } }
+    SkyText(road.first().period, style = MaterialTheme.typography.titleMedium)
     if (state.hasClub && waiting.size > 1) PrimaryButton("Récupérer mes ${waiting.size} lots du Club", color = Km.Orange) { takeClub(waiting) }
     SeasonRoad(
-        road, state.hasClub,
+        road, state.hasClub, scroll,
         onClaim = { c -> if (state.claimChallenge(c)) Toast.makeText(ctx, "${c.reward} ajoutés !", Toast.LENGTH_SHORT).show() },
         onClaimClub = { c -> takeClub(listOf(c)) },
         onClub = { state.clubOpen = true },
+        follows = arrived.all { it == prize },
+        prize = { SeasonPrize(prize, road, state.ownsSpecies(prize), prize in arrived) { state.welcomeCompanion(prize) } },
     )
     if (!state.hasClub) PrimaryButton("Découvrir le Kilomorph Club", color = Km.Orange) { state.clubOpen = true }
     ChallengeCards(state, events, Km.Lime, "ajoutés à tes éclats")
@@ -219,7 +231,7 @@ private fun ChallengeCards(state: AppState, list: List<Challenge>, color: Color,
     list.forEach { c ->
         if (c.period != lastPeriod) {
             lastPeriod = c.period
-            Text(c.period, style = MaterialTheme.typography.titleMedium.merge(shadowed), modifier = Modifier.padding(top = 6.dp))
+            SkyText(c.period, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
         }
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -253,9 +265,9 @@ private fun ChallengeCards(state: AppState, list: List<Challenge>, color: Color,
 private fun FriendsTab(state: AppState) {
     if (state.pseudo == null || state.playerTag == null) PseudoCard(state)
     if (state.playerTag != null) FriendsSearch(state)
-    Text(
+    SkyText(
         "Tes amis voient ton pseudo et ton compagnon, jamais tes sorties Strava. Les duels arrivent dans une prochaine version.",
-        style = MaterialTheme.typography.bodySmall.merge(shadowed),
+        style = MaterialTheme.typography.bodySmall,
     )
     ReferralCard(state)
 }

@@ -129,6 +129,8 @@ object Progress {
             e.putString(Players.PSEUDO, player.optString("pseudo")).putString(Players.TAG_CODE, player.optString("tag"))
                 .putBoolean("player_dirty", false)
         }
+        // Joueur de retour : il connaît déjà l'app.
+        e.remove(Guide.STEP)
         e.putLong(SINCE, minOf(localSince, d.optLong("since", localSince)))
         // Les sorties d'avant sont relues chez Strava à la prochaine synchronisation.
         e.putBoolean(StravaStore.FULL_IMPORT, true)

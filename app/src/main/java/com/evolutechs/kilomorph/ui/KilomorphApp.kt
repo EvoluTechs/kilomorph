@@ -1,5 +1,6 @@
 package com.evolutechs.kilomorph.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -19,7 +20,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -29,27 +29,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
 import com.evolutechs.kilomorph.data.AppState
+import com.evolutechs.kilomorph.data.Guide
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.WalkRun
 import com.evolutechs.kilomorph.ui.components.FluidNav
+import com.evolutechs.kilomorph.ui.components.GuideOverlay
+import com.evolutechs.kilomorph.ui.components.GuideSpots
 import com.evolutechs.kilomorph.ui.components.HomeBackdrop
 import com.evolutechs.kilomorph.ui.components.HomeBackdropHeight
 import com.evolutechs.kilomorph.ui.components.Icons
-import com.evolutechs.kilomorph.ui.components.Landscape
+import com.evolutechs.kilomorph.ui.components.LocalDaySky
+import com.evolutechs.kilomorph.ui.components.LocalGuideSpots
 import com.evolutechs.kilomorph.ui.components.LocalNavSpace
 import com.evolutechs.kilomorph.ui.components.LocalSwipeHold
-import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.components.NavItem
 import com.evolutechs.kilomorph.ui.components.rememberIsDay
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
@@ -63,18 +69,22 @@ import com.evolutechs.kilomorph.ui.screens.ProfileScreen
 import com.evolutechs.kilomorph.ui.screens.ShopScreen
 import com.evolutechs.kilomorph.ui.screens.StudioScreen
 import com.evolutechs.kilomorph.ui.screens.WalkScreen
+import com.evolutechs.kilomorph.ui.screens.WeekRecapScreen
+import com.evolutechs.kilomorph.ui.screens.WelcomeScreen
 import com.evolutechs.kilomorph.ui.theme.Km
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
-private data class Tab(val label: String, val icon: ImageVector, val moment: Moment)
+private data class Tab(val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("Accueil", Icons.Home, Moment.AUBE),
-    Tab("Défis", Icons.Flag, Moment.JOUR),
-    Tab("Compagnon", Icons.Creature, Moment.JOUR),
-    Tab("Boutique", Icons.Bag, Moment.SOIR),
-    Tab("Profil", Icons.User, Moment.AUBE),
+    Tab("Accueil", Icons.Home),
+    Tab("Défis", Icons.Flag),
+    Tab("Compagnon", Icons.Creature),
+    Tab("Boutique", Icons.Bag),
+    Tab("Profil", Icons.User),
 )
 
 private val navItems = tabs.map { NavItem(it.label, it.icon) }
@@ -95,9 +105,18 @@ fun KilomorphApp(state: AppState) {
         AnimatedVisibility(state.studioOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
             StudioScreen(state, onClose = { state.studioOpen = false })
         }
+        AnimatedVisibility(state.weekRecapOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
+            WeekRecapScreen(state, onClose = { state.weekRecapOpen = false })
+        }
         // Au-dessus des autres : on l'ouvre aussi depuis les Expéditions et le studio.
         AnimatedVisibility(state.clubOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
             ClubScreen(state, onClose = { state.clubOpen = false })
+        }
+        // Arrivée d'un compagnon de saison.
+        var welcomed by remember { mutableStateOf<Species?>(null) }
+        state.welcome?.let { welcomed = it }
+        AnimatedVisibility(state.welcome != null, enter = fadeIn(tween(450)), exit = fadeOut(tween(300))) {
+            welcomed?.let { WelcomeScreen(it, state.look, onClose = { state.welcome = null }) }
         }
         // Balade 3D, ouverte par la notification d'une nouvelle course.
         val run = state.walk
@@ -121,9 +140,14 @@ private fun AppContent(state: AppState) {
         modifier = Modifier.fillMaxSize().background(Km.Bg),
     ) { ready ->
         if (ready) MainScaffold(state) else {
+            val day = rememberIsDay()
+            val scroll = rememberScrollState()
+            val cardsAt = with(LocalDensity.current) { 40.dp.toPx() }
+            val clearSky by remember { derivedStateOf { scroll.value < cardsAt } }
+            DarkStatusIcons(day && clearSky)
             Box(Modifier.fillMaxSize()) {
-                Landscape({ 0f }, listOf(Moment.AUBE), Modifier.fillMaxWidth().height(380.dp))
-                OnboardingScreen(state)
+                HomeBackdrop(day, { 0f }, Modifier.fillMaxWidth().height(HomeBackdropHeight))
+                CompositionLocalProvider(LocalDaySky provides day) { OnboardingScreen(state, scroll) }
             }
         }
     }
@@ -139,33 +163,65 @@ private fun MainScaffold(state: AppState) {
     }
 
     val position = { pager.currentPage + pager.currentPageOffsetFraction }
-    val nearHome by remember { derivedStateOf { position() < 1f } }
-    val awayFromHome by remember { derivedStateOf { position() > 0f } }
     val day = rememberIsDay()
-    val homeScroll = rememberScrollState()
+    // La boutique (onglet 3) a sa propre liste, sous une scène fixe : son défilement reste à 0 ici.
+    val scrolls = List(tabs.size) { rememberScrollState() }
     // Ciel clair derrière la barre d'état : icônes foncées, sauf si les cartes sombres sont remontées dessous.
-    val cardsAt = with(LocalDensity.current) { 420.dp.toPx() }
-    val clearSky by remember { derivedStateOf { position() < 0.5f && homeScroll.value < cardsAt } }
-    DarkStatusIcons(day && clearSky && !state.overlayOpen && state.walk == null)
+    val homeCardsAt = with(LocalDensity.current) { 420.dp.toPx() }
+    val cardsAt = with(LocalDensity.current) { 64.dp.toPx() }
+    val clearSky by remember {
+        derivedStateOf {
+            val tab = position().roundToInt().coerceIn(0, tabs.size - 1)
+            scrolls[tab].value < if (tab == 0) homeCardsAt else cardsAt
+        }
+    }
+    // Guide de première visite : il emmène d'un onglet à l'autre et éclaire un élément à la fois.
+    val guide = state.guide
+    DarkStatusIcons(day && clearSky && guide == null && !state.overlayOpen && state.walk == null)
 
     // Le contenu passe sous la barre du bas : on le voit dans son creux.
     var navHeight by remember { mutableIntStateOf(0) }
     val navSpace = with(LocalDensity.current) { navHeight.toDp() }
     val swipeHold = remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Km.Bg)) {
-        CompositionLocalProvider(LocalNavSpace provides navSpace, LocalSwipeHold provides swipeHold) {
-            // Paysage fixe en fond : ses plans glissent en parallaxe avec le carrousel.
-            // L'accueil a le sien, de jour ou de nuit, qui s'efface en changeant d'onglet.
-            if (awayFromHome) Landscape(
-                page = position,
-                moments = tabs.map { it.moment },
-                modifier = Modifier.fillMaxWidth().height(420.dp),
-            )
-            if (nearHome) HomeBackdrop(
-                day, position,
-                Modifier.fillMaxWidth().height(HomeBackdropHeight).graphicsLayer { alpha = 1f - position().coerceIn(0f, 1f) },
-            )
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, userScrollEnabled = !swipeHold.value) { page ->
+
+    val spots = remember { GuideSpots() }
+    var light by remember { mutableStateOf<Rect?>(null) }
+    var screenHeight by remember { mutableIntStateOf(0) }
+    var guideCard by remember { mutableIntStateOf(0) }
+    val lightGap = with(LocalDensity.current) { 16.dp.toPx() }
+    val lightTop = with(LocalDensity.current) { 72.dp.toPx() }
+    LaunchedEffect(guide) {
+        light = null
+        val step = guide ?: return@LaunchedEffect
+        val scroll = scrolls[step.tab]
+        if (pager.currentPage != step.tab) {
+            scroll.scrollTo(0)
+            pager.animateScrollToPage(step.tab, animationSpec = tween(750, easing = glide))
+        } else {
+            // Au premier passage, l'accueil finit d'apparaître.
+            delay(600)
+            scroll.animateScrollTo(0)
+        }
+        // L'élément présenté doit tenir au-dessus de la carte : sinon l'écran défile jusqu'à lui.
+        var at = spots.rect(step.spot)
+        while (at == null) { withFrameNanos { }; at = spots.rect(step.spot) }
+        val hidden = at.bottom + lightGap - (screenHeight - guideCard)
+        if (hidden > 0) scroll.animateScrollTo((scroll.value + minOf(hidden, at.top - lightTop)).roundToInt(), tween(600, easing = glide))
+        while (true) withFrameNanos { light = spots.rect(step.spot) }
+    }
+    BackHandler(guide != null) { guide?.let { state.showGuide(Guide.entries.getOrNull(it.ordinal - 1)) } }
+
+    Box(Modifier.fillMaxSize().background(Km.Bg).onSizeChanged { screenHeight = it.height }) {
+        CompositionLocalProvider(LocalNavSpace provides navSpace, LocalGuideSpots provides spots, LocalSwipeHold provides swipeHold, LocalDaySky provides day) {
+            // Le même paysage, de jour ou de nuit, derrière tous les onglets : ses plans glissent
+            // en parallaxe avec le carrousel.
+            HomeBackdrop(day, position, Modifier.fillMaxWidth().height(HomeBackdropHeight))
+            HorizontalPager(
+                state = pager,
+                // Sous le voile du guide, les lecteurs d'écran ne lisent que sa carte.
+                modifier = Modifier.fillMaxSize().then(if (guide != null) Modifier.clearAndSetSemantics { } else Modifier),
+                beyondViewportPageCount = 0, userScrollEnabled = !swipeHold.value && guide == null,
+            ) { page ->
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -177,17 +233,40 @@ private fun MainScaffold(state: AppState) {
                         },
                 ) {
                     when (page) {
-                        0 -> HomeScreen(state, day, homeScroll, goTo)
-                        1 -> ChallengesScreen(state)
-                        2 -> CompanionScreen(state)
+                        0 -> HomeScreen(state, scrolls[0], goTo)
+                        1 -> ChallengesScreen(state, scrolls[1])
+                        2 -> CompanionScreen(state, scrolls[2])
                         3 -> ShopScreen(state, goTo)
-                        else -> ProfileScreen(state)
+                        else -> ProfileScreen(state, scrolls[4])
                     }
                 }
             }
+            // Dernière étape gardée pendant que le voile s'efface.
+            var shownStep by remember { mutableStateOf(guide) }
+            if (guide != null) shownStep = guide
+            AnimatedVisibility(guide != null, enter = fadeIn(tween(500, delayMillis = 300)), exit = fadeOut(tween(300))) {
+                val step = shownStep
+                val species = state.species
+                if (step != null && species != null) GuideOverlay(
+                    step, species, state.shards, light = { light },
+                    onNext = {
+                        state.showGuide(Guide.entries.getOrNull(step.ordinal + 1))
+                        // Fini : on retrouve le compagnon, en haut de l'accueil.
+                        if (step.last) scope.launch { scrolls[step.tab].animateScrollTo(0, tween(900, easing = glide)) }
+                    },
+                    onSkip = { state.showGuide(null) },
+                    onCardHeight = { guideCard = it },
+                )
+            }
         }
         FluidNav(
-            navItems, active = pager.targetPage, onPick = goTo,
+            navItems, active = pager.targetPage,
+            // Pendant le guide, un onglet mène à son étape ; le Profil, qui n'en a pas, le termine.
+            onPick = { i ->
+                val step = if (state.guide != null) Guide.forTab(i) else null
+                if (state.guide != null) state.showGuide(step)
+                if (step == null) goTo(i)
+            },
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { navHeight = it.height },
         )
     }
@@ -197,11 +276,8 @@ private fun MainScaffold(state: AppState) {
 private fun DarkStatusIcons(dark: Boolean) {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window, dark) {
-        val bars = WindowCompat.getInsetsController(window, view)
-        bars.isAppearanceLightStatusBars = dark
-        onDispose { bars.isAppearanceLightStatusBars = false }
-    }
+    // Rien à défaire en partant : l'écran suivant (accueil ou onglets) pose son propre réglage.
+    LaunchedEffect(window, dark) { WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = dark }
 }
 
 private fun pageOffset(pager: PagerState, page: Int): Float =

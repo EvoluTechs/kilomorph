@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,16 +49,17 @@ import com.evolutechs.kilomorph.ui.components.CompanionStill
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.PseudoField
+import com.evolutechs.kilomorph.ui.components.LocalDaySky
 import com.evolutechs.kilomorph.ui.theme.Km
 
 /** Accueil en 3 étapes : pseudo, choix du compagnon, puis connexion Strava (ou démo). */
 @Composable
-fun OnboardingScreen(state: AppState) {
+fun OnboardingScreen(state: AppState, scroll: ScrollState) {
     val ctx = LocalContext.current
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(horizontal = 24.dp, vertical = 24.dp),
@@ -70,11 +71,12 @@ fun OnboardingScreen(state: AppState) {
                 withStyle(SpanStyle(color = Km.Lime)) { append("morph") }
             },
             style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleLarge.fontSize * 0.9f),
+            modifier = Modifier.skyPlate(),
         )
 
         if (state.pseudo == null) {
             Spacer(Modifier.height(90.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.skyPlate(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape 1 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("Choisis ton pseudo", style = MaterialTheme.typography.headlineLarge)
                 Text(
@@ -104,7 +106,7 @@ fun OnboardingScreen(state: AppState) {
             }
         } else if (state.onboardingStep == 0 || state.species == null) {
             Spacer(Modifier.height(60.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.skyPlate(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Bienvenue ${state.handle} !", style = MaterialTheme.typography.titleMedium.copy(color = Km.Lime))
                 Text("Étape 2 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("Choisis ton compagnon", style = MaterialTheme.typography.headlineLarge)
@@ -140,7 +142,7 @@ fun OnboardingScreen(state: AppState) {
             Row(Modifier.fillMaxWidth().padding(top = 30.dp), horizontalArrangement = Arrangement.Center) {
                 Companion3D(sp, 150.dp, mood = Expression.JOIE)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.skyPlate(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Étape 3 sur 3", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
                 Text("${sp.label} attend tes kilomètres", style = MaterialTheme.typography.headlineLarge)
                 Text(
@@ -183,6 +185,11 @@ fun OnboardingScreen(state: AppState) {
         }
     }
 }
+
+/** De jour, plaque foncée derrière les textes posés sur le ciel clair. */
+@Composable
+private fun Modifier.skyPlate(): Modifier =
+    if (LocalDaySky.current) clip(RoundedCornerShape(18.dp)).background(Km.Glass).padding(horizontal = 14.dp, vertical = 10.dp) else this
 
 @Composable
 private fun Info(icon: ImageVector?, badge: String?, text: String) {

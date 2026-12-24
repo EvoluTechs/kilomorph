@@ -22,3 +22,9 @@ Application Android de défis de course : chaque km couru (via Strava) fait évo
 
 ## Crédits
 - three.js (licence MIT), polices Inter et Space Grotesk (SIL Open Font License).
+
+## Widget
+`widget/` : le compagnon sur son île et le défi de la semaine, sur l'écran d'accueil du téléphone (3 mises en
+page selon la taille). Il relit les préférences sans ouvrir l'app et se redessine en quittant l'app, après chaque
+vérification Strava de fond, à minuit, au lever et au coucher du soleil. Vérification : workflow « Emulator check »,
+`emu-widget.sh` (captures dans la Release `emu-widget`).

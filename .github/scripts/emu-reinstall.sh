@@ -50,7 +50,7 @@ install
 KEY=$(printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)
 TAG=$(curl -s -X POST -d "{\"key\":\"$KEY\",\"pseudo\":\"Yannick\",\"species\":\"coureur_trail\"}" 'http://127.0.0.1:8766/strava.php?r=player' | sed 's/.*"tag":"\([^"]*\)".*/\1/')
 OLD=$(( $(date +%s) - 80 * 86400 ))
-prefs "<string name=\"species\">coureur_trail</string><string name=\"strava\">AUTHORIZED</string>
+prefs "<string name=\"species\">boreal</string><set name=\"owned_species\"><string>boreal</string></set><string name=\"strava\">AUTHORIZED</string>
 <string name=\"strava_refresh\">ref</string><long name=\"strava_athlete\" value=\"42\" /><string name=\"strava_name\">Yannick</string>
 <string name=\"strava_runs\">9008;$OLD;Run;42.20;210;14348;0</string>
 <string name=\"player_key\">$KEY</string><string name=\"player_pseudo\">Yannick</string><string name=\"player_tag\">$TAG</string>
@@ -84,7 +84,8 @@ adb shell input keyevent 3; sleep 5
 dump apres
 check apres.xml "player_pseudo\">Yannick<"
 check apres.xml "player_tag\">$TAG<"
-check apres.xml 'species">coureur_trail<'
+check apres.xml 'name="species">boreal<'
+check apres.xml '<string>boreal</string>'
 check apres.xml 'name="shards" value="640"'
 check apres.xml 'eq_CHAPEAU">hat_viking<'
 check apres.xml 'mois40:'

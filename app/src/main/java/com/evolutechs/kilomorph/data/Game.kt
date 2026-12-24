@@ -7,7 +7,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * Les compagnons : modèles 3D importés (GLB Pixabay, licence Pixabay : usage commercial
+ * Les compagnons : ceux de saison sont des dessins originaux (tools/seasons) ; les autres, des modèles 3D importés (GLB Pixabay, licence Pixabay : usage commercial
  * et modifications autorisés), riggés et animés par tools/glb-import. Pas d'évolution :
  * chaque compagnon garde la même apparence, sa forme suit les trois jauges.
  */
@@ -19,6 +19,8 @@ enum class Species(
     val description: String,
     /** Prix en éclats dans la boutique ; 0 = compagnon gratuit (choix de départ). */
     val price: Int = 0,
+    /** Mois où commence la saison qui le fait gagner (12, 3, 6 ou 9) ; 0 : pas un compagnon de saison. */
+    val season: Int = 0,
 ) {
     // Les 4 coureurs gratuits (personnages Quaternius CC0, tenues route et trail).
     COUREUSE_ROUTE("coureuse_route", "Coureuse route", "Route", Color(0xFFC6F432), "Débardeur, dossard et bandeau : elle vise le chrono."),
@@ -35,12 +37,21 @@ enum class Species(
     POUPEE("poupee", "Poupée de toile", "Lanterne", Color(0xFFC9B79C), "Une poupée de toile encapuchonnée, qui trottine.", 700),
     FANTOME("fantome", "Fantôme", "Spectre", Color(0xFF8FE38A), "Un spectre griffu qui file au ras du sol.", 800),
     FAUCHEUSE("faucheuse", "Faucheuse", "Mystère", Color(0xFF4FC3C7), "Une petite faucheuse qui flotte, sa tasse à la main.", 900),
-    DRAGONNET("dragonnet", "Dragonnet", "Nuage", Color(0xFFFF8FA3), "Un bébé dragon qui voyage sur son nuage.", 900);
+    DRAGONNET("dragonnet", "Dragonnet", "Nuage", Color(0xFFFF8FA3), "Un bébé dragon qui voyage sur son nuage.", 900),
+    // Compagnons de saison : jamais vendus, ils se gagnent au bout de la route de leur saison.
+    BOREAL("boreal", "Boréal", "Hiver", Color(0xFF7FE3D0), "Un renard polaire dont la queue s’allume comme une aurore.", season = 12),
+    PETALE("petale", "Pétale", "Printemps", Color(0xFFFF9DB8), "Une lapine aux oreilles en pétales, une corolle autour du cou.", season = 3),
+    SOLAL("solal", "Solal", "Été", Color(0xFFFFB43C), "Un lionceau à la crinière de soleil, qui réchauffe la foulée.", season = 6),
+    NOISETTE("noisette", "Noisette", "Automne", Color(0xFFF07A3C), "Un écureuil à la queue en feuille d’érable, son gland à la main.", season = 9);
 
-    val free: Boolean get() = price == 0
+    val seasonal: Boolean get() = season != 0
+    val free: Boolean get() = price == 0 && !seasonal
+    /** Où se gagne un compagnon de saison. */
+    val source: String get() = when (season) { 12 -> "Route d’hiver"; 3 -> "Route de printemps"; 6 -> "Route d’été"; 9 -> "Route d’automne"; else -> "" }
 
     companion object {
         fun fromId(id: String?): Species? = entries.firstOrNull { it.id == id }
+        fun ofSeason(startMonth: Int): Species = entries.first { it.season == startMonth }
     }
 }
 

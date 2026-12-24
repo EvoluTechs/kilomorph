@@ -62,7 +62,7 @@ const val EXTRA_JOURNEY = "kilomorph.journey"
 /** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
 const val EXTRA_TAB = "kilomorph.tab"
 const val EXTRA_SHOP = "kilomorph.shop"
-/** Ouvre un écran du Club au lancement : club, expeditions ou studio (vérifications sur émulateur). */
+/** Ouvre un écran au lancement : club, expeditions, studio ou bilan (vérifications sur émulateur). */
 const val EXTRA_CLUB = "kilomorph.club"
 /** Rejoue la dernière course au lancement (vérifications sur émulateur). */
 const val EXTRA_REPLAY = "kilomorph.replay"
@@ -139,6 +139,18 @@ class AppState(context: Context) {
         private set
     var onboardingStep by mutableStateOf(if (species == null) 0 else 2)
 
+    /** Étape du guide de première visite à montrer (null : pas de guide). */
+    var guide by mutableStateOf(loadGuide())
+        private set
+
+    private fun loadGuide(): Guide? = Guide.entries.getOrNull(prefs.getInt(Guide.STEP, -1))
+
+    /** Passe à l'étape [step], ou termine le guide (null). */
+    fun showGuide(step: Guide?) {
+        guide = step
+        prefs.edit().apply { if (step == null) remove(Guide.STEP) else putInt(Guide.STEP, step.ordinal) }.apply()
+    }
+
     /** L'étape 0 (choix du compagnon) reste ouverte jusqu'à « Continuer », même Strava déjà relié. */
     val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE && onboardingStep > 0
 
@@ -188,6 +200,7 @@ class AppState(context: Context) {
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
         if (ownsSpecies(s)) { chooseSpecies(s); return true }
+        if (s.seasonal) return false
         if (shards < s.price) return false
         shards -= s.price
         ownedSpecies = ownedSpecies + s.id
@@ -270,6 +283,8 @@ class AppState(context: Context) {
             onDone?.invoke(false)
             return
         }
+        // Tout premier pseudo : nouvelle partie, le guide suivra l'accueil (sauf progression restaurée d'ici là).
+        if (pseudo == null && species == null) showGuide(Guide.entries.first())
         val changed = clean != pseudo
         pseudo = clean
         if (changed) playerTag = null
@@ -446,6 +461,8 @@ class AppState(context: Context) {
     val journey: JourneySpot get() = Journey.spot(totalKm)
     /** Onglet à ouvrir (vérifications sur émulateur), puis remis à null. */
     var openTab by mutableStateOf<Int?>(null)
+    /** L'onglet Défis doit s'ouvrir sur la route de saison. */
+    var openSeason by mutableStateOf(false)
     /** Rayon de la boutique à ouvrir : nom d'un emplacement (CHAPEAU, ILE, EMOTE), sinon les compagnons. */
     var shopSlot: String? = null
     /** Écrans posés par-dessus les onglets : carte du Grand Voyage, Club, Expéditions, studio photo. */
@@ -453,7 +470,9 @@ class AppState(context: Context) {
     var clubOpen by mutableStateOf(false)
     var expeditionsOpen by mutableStateOf(false)
     var studioOpen by mutableStateOf(false)
-    val overlayOpen: Boolean get() = journeyOpen || clubOpen || expeditionsOpen || studioOpen
+    /** Bilan de la semaine à partager. */
+    var weekRecapOpen by mutableStateOf(false)
+    val overlayOpen: Boolean get() = welcome != null || journeyOpen || clubOpen || expeditionsOpen || studioOpen || weekRecapOpen
     val weekKm: Double
         get() = Weeks.mondayEpoch().let { m -> outings.filter { it.start >= m }.sumOf { it.km } }
 
@@ -511,7 +530,26 @@ class AppState(context: Context) {
     val clubLots: Int get() = Club.lots(claimedChallenges, seasonKey)
     /** Défis de la route de saison. */
     val seasonRoad: List<Challenge>
-        get() = challenges(Challenges.SEASON_FREE).filter { it.period != Challenges.EVENT } + challenges(Challenges.SEASON_MORE)
+        get() = Challenges.road(performanceMode, outings, claimedChallenges)
+
+    // Compagnon de saison : gagné au bout de la route, sans payer. Il rejoint les compagnons possédés,
+    // déjà sauvegardés sur le serveur (Progress.kt) : rien à y changer.
+    /** Compagnon à gagner cette saison. */
+    val seasonCompanion: Species get() = Challenges.season(java.time.LocalDate.now()).companion
+    /** Compagnons de saison gagnés et pas encore accueillis : cette saison, et la précédente. */
+    val companionsWaiting: List<Species>
+        get() = listOfNotNull(Challenges.lastSeasonCompanion(outings), seasonCompanion.takeIf { seasonRoad.all { c -> c.done } }).filter { !ownsSpecies(it) }
+    /** Compagnon qui vient d'être accueilli, à fêter en plein écran. */
+    var welcome by mutableStateOf<Species?>(null)
+
+    /** Accueille un compagnon de saison gagné : il est à toi pour toujours et devient ton compagnon. */
+    fun welcomeCompanion(s: Species) {
+        if (s !in companionsWaiting) return
+        ownedSpecies = ownedSpecies + s.id
+        prefs.edit().putStringSet("owned_species", ownedSpecies).apply()
+        chooseSpecies(s)
+        welcome = s
+    }
     /** Défis réussis dont le lot Club attend (même sans le Club : c'est ce qu'on récupère en s'abonnant). */
     val clubLotsWaiting: List<Challenge> get() = seasonRoad.filter { it.done && !it.clubClaimed }
     val monthlyShardsReady: Boolean get() = hasClub && Club.monthKey() !in claimedChallenges
@@ -575,6 +613,21 @@ class AppState(context: Context) {
     fun studioOpenFor(b: Biome): Boolean =
         hasClub || journey.lap > 1 || b.ordinal <= journey.biome.ordinal || Expedition.entries.any { it.biome == b && expeditionDone(it) }
 
+    /** Bilan de la semaine qui commence le [monday]. */
+    fun weekRecap(monday: java.time.LocalDate): WeekRecap = WeekRecap.of(
+        monday, performanceMode, outings, claimedChallenges,
+        if (real) generatedRuns.indices.map { demoTimes.getOrNull(it) ?: System.currentTimeMillis() / 1000 } else emptyList(),
+    )
+
+    /** Km écrits sur l'image du bilan (choix du joueur, gardé d'une semaine à l'autre). */
+    var recapKm by mutableStateOf(prefs.getBoolean("recap_km", true))
+        private set
+
+    fun showRecapKm(on: Boolean) {
+        recapKm = on
+        prefs.edit().putBoolean("recap_km", on).apply()
+    }
+
     fun challenges(tab: Int): List<Challenge> = Challenges.list(tab, performanceMode, outings, claimedChallenges)
 
     /** Défis Solo déjà récupérés (espace « Défi réalisé »). */
@@ -589,8 +642,8 @@ class AppState(context: Context) {
         return true
     }
 
-    /** Défis réussis dont les éclats attendent d'être récupérés. */
-    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed }
+    /** Défis réussis dont les éclats attendent d'être récupérés, et compagnons de saison à accueillir. */
+    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed } + companionsWaiting.size
     /**
      * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
      * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.
@@ -783,6 +836,7 @@ class AppState(context: Context) {
         prefs.edit().clear().apply { if (key != null) putString(Players.KEY, key) }
             .apply { if (session != null) putLong(Progress.WIPE, session.athlete) }
             .putString(Players.PSEUDO, pseudo).putString(Players.TAG_CODE, playerTag).apply()
+        showGuide(Guide.entries.first())
         if (session != null) {
             val ctx = app
             scope.launch(Dispatchers.IO) { StravaSync.close(ctx, session) }
@@ -807,6 +861,7 @@ class AppState(context: Context) {
             clubOpen = screen == "club"
             expeditionsOpen = screen == "expeditions"
             studioOpen = screen == "studio"
+            weekRecapOpen = screen == "bilan"
             return
         }
         if (intent?.getBooleanExtra(EXTRA_REPLAY, false) == true) {
@@ -836,6 +891,7 @@ class AppState(context: Context) {
     /** Relit ce que la synchronisation de fond a pu changer (sorties, records, statut). */
     fun reload() {
         strava = loadStatus()
+        guide = loadGuide()
         val fresh = StravaStore.runs(prefs)
         // Nouvelles sorties arrivées en arrière-plan : l'ancien message (import…) n'a plus lieu d'être.
         if (fresh.size != stravaRuns.size && !stravaBusy) stravaMessage = null
@@ -873,6 +929,7 @@ class AppState(context: Context) {
         equipped = CosmeticSlot.entries.mapNotNull { sl -> prefs.getString("eq_" + sl.name, null)?.let { sl to it } }.toMap()
         claimedChallenges = prefs.getStringSet("challenges_claimed", emptySet())!!.toSet()
         performanceMode = prefs.getBoolean("perf", false)
+        guide = loadGuide()
         friends = null
     }
 

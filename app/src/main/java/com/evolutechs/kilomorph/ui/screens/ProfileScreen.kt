@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationManagerCompat
 import com.evolutechs.kilomorph.data.RunNotifier
 import android.content.Intent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.BuildConfig
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.Guide
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
@@ -51,13 +53,14 @@ import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.theme.Km
+import com.evolutechs.kilomorph.widget.KilomorphWidget
 
 @Composable
-fun ProfileScreen(state: AppState) {
+fun ProfileScreen(state: AppState, scroll: ScrollState) {
     val species = state.species ?: return
     val ctx = LocalContext.current
 
-    ScreenColumn {
+    ScreenColumn(scroll) {
         ScreenHeader("Profil")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Companion3D(species, 96.dp, look = state.look)
@@ -79,6 +82,7 @@ fun ProfileScreen(state: AppState) {
             BadgesGrid(state.stats)
         }
 
+        WidgetCard()
         NotificationsCard(state)
         SoundCard()
 
@@ -132,6 +136,12 @@ fun ProfileScreen(state: AppState) {
             if (state.canReplay) OutlineButton("Revoir ma dernière course", Modifier.fillMaxWidth()) { state.replayLastRun() }
             DemoRunButton(state, Modifier.fillMaxWidth())
             if (state.godMode) OutlineButton("Désactiver le GOD mode") { state.setGod(false) }
+        }
+
+        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+            Text("Un peu perdu ?", style = MaterialTheme.typography.titleMedium)
+            Text("${species.label} te refait faire le tour de l’appli, en ${Guide.entries.size} étapes.", style = MaterialTheme.typography.bodySmall)
+            OutlineButton("Revoir le guide") { state.showGuide(Guide.entries.first()) }
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
@@ -229,6 +239,22 @@ private fun NotificationsCard(state: AppState) {
                 colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
             )
         }
+    }
+}
+
+/** Ajout du widget à l'écran d'accueil du téléphone, si son lanceur le permet. */
+@Composable
+private fun WidgetCard() {
+    val ctx = LocalContext.current
+    val canPin = remember { KilomorphWidget.canPin(ctx) }
+    if (!canPin) return
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Text("Widget", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Ton compagnon sur son île et l’avancement de ton défi, sur l’écran d’accueil de ton téléphone.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlineButton("Ajouter le widget") { KilomorphWidget.pin(ctx) }
     }
 }
 
