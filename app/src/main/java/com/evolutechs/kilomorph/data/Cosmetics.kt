@@ -20,7 +20,7 @@ enum class Rarity(val label: String, val color: Color) {
 
 /**
  * Un cosmétique : purement visuel, il ne donne aucun avantage (règle du game design).
- * [pass] : réservé au Passe de saison (débloqué en atteignant un palier).
+ * [pass] : ne s'achète pas, se gagne avec le Club (Club.objects) ou, si [trophy], au bout d'une Expédition.
  */
 data class Cosmetic(
     val id: String,
@@ -36,7 +36,12 @@ data class Cosmetic(
     val size: Float = 0f,
     /** Familier qui vole (plane au-dessus de l'île au lieu de sautiller). */
     val fly: Boolean = false,
-)
+    /** Trophée d'Expédition (Expeditions.kt). */
+    val trophy: Boolean = false,
+) {
+    /** D'où vient un objet qui ne s'achète pas. */
+    val source: String get() = if (trophy) "Expédition" else "Club"
+}
 
 object Cosmetics {
     private fun c(id: String, slot: CosmeticSlot, name: String, r: Rarity, price: Int, swatch: Long, pass: Boolean = false) =
@@ -45,6 +50,10 @@ object Cosmetics {
     /** Objet tiré d'un modèle GLB Quaternius (CC0), voir tools/glb-import/shop-items.tsv. */
     private fun g(id: String, slot: CosmeticSlot, name: String, r: Rarity, price: Int, size: Float, fly: Boolean = false) =
         Cosmetic(id, slot, name, r, price, r.color, model = true, size = size, fly = fly)
+
+    /** Trophée d'Expédition (tools/trophies/trophies.py). */
+    private fun t(id: String, name: String, r: Rarity) =
+        Cosmetic(id, CosmeticSlot.DECO, name, r, 0, r.color, pass = true, model = true, size = 0.42f, trophy = true)
 
     private val F = CosmeticSlot.FAMILIER
     private val D = CosmeticSlot.DECO
@@ -169,6 +178,13 @@ object Cosmetics {
         g("deco_bus", D, "Bus scolaire", E, 330, 0.28f),
         g("deco_tresor", D, "Coffre au trésor", L, 450, 0.26f),
         g("deco_vaisseau", D, "Vaisseau spatial", L, 500, 0.3f),
+        // Trophées d'Expédition.
+        t("trophee_desert", "Soleil des mirages", E),
+        t("trophee_volcan", "Étincelles du volcan", E),
+        t("trophee_jungle", "Totem qui rit", L),
+        t("trophee_canyon", "Arche des échos", L),
+        t("trophee_toundra", "Cristaux de l’aurore", L),
+        t("trophee_cimes", "Étoile décrochée", L),
         // Îles.
         c("ile_automne", CosmeticSlot.ILE, "Île d’automne", Rarity.COMMUN, 100, 0xFFE08A3C),
         c("ile_desert", CosmeticSlot.ILE, "Île du désert", Rarity.COMMUN, 100, 0xFFE8C77A),

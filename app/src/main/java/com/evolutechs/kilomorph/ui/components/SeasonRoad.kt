@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +58,7 @@ import com.evolutechs.kilomorph.data.Challenge
 import com.evolutechs.kilomorph.ui.theme.Km
 
 private val FreeColor = Km.Lime
-private val PassColor = Km.Orange
+private val ClubColor = Km.Orange
 
 private val RoadWidth = 22.dp
 private val MedalSize = 72.dp
@@ -80,33 +82,30 @@ private fun kindIcon(kind: String): ImageVector = when (kind) {
 }
 
 /**
- * Défis de saison le long d'une route sinueuse, du départ à l'arrivée. Un virage par défi : les
- * gratuits ont leur texte à gauche, ceux du Passe à droite. Chaque médaille porte l'anneau de
- * progression du défi.
+ * Défis de saison le long d'une route sinueuse, du départ à l'arrivée. Un virage par défi, ouvert à
+ * tous, avec deux lots : le gratuit à gauche, celui du Club à droite. Chaque médaille porte l'anneau
+ * de progression du défi.
  *
  * La route se remplit depuis le départ, avec le coureur au bout de la partie remplie : c'est
- * l'avancement moyen des défis accessibles (les gratuits, plus ceux du Passe s'il est actif), pour
- * que l'arrivée soit atteignable sans abonnement. Les défis les plus avancés viennent en premier :
- * le coureur a donc toujours dépassé les défis accessibles déjà réussis.
+ * l'avancement moyen des défis. Les plus avancés viennent en premier : le coureur a donc toujours
+ * dépassé les défis déjà réussis.
  */
 @Composable
-fun SeasonRoad(free: List<Challenge>, pass: List<Challenge>, hasPass: Boolean, onClaim: (Challenge) -> Unit, onPass: () -> Unit) {
-    // Un défi gratuit, un du Passe, etc. (les deux listes ont la même longueur).
-    val steps = free.sortedByDescending { it.pct }.zip(pass.sortedByDescending { it.pct }).flatMap { listOf(it.first, it.second) }
-    val open = steps.filter { !it.pass || hasPass }
-    val percent = if (open.isEmpty()) 0 else open.sumOf { it.pct } / open.size
+fun SeasonRoad(road: List<Challenge>, hasClub: Boolean, onClaim: (Challenge) -> Unit, onClaimClub: (Challenge) -> Unit, onClub: () -> Unit) {
+    val steps = road.sortedByDescending { it.pct }
+    val percent = if (steps.isEmpty()) 0 else steps.sumOf { it.pct } / steps.size
     // Remplissage animé à l'ouverture de l'onglet, puis à chaque nouvelle sortie.
     val filled = remember { Animatable(0f) }
     LaunchedEffect(percent) { filled.animateTo(percent / 100f, tween(1_600, easing = FastOutSlowInEasing)) }
     val runner = rememberVectorPainter(Icons.Runner)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Km.Card)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SideTitle("Gratuit", "Pour tous", FreeColor, false, Modifier.weight(1f))
-            SideTitle("Passe de saison", if (hasPass) "Actif" else "Réservé aux abonnés", PassColor, true, Modifier.weight(1f))
+            SideTitle("Lot gratuit", "Pour tous", FreeColor, false, Modifier.weight(1f))
+            SideTitle("Lot du Club", if (hasClub) "Club actif" else "En plus, avec le Club", ClubColor, true, Modifier.weight(1f))
         }
-        val won = open.count { it.done }
+        val won = steps.count { it.done }
         Text(
-            "Route parcourue : $percent % · $won défi${if (won > 1) "s" else ""} réussi${if (won > 1) "s" else ""} sur ${open.size}",
+            "Route parcourue : $percent % · $won défi${if (won > 1) "s" else ""} réussi${if (won > 1) "s" else ""} sur ${steps.size}",
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(horizontal = 14.dp),
         )
@@ -169,16 +168,15 @@ fun SeasonRoad(free: List<Challenge>, pass: List<Challenge>, hasPass: Boolean, o
             }
             steps.forEachIndexed { i, c ->
                 val top = EndBand + bend * i
-                val isFree = i % 2 == 0
-                val locked = c.pass && !hasPass
-                val medalX = (if (isFree) right else margin) - MedalSize / 2
-                val textX = if (isFree) 14.dp else medalX + MedalSize + 10.dp
-                val textW = if (isFree) medalX - 10.dp - textX else maxWidth - 14.dp - textX
-                Medal(c, if (c.pass) PassColor else FreeColor, locked, Modifier.offset(medalX, top + (bend - MedalSize) / 2))
+                val left = i % 2 == 0
+                val medalX = (if (left) right else margin) - MedalSize / 2
+                val textX = if (left) 14.dp else medalX + MedalSize + 10.dp
+                val textW = if (left) medalX - 10.dp - textX else maxWidth - 14.dp - textX
+                Medal(c, Modifier.offset(medalX, top + (bend - MedalSize) / 2))
                 StepText(
-                    c, locked, alignEnd = isFree,
+                    c, hasClub, alignEnd = left,
                     modifier = Modifier.offset(textX, top + RoadWidth / 2).width(textW).height(bend - RoadWidth),
-                    onClaim = { onClaim(c) }, onPass = onPass,
+                    onClaim = { onClaim(c) }, onClub = { if (hasClub) onClaimClub(c) else onClub() },
                 )
             }
         }
@@ -193,9 +191,10 @@ private fun SideTitle(title: String, note: String, color: Color, alignEnd: Boole
     }
 }
 
-/** Médaille d'un défi : icône du type, anneau de progression ; coche si récupéré, cadenas sans le Passe. */
+/** Médaille d'un défi : icône du type, anneau de progression ; coche si le lot gratuit est récupéré. */
 @Composable
-private fun Medal(c: Challenge, color: Color, locked: Boolean, modifier: Modifier) {
+private fun Medal(c: Challenge, modifier: Modifier) {
+    val color = FreeColor
     Box(modifier.size(MedalSize).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
         val face = if (c.claimed) lerp(Km.Card, color, 0.28f) else color
         Canvas(Modifier.fillMaxSize()) {
@@ -209,47 +208,47 @@ private fun Medal(c: Challenge, color: Color, locked: Boolean, modifier: Modifie
             drawCircle(Km.Bg.copy(alpha = 0.55f), r - 3.dp.toPx(), style = Stroke(1.5.dp.toPx()))
         }
         Icon(if (c.claimed) Icons.Check else kindIcon(c.kind), contentDescription = null, tint = if (c.claimed) color else Km.Bg, modifier = Modifier.size(28.dp))
-        if (locked) {
-            Box(Modifier.align(Alignment.BottomEnd).size(26.dp).clip(CircleShape).background(Km.Bg), contentAlignment = Alignment.Center) {
-                Icon(Icons.Lock, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
-            }
-        }
     }
 }
 
 @Composable
-private fun StepText(c: Challenge, locked: Boolean, alignEnd: Boolean, modifier: Modifier, onClaim: () -> Unit, onPass: () -> Unit) {
+private fun StepText(c: Challenge, hasClub: Boolean, alignEnd: Boolean, modifier: Modifier, onClaim: () -> Unit, onClub: () -> Unit) {
     val align = if (alignEnd) TextAlign.End else TextAlign.Start
-    val color = if (c.pass) PassColor else FreeColor
     Column(
         modifier,
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.Center,
     ) {
         Text(c.title.replace(UNIT_GAP, "\u00A0"), style = MaterialTheme.typography.titleSmall, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // La date de fin est la même pour toute la saison : on garde l'avancement seul.
         Text(c.meta.substringBefore(" · "), style = MaterialTheme.typography.bodySmall, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        when {
-            c.claimed -> Text("Récupéré ✓", style = MaterialTheme.typography.labelMedium.copy(color = color))
-            locked -> StepButton("${c.reward} avec le Passe", color, filled = false, onClick = onPass)
-            c.done -> StepButton("Récupérer ${c.reward}", color, filled = true, onClick = onClaim)
-            else -> Text(c.reward, style = MaterialTheme.typography.labelMedium.copy(color = color))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Lot(c.shards, FreeColor, c.claimed, ready = c.done, locked = false, "Lot gratuit", onClaim)
+            Lot(c.clubShards, ClubColor, c.clubClaimed, ready = c.done && hasClub, locked = !hasClub, "Lot du Club", onClub)
         }
     }
 }
 
+/** Un lot en éclats : plein quand il se récupère, coché une fois pris, avec un cadenas sans le Club. */
 @Composable
-private fun StepButton(text: String, color: Color, filled: Boolean, onClick: () -> Unit) {
+private fun Lot(shards: Int, color: Color, taken: Boolean, ready: Boolean, locked: Boolean, label: String, onClick: () -> Unit) {
+    val filled = ready && !taken
+    val ink = if (filled) Km.Bg else color
+    val does = when { taken -> "$label récupéré"; filled -> "Récupérer : $label"; locked -> "$label : découvrir le Club"; else -> label }
     // Zone de toucher de 44 dp, pastille plus fine.
-    Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium.copy(color = if (filled) Km.Bg else color, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (filled) color else color.copy(alpha = 0.14f))
-                .padding(horizontal = 11.dp, vertical = 6.dp),
-        )
+    Box(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clickable(enabled = !taken && (ready || locked), role = Role.Button, onClickLabel = does, onClick = onClick)
+            .semantics { contentDescription = "$does, $shards éclats" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.clip(RoundedCornerShape(10.dp)).background(if (filled) color else color.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(if (taken) Icons.Check else if (locked) Icons.Lock else Icons.Shard, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
+            Text(if (taken) "$shards" else "+$shards", style = MaterialTheme.typography.labelMedium.copy(color = ink, fontWeight = FontWeight.Bold), maxLines = 1)
+        }
     }
 }

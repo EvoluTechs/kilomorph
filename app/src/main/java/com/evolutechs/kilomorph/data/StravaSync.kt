@@ -138,17 +138,22 @@ object Weeks {
         LocalDate.now(zone).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zone).toEpochSecond()
 
     /** Semaines consécutives avec au moins une sortie, en comptant la semaine en cours si elle en a une. */
-    fun streak(starts: List<Long>): Int {
+    fun streak(starts: List<Long>, jokers: Set<Long> = emptySet()): Int {
         if (starts.isEmpty()) return 0
         val weeks = starts.map { weekIndex(it) }.toSet()
         var w = weekIndex(Instant.now().epochSecond)
         if (w !in weeks) w -= 1
         var n = 0
-        while (w in weeks) { n++; w-- }
+        // Une semaine pardonnée par un joker ne casse pas la série, mais ne l'allonge pas.
+        while (w in weeks || w in jokers) { if (w in weeks) n++; w-- }
         return n
     }
 
-    private fun weekIndex(epoch: Long): Long {
+    /** Lundi de la semaine [index]. */
+    fun monday(index: Long): LocalDate = LocalDate.of(2000, 1, 3).plusWeeks(index)
+
+    /** Numéro de la semaine (lundi-dimanche) d'une date. */
+    fun weekIndex(epoch: Long): Long {
         val d = Instant.ofEpochSecond(epoch).atZone(zone).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         return ChronoUnit.WEEKS.between(LocalDate.of(2000, 1, 3), d)
     }

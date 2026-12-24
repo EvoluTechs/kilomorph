@@ -38,7 +38,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
-import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.data.Challenges
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.ui.components.VerticalGauges
@@ -57,6 +56,7 @@ import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.BiomeVignette
+import com.evolutechs.kilomorph.ui.components.ExpeditionCard
 import com.evolutechs.kilomorph.ui.components.JourneyBar
 import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.ui.components.Pill
@@ -192,7 +192,7 @@ fun HomeScreen(state: AppState, day: Boolean, scroll: ScrollState, goTo: (Int) -
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
             Stat("Série", "${state.streakWeeks} sem.", Modifier.weight(1f))
-            Stat("Passe", "Palier ${Demo.passTier}", Modifier.weight(1f))
+            Stat("Club", if (state.hasClub) "Actif" else "Découvrir", Modifier.weight(1f)) { state.clubOpen = true }
         }
 
         val spot = state.journey
@@ -213,6 +213,8 @@ fun HomeScreen(state: AppState, day: Boolean, scroll: ScrollState, goTo: (Int) -
                 style = MaterialTheme.typography.bodySmall,
             )
         }
+
+        ExpeditionCard(state)
 
         BadgesSummary(state.stats, onOpen = { goTo(4) }, modifier = Modifier.fillMaxWidth(), color = Km.Glass)
 
@@ -253,8 +255,11 @@ fun HomeScreen(state: AppState, day: Boolean, scroll: ScrollState, goTo: (Int) -
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Km.Glass).padding(12.dp)) {
+private fun Stat(label: String, value: String, modifier: Modifier, onClick: (() -> Unit)? = null) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Km.Glass)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(12.dp),
+    ) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(4.dp))
         Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = MaterialTheme.typography.titleMedium.fontSize))

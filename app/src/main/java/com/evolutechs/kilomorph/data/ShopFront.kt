@@ -27,7 +27,7 @@ object ShopFront {
         Outfit("Chantier en cours", "Le record est en construction", listOf("hat_chantier", "pet_chien", "deco_cone", "ile_cendre")),
     )
 
-    /** Objets achetables avec des éclats (hors récompenses du Passe). */
+    /** Objets achetables avec des éclats (hors Club et trophées d'Expédition). */
     private val forSale = Cosmetics.all.filter { !it.pass }
 
     fun today(): Long = LocalDate.now().toEpochDay()
