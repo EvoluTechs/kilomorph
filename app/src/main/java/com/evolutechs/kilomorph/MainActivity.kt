@@ -13,6 +13,7 @@ import com.evolutechs.kilomorph.data.Sounds
 import com.evolutechs.kilomorph.data.StravaSync
 import com.evolutechs.kilomorph.ui.KilomorphApp
 import com.evolutechs.kilomorph.ui.theme.KilomorphTheme
+import com.evolutechs.kilomorph.widget.KilomorphWidget
 
 class MainActivity : ComponentActivity() {
     private lateinit var state: AppState
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         state.syncProgress()
+        KilomorphWidget.refresh(this)
         Sounds.setForeground(false)
     }
 

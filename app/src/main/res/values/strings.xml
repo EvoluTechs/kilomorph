@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Kilomorph</string>
+    <string name="widget_description">Ton compagnon sur son île et l’avancement de ton défi</string>
 </resources>

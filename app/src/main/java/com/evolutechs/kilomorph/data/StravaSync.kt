@@ -411,6 +411,7 @@ class StravaSyncJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
             StravaSync.sync(applicationContext)
+            com.evolutechs.kilomorph.widget.KilomorphWidget.refreshNow(applicationContext)
             jobFinished(params, false)
         }.start()
         return true
