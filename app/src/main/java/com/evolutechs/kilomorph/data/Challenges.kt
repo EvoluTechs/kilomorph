@@ -52,6 +52,11 @@ object Challenges {
     const val SEASON = "Saison"
     const val EVENT = "Événements"
 
+    /** Listes de défis de [list]. */
+    const val SOLO = 0
+    const val SEASON_FREE = 2
+    const val SEASON_PASS = 3
+
     private fun hour(epoch: Long): Int = Instant.ofEpochSecond(epoch).atZone(zone).hour
     private fun s(n: Int, word: String = "sortie") = "$n $word${if (n > 1) "s" else ""}"
     private fun hours(sec: Int): String = (sec / 60).let { m -> if (m < 60) "$m min" else "${m / 60} h ${"%02d".format(m % 60)}" }
@@ -62,7 +67,8 @@ object Challenges {
 
     /**
      * Défis d'un onglet : 0 Solo (aujourd'hui, semaine, mois), 2 Saison (saison et journées
-     * spéciales du mois). L'onglet Amis n'a pas de défi calculé. Objectifs plus doux en Découverte.
+     * spéciales du mois), 3 défis de saison du Passe (autant que de gratuits : un sur deux sur la
+     * route). L'onglet Amis n'a pas de défi calculé. Objectifs plus doux en Découverte.
      */
     fun list(tab: Int, perf: Boolean, outings: List<Outing>, claimed: Set<String>, now: LocalDate = LocalDate.now(zone)): List<Challenge> {
         val monday = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -82,7 +88,7 @@ object Challenges {
         fun add(id: String, periodKey: String, period: String, kind: String, title: String, shards: Int, value: Double, goal: Double, meta: String) {
             val key = "$id:$periodKey"
             out += Challenge(kind, title, "+$shards éclats", pct(value, goal), meta, id = id, key = key, shards = shards,
-                done = value >= goal, claimed = key in claimed, period = period)
+                done = value >= goal, claimed = key in claimed, period = period, pass = tab == SEASON_PASS)
         }
         /** Défi « une sortie qui remplit [ok] » : réussi dès qu'une sortie de la liste convient. */
         fun one(id: String, periodKey: String, period: String, kind: String, title: String, shards: Int, list: List<Outing>, ends: String, best: String?, ok: (Outing) -> Boolean) {
@@ -246,6 +252,50 @@ object Challenges {
                     add(e.id, e.date.toString(), EVENT, "Événement", e.title, e.shards, if (did) 1.0 else 0.0, 1.0, meta)
                 }
             }
+            3 -> {
+                val se = season(now)
+                val inSeason = outings.filter { day(it.start) in se.from..se.to }
+                val until = "jusqu’au ${dateLabel(se.to)}"
+                /** Lundi de la semaine d'une sortie. */
+                fun mondayOf(o: Outing) = day(o.start).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                /** Défi « [goal] fois » : une unité par sortie, semaine… comptée. */
+                fun times(id: String, kind: String, title: String, shards: Int, n: Int, goal: Int, unit: String = "sortie") =
+                    add(id, se.key, SEASON, kind, title, shards, n.toDouble(), goal.toDouble(), "${s(n.coerceAtMost(goal), unit)} sur $goal · $until")
+
+                val weekendGoal = if (perf) 30 else 15
+                val weekend = inSeason.filter { day(it.start).dayOfWeek >= DayOfWeek.SATURDAY }
+                    .groupBy { mondayOf(it) }.values.maxOfOrNull { l -> l.sumOf { it.km } } ?: 0.0
+                add("passeweekend", se.key, SEASON, "Distance", "Week-end XXL : $weekendGoal km sur un même week-end", 350, weekend, weekendGoal.toDouble(),
+                    "${Fmt.km(weekend)} sur $weekendGoal km · $until")
+                val dayGoal = if (perf) 5 else 4
+                val bestDays = inSeason.groupBy { mondayOf(it) }.values.maxOfOrNull { l -> l.map { day(it.start) }.distinct().size } ?: 0
+                times("passesemaine", "Régularité", "Semaine pleine : sortir $dayGoal jours dans la même semaine", 300, bestDays, dayGoal, "jour")
+                val climb = if (perf) 400 else 150
+                val climbs = if (perf) 5 else 3
+                times("passemontagne", "Dénivelé", "Montagnard : $climbs sorties à $climb m de D+ ou plus", 350, inSeason.count { it.elevation >= climb }, climbs)
+                val longMin = if (perf) 150 else 90
+                val best = inSeason.maxOfOrNull { it.movingSec } ?: 0
+                add("passelongcours", se.key, SEASON, "Durée", "Au long cours : une sortie de ${hours(longMin * 60)}", 300, best / 60.0, longMin.toDouble(),
+                    "${hours(best)} sur ${hours(longMin * 60)} · $until")
+                val bigKm = if (perf) 15 else 8
+                times("passegrandes", "Endurance", "Cinq grandes sorties : 5 fois $bigKm km ou plus", 400, inSeason.count { it.km >= bigKm }, 5)
+                // Plus longue suite de semaines avec au moins une sortie.
+                val mondays = inSeason.map { mondayOf(it) }.toSet()
+                val streak = mondays.filter { it.minusWeeks(1) !in mondays }
+                    .maxOfOrNull { first -> generateSequence(first) { it.plusWeeks(1) }.takeWhile { it in mondays }.count() } ?: 0
+                times("passesanspause", "Régularité", "Sans pause : ${if (perf) 8 else 4} semaines d’affilée", 400, streak, if (perf) 8 else 4, "semaine")
+                val nightGoal = if (perf) 10 else 5
+                times("passenuit", "Horaire", "Oiseau de nuit : $nightGoal sorties après 20 h", 300, inSeason.count { hour(it.start) >= 20 }, nightGoal)
+                val monthGoal = if (perf) 150 else 60
+                val bestMonth = inSeason.groupBy { day(it.start).monthValue }.values.maxOfOrNull { l -> l.sumOf { it.km } } ?: 0.0
+                add("passemois", se.key, SEASON, "Distance", "Grand mois : $monthGoal km dans le même mois", 400, bestMonth, monthGoal.toDouble(),
+                    "${Fmt.km(bestMonth)} sur $monthGoal km · $until")
+                if (perf) {
+                    val pace = inSeason.filter { it.km >= 21.0 }.mapNotNull { it.paceSec }.minOrNull()
+                    one("passesemi", se.key, SEASON, "Allure", "Semi rapide : 21 km ou plus sous 5:45 /km", 400, inSeason, until,
+                        pace?.let { "Meilleure allure sur 21 km et plus : ${Fmt.pace(it)}" }) { o -> o.km >= 21.0 && (o.paceSec ?: Int.MAX_VALUE) <= 345 }
+                }
+            }
         }
         return out
     }
@@ -279,7 +329,59 @@ object Challenges {
         }
     }
 
-    /** Défis Solo et Saison, pour le récapitulatif d'après course. */
-    fun all(perf: Boolean, outings: List<Outing>, claimed: Set<String>): List<Challenge> =
-        list(0, perf, outings, claimed) + list(2, perf, outings, claimed)
+    /** Défis Solo et Saison (ceux du Passe si [pass]), pour le récapitulatif d'après course. */
+    fun all(perf: Boolean, outings: List<Outing>, claimed: Set<String>, pass: Boolean): List<Challenge> =
+        list(SOLO, perf, outings, claimed) + list(SEASON_FREE, perf, outings, claimed) +
+            if (pass) list(SEASON_PASS, perf, outings, claimed) else emptyList()
+
+    /** Un défi Solo dont les éclats ont été récupérés, avec le libellé de sa période. */
+    data class Achieved(val challenge: Challenge, val period: String, val current: Boolean)
+
+    /** Au-delà, les défis du jour ne sont plus sauvegardés sur le serveur (Progress.kt). */
+    private const val DAYS_KEPT = 40L
+
+    /**
+     * Défis Solo récupérés, du plus récent au plus ancien : la période en cours, puis les passées.
+     * Seules les clés « id:période » sont enregistrées ; le titre est retrouvé en recalculant les
+     * défis au dernier jour de leur période.
+     */
+    fun achieved(perf: Boolean, outings: List<Outing>, claimed: Set<String>, now: LocalDate = LocalDate.now(zone)): List<Achieved> {
+        data class Span(val from: LocalDate, val to: LocalDate, val label: String)
+
+        fun span(period: String): Span? = runCatching {
+            val week = Regex("""(\d+)-W(\d+)""").matchEntire(period)
+            val month = Regex("""(\d+)-(\d{1,2})""").matchEntire(period)
+            when {
+                week != null -> {
+                    // Le 4 janvier est toujours dans la semaine 1.
+                    val monday = LocalDate.of(week.groupValues[1].toInt(), 1, 4)
+                        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(week.groupValues[2].toLong() - 1)
+                    val sunday = monday.plusDays(6)
+                    Span(monday, sunday, if (now in monday..sunday) WEEK else "Semaine du ${dateLabel(monday)}")
+                }
+                month != null -> {
+                    val first = LocalDate.of(month.groupValues[1].toInt(), month.groupValues[2].toInt(), 1)
+                    val last = first.plusMonths(1).minusDays(1)
+                    val name = first.month.getDisplayName(TextStyle.FULL, fr).replaceFirstChar { it.titlecase(fr) }
+                    Span(first, last, if (now in first..last) MONTH else "$name ${first.year}")
+                }
+                else -> LocalDate.parse(period).let { d -> Span(d, d, if (d == now) TODAY else "Le ${dateLabel(d)}") }
+            }
+        }.getOrNull()
+
+        return claimed.filter { !it.startsWith("saison") && !it.startsWith("passe") }
+            .groupBy({ it.substringAfterLast(':') }, { it })
+            .mapNotNull { (period, keys) -> span(period)?.let { it to keys.toSet() } }
+            .filter { (sp, _) -> sp.to >= now.minusDays(if (sp.from == sp.to) DAYS_KEPT else 366L) }
+            .sortedWith(compareByDescending<Pair<Span, Set<String>>> { it.first.to }.thenByDescending { it.first.from })
+            .flatMap { (sp, keys) ->
+                // La semaine d'avant sert au défi « Mieux que la semaine dernière ».
+                val near = outings.filter { day(it.start) in sp.from.minusDays(7)..sp.to }
+                // Le mode a pu changer depuis : à défaut, on cherche le défi dans l'autre mode.
+                (list(SOLO, perf, near, claimed, sp.to) + list(SOLO, !perf, near, claimed, sp.to))
+                    .filter { it.key in keys }.sortedByDescending { it.done }.distinctBy { it.key }
+                    .map { Achieved(it, sp.label, now in sp.from..sp.to) }
+            }
+            .let { all -> all.filter { it.current }.sortedBy { listOf(TODAY, WEEK, MONTH).indexOf(it.period) } + all.filter { !it.current } }
+    }
 }

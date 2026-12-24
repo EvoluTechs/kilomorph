@@ -8,7 +8,7 @@ on:
       script:
         description: Vérification à lancer
         type: choice
-        options: [emu-check.sh, emu-reinstall.sh]
+        options: [emu-check.sh, emu-reinstall.sh, emu-defis.sh]
         default: emu-check.sh
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleDebug $( [ "$GITHUB_REF_NAME" = emu/strava ] || [ "${{ inputs.script }}" = emu-reinstall.sh ] || echo assembleRelease )
+      - run: ./gradlew assembleDebug $( [ "$GITHUB_REF_NAME" = emu/strava ] || [ "${{ inputs.script || 'emu-check.sh' }}" != emu-check.sh ] || echo assembleRelease )
       - name: Activer KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

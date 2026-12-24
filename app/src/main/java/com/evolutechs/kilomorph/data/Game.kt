@@ -111,6 +111,8 @@ data class Challenge(
     val claimed: Boolean = false,
     /** Période affichée en intertitre dans l'onglet Défis (Aujourd’hui, Cette semaine…). */
     val period: String = "",
+    /** Défi de saison réservé au Passe : visible par tous, éclats récupérables avec le Passe. */
+    val pass: Boolean = false,
 )
 
 /** Données de démonstration, utilisées tant que Strava n'est pas relié. */
