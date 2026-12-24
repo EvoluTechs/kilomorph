@@ -1,5 +1,6 @@
 package com.evolutechs.kilomorph.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
@@ -15,9 +16,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,17 +35,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.core.view.WindowCompat
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.WalkRun
 import com.evolutechs.kilomorph.ui.components.FluidNav
+import com.evolutechs.kilomorph.ui.components.HomeBackdrop
+import com.evolutechs.kilomorph.ui.components.HomeBackdropHeight
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.Landscape
 import com.evolutechs.kilomorph.ui.components.LocalNavSpace
 import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.components.NavItem
+import com.evolutechs.kilomorph.ui.components.rememberIsDay
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
 import com.evolutechs.kilomorph.ui.screens.CompanionScreen
 import com.evolutechs.kilomorph.ui.screens.HomeScreen
@@ -115,16 +124,31 @@ private fun MainScaffold(state: AppState) {
         state.openTab?.let { pager.scrollToPage(it.coerceIn(0, tabs.size - 1)); state.openTab = null }
     }
 
+    val position = { pager.currentPage + pager.currentPageOffsetFraction }
+    val nearHome by remember { derivedStateOf { position() < 1f } }
+    val awayFromHome by remember { derivedStateOf { position() > 0f } }
+    val day = rememberIsDay()
+    val homeScroll = rememberScrollState()
+    // Ciel clair derrière la barre d'état : icônes foncées, sauf si les cartes sombres sont remontées dessous.
+    val cardsAt = with(LocalDensity.current) { 420.dp.toPx() }
+    val clearSky by remember { derivedStateOf { position() < 0.5f && homeScroll.value < cardsAt } }
+    DarkStatusIcons(day && clearSky && !state.journeyOpen && state.walk == null)
+
     // Le contenu passe sous la barre du bas : on le voit dans son creux.
     var navHeight by remember { mutableIntStateOf(0) }
     val navSpace = with(LocalDensity.current) { navHeight.toDp() }
     Box(Modifier.fillMaxSize().background(Km.Bg)) {
         CompositionLocalProvider(LocalNavSpace provides navSpace) {
             // Paysage fixe en fond : ses plans glissent en parallaxe avec le carrousel.
-            Landscape(
-                page = { pager.currentPage + pager.currentPageOffsetFraction },
+            // L'accueil a le sien, de jour ou de nuit, qui s'efface en changeant d'onglet.
+            if (awayFromHome) Landscape(
+                page = position,
                 moments = tabs.map { it.moment },
                 modifier = Modifier.fillMaxWidth().height(420.dp),
+            )
+            if (nearHome) HomeBackdrop(
+                day, position,
+                Modifier.fillMaxWidth().height(HomeBackdropHeight).graphicsLayer { alpha = 1f - position().coerceIn(0f, 1f) },
             )
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                 Box(
@@ -138,7 +162,7 @@ private fun MainScaffold(state: AppState) {
                         },
                 ) {
                     when (page) {
-                        0 -> HomeScreen(state, goTo)
+                        0 -> HomeScreen(state, day, homeScroll, goTo)
                         1 -> ChallengesScreen(state, goTo)
                         2 -> CompanionScreen(state)
                         3 -> ShopScreen(state)
@@ -151,6 +175,17 @@ private fun MainScaffold(state: AppState) {
             navItems, active = pager.targetPage, onPick = goTo,
             modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { navHeight = it.height },
         )
+    }
+}
+
+@Composable
+private fun DarkStatusIcons(dark: Boolean) {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(window, dark) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        bars.isAppearanceLightStatusBars = dark
+        onDispose { bars.isAppearanceLightStatusBars = false }
     }
 }
 
