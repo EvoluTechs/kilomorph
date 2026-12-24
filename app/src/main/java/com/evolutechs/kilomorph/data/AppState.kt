@@ -445,11 +445,20 @@ class AppState(context: Context) {
     var claimedChallenges by mutableStateOf(prefs.getStringSet("challenges_claimed", emptySet())!!.toSet())
         private set
 
+    /**
+     * Passe de saison actif : jamais pour l'instant, l'abonnement n'est pas encore ouvert. Le jour
+     * venu, le statut viendra de Google Play. Préférence de test pour les vérifications sur émulateur.
+     */
+    val hasPass: Boolean = BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false)
+
     fun challenges(tab: Int): List<Challenge> = Challenges.list(tab, performanceMode, outings, claimedChallenges)
+
+    /** Défis Solo déjà récupérés (espace « Défi réalisé »). */
+    fun achievedChallenges(): List<Challenges.Achieved> = Challenges.achieved(performanceMode, outings, claimedChallenges)
 
     /** Récupère les éclats d'un défi réussi, une seule fois par période. */
     fun claimChallenge(c: Challenge): Boolean {
-        if (!c.done || c.key.isEmpty() || c.key in claimedChallenges) return false
+        if (!c.done || c.key.isEmpty() || c.key in claimedChallenges || (c.pass && !hasPass)) return false
         claimedChallenges = claimedChallenges + c.key
         shards += c.shards
         prefs.edit().putInt("shards", shards).putStringSet("challenges_claimed", claimedChallenges).apply()
@@ -457,7 +466,7 @@ class AppState(context: Context) {
     }
 
     /** Défis réussis dont les éclats attendent d'être récupérés. */
-    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed }
+    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges, hasPass).count { it.done && !it.claimed }
     /**
      * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
      * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.
@@ -564,8 +573,8 @@ class AppState(context: Context) {
         val weekBefore = (weekKm - km).coerceAtLeast(0.0)
         // Défis avant et après : sans la sortie la plus récente, puis avec.
         val all = outings.sortedBy { it.start }
-        val cAfter = Challenges.all(performanceMode, all, claimedChallenges)
-        val cBefore = Challenges.all(performanceMode, all.dropLast(1), claimedChallenges)
+        val cAfter = Challenges.all(performanceMode, all, claimedChallenges, hasPass)
+        val cBefore = Challenges.all(performanceMode, all.dropLast(1), claimedChallenges, hasPass)
         if (last == null || kotlin.math.abs(last.km - km) > 0.05) {
             return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges, challengesBefore = cBefore, challengesAfter = cAfter)
         }
