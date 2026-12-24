@@ -34,6 +34,8 @@ object Challenges {
     /** Saison en cours : hiver (déc.-fév.), printemps, été, automne ; début et fin inclus. */
     data class Season(val name: String, val from: LocalDate, val to: LocalDate) {
         val key: String get() = "${from.year}-${from.monthValue}"
+        /** Compagnon à gagner au bout de la route. */
+        val companion: Species get() = Species.ofSeason(from.monthValue)
         val weeks: Int get() = (ChronoUnit.DAYS.between(from, to) / 7 + 1).toInt()
     }
 
@@ -307,6 +309,21 @@ object Challenges {
             }
         }
         return out
+    }
+
+    /** Défis de la route de saison (sans les journées spéciales), à la date [now]. */
+    fun road(perf: Boolean, outings: List<Outing>, claimed: Set<String>, now: LocalDate = LocalDate.now(zone)): List<Challenge> =
+        list(SEASON_FREE, perf, outings, claimed, now).filter { it.period != EVENT } + list(SEASON_MORE, perf, outings, claimed, now)
+
+    /**
+     * Compagnon de la saison précédente, si sa route a été finie (dans l'un des deux modes) : il reste
+     * à accueillir pendant toute la saison suivante, même si la dernière sortie est arrivée le dernier soir.
+     */
+    fun lastSeasonCompanion(outings: List<Outing>, now: LocalDate = LocalDate.now(zone)): Species? {
+        val end = season(now).from.minusDays(1)
+        val before = season(end)
+        if (outings.none { day(it.start) in before.from..before.to }) return null
+        return before.companion.takeIf { listOf(false, true).any { perf -> road(perf, outings, emptySet(), end).all { it.done } } }
     }
 
     /** Journées spéciales du mois en cours. */

@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.FriendsSearch
 import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
+import com.evolutechs.kilomorph.ui.components.SeasonPrize
 import com.evolutechs.kilomorph.ui.components.SeasonRoad
 import com.evolutechs.kilomorph.ui.components.clubGain
 import com.evolutechs.kilomorph.ui.components.SkyText
@@ -55,6 +57,7 @@ import com.evolutechs.kilomorph.ui.theme.Km
 @Composable
 fun ChallengesScreen(state: AppState, scroll: ScrollState) {
     var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.openSeason) { if (state.openSeason) { tab = 2; state.openSeason = false } }
     val perf = state.performanceMode
     val labels = listOf("Solo", "Amis", "Saison")
 
@@ -195,12 +198,16 @@ private fun SeasonTab(state: AppState, scroll: ScrollState) {
     val road = state.seasonRoad
     val events = state.challenges(Challenges.SEASON_FREE).filter { it.period == Challenges.EVENT }
     val waiting = state.clubLotsWaiting
+    val prize = state.seasonCompanion
+    val arrived = state.companionsWaiting
     val takeClub = { list: List<Challenge> ->
         val (shards, objects) = state.claimClubLots(list)
         if (shards > 0) Toast.makeText(ctx, clubGain(shards, objects), Toast.LENGTH_LONG).show()
     }
     DemoNote(state)
     ReadyNote((road + events).count { it.done && !it.claimed })
+    // Gagné la saison passée, pas encore accueilli.
+    arrived.filter { it != prize }.forEach { SeasonPrize(it, road, owned = false, ready = true) { state.welcomeCompanion(it) } }
     SkyText(road.first().period, style = MaterialTheme.typography.titleMedium)
     if (state.hasClub && waiting.size > 1) PrimaryButton("Récupérer mes ${waiting.size} lots du Club", color = Km.Orange) { takeClub(waiting) }
     SeasonRoad(
@@ -208,6 +215,8 @@ private fun SeasonTab(state: AppState, scroll: ScrollState) {
         onClaim = { c -> if (state.claimChallenge(c)) Toast.makeText(ctx, "${c.reward} ajoutés !", Toast.LENGTH_SHORT).show() },
         onClaimClub = { c -> takeClub(listOf(c)) },
         onClub = { state.clubOpen = true },
+        follows = arrived.all { it == prize },
+        prize = { SeasonPrize(prize, road, state.ownsSpecies(prize), prize in arrived) { state.welcomeCompanion(prize) } },
     )
     if (!state.hasClub) PrimaryButton("Découvrir le Kilomorph Club", color = Km.Orange) { state.clubOpen = true }
     ChallengeCards(state, events, Km.Lime, "ajoutés à tes éclats")

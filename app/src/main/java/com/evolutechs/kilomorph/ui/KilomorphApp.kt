@@ -70,6 +70,7 @@ import com.evolutechs.kilomorph.ui.screens.ShopScreen
 import com.evolutechs.kilomorph.ui.screens.StudioScreen
 import com.evolutechs.kilomorph.ui.screens.WalkScreen
 import com.evolutechs.kilomorph.ui.screens.WeekRecapScreen
+import com.evolutechs.kilomorph.ui.screens.WelcomeScreen
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -110,6 +111,12 @@ fun KilomorphApp(state: AppState) {
         // Au-dessus des autres : on l'ouvre aussi depuis les Expéditions et le studio.
         AnimatedVisibility(state.clubOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
             ClubScreen(state, onClose = { state.clubOpen = false })
+        }
+        // Arrivée d'un compagnon de saison.
+        var welcomed by remember { mutableStateOf<Species?>(null) }
+        state.welcome?.let { welcomed = it }
+        AnimatedVisibility(state.welcome != null, enter = fadeIn(tween(450)), exit = fadeOut(tween(300))) {
+            welcomed?.let { WelcomeScreen(it, state.look, onClose = { state.welcome = null }) }
         }
         // Balade 3D, ouverte par la notification d'une nouvelle course.
         val run = state.walk

@@ -19,7 +19,7 @@ enum class Guide(val tab: Int, val spot: GuideSpot, val title: String) {
 
     fun text(shards: Int): String = when (this) {
         LEVEL -> "Chaque kilomètre que tu cours me rapporte de l’expérience. Mon niveau et tes km se lisent ici."
-        CHALLENGES -> "Cours, puis reviens ici récupérer tes éclats. Solo pour toi, Amis pour retrouver tes proches, Saison pour une longue route de lots."
+        CHALLENGES -> "Cours, puis reviens ici récupérer tes éclats. Et au bout de la route de saison, un compagnon exclusif t’attend !"
         GAUGES -> "Chaque course est comparée à la précédente. Plus de km, plus de dénivelé ou une meilleure allure, et mes jauges remontent."
         SHOP -> "Tu as ${Fmt.int(shards)} éclats. Touche un objet et je l’essaie tout de suite, avant que tu l’achètes."
         JOURNEY -> "Tes km nous font traverser ${Fmt.kmShort(Journey.LENGTH_KM)} km de paysages. Enregistre ta prochaine sortie avec Strava, je m’occupe du reste !"
