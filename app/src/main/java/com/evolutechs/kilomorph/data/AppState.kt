@@ -485,14 +485,14 @@ class AppState(context: Context) {
      * ouvert. Le jour venu, le statut viendra de Google Play, vérifié par le serveur. Dans la version
      * de test, un bouton l'active pour l'essayer ([setTestClub]) ; le GOD mode l'ouvre partout.
      */
-    val hasClub: Boolean get() = godMode || testClub
-    private var testClub by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false))
+    val hasClub: Boolean get() = godMode || clubTrial
+    private var clubTrial by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false))
     /** Le Club peut être essayé sans payer (version de test seulement, inutile en GOD mode). */
     val canTestClub: Boolean get() = BuildConfig.DEBUG && !godMode
 
     fun setTestClub(on: Boolean) {
         if (!canTestClub) return
-        testClub = on
+        clubTrial = on
         prefs.edit().putBoolean("debug_pass", on).apply()
         useJokers()
     }
@@ -766,7 +766,7 @@ class AppState(context: Context) {
         demoTimes = emptyList()
         claimedChallenges = emptySet()
         godMode = false
-        testClub = false
+        clubTrial = false
         walk = null
         newBadges = emptyList()
         shards = Cosmetics.DEMO_SHARDS
