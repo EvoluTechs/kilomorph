@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.BuildConfig
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.Guide
 import com.evolutechs.kilomorph.data.Strava
 import com.evolutechs.kilomorph.data.StravaStatus
 import com.evolutechs.kilomorph.ui.components.Companion3D
@@ -133,6 +134,12 @@ fun ProfileScreen(state: AppState, scroll: ScrollState) {
             if (state.canReplay) OutlineButton("Revoir ma dernière course", Modifier.fillMaxWidth()) { state.replayLastRun() }
             DemoRunButton(state, Modifier.fillMaxWidth())
             if (state.godMode) OutlineButton("Désactiver le GOD mode") { state.setGod(false) }
+        }
+
+        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+            Text("Un peu perdu ?", style = MaterialTheme.typography.titleMedium)
+            Text("${species.label} te refait faire le tour de l’appli, en ${Guide.entries.size} étapes.", style = MaterialTheme.typography.bodySmall)
+            OutlineButton("Revoir le guide") { state.showGuide(Guide.entries.first()) }
         }
 
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {

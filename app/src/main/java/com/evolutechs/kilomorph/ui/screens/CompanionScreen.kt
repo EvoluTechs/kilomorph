@@ -27,6 +27,8 @@ import com.evolutechs.kilomorph.data.CosmeticSlot
 import com.evolutechs.kilomorph.ui.components.CosmeticTile
 import com.evolutechs.kilomorph.ui.components.SpeciesTile
 import com.evolutechs.kilomorph.data.GaugeRules
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.ui.components.Companion3D
 import com.evolutechs.kilomorph.ui.components.CompanionStill
@@ -68,7 +70,7 @@ fun CompanionScreen(state: AppState, scroll: ScrollState) {
 
         com.evolutechs.kilomorph.ui.components.OutlineButton("Studio photo : prends ${species.label} en photo", Modifier.fillMaxWidth()) { state.studioOpen = true }
 
-        KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        KmCard(Modifier.fillMaxWidth().guideSpot(GuideSpot.GAUGES), radius = 16.dp) {
             Text("Jauges de forme", style = MaterialTheme.typography.titleMedium)
             GaugesPanel(gauges, last, previous, if (last != null && previous != null) GaugeRules.delta(previous, last) else null)
         }

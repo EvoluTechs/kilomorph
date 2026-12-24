@@ -36,6 +36,8 @@ import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Challenge
 import com.evolutechs.kilomorph.data.Challenges
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
@@ -61,7 +63,7 @@ fun ChallengesScreen(state: AppState, scroll: ScrollState) {
             OutlineButton("Mode ${if (perf) "Performance" else "Découverte"}") { state.togglePerformance() }
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Card2).padding(4.dp),
+            Modifier.fillMaxWidth().guideSpot(GuideSpot.CHALLENGES).clip(RoundedCornerShape(14.dp)).background(Km.Card2).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             labels.forEachIndexed { i, l ->

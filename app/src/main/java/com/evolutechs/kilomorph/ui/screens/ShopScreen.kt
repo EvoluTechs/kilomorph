@@ -68,6 +68,8 @@ import com.evolutechs.kilomorph.data.Cosmetic
 import com.evolutechs.kilomorph.data.CosmeticSlot
 import com.evolutechs.kilomorph.data.Cosmetics
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.data.Outfit
 import com.evolutechs.kilomorph.data.ShopFront
 import com.evolutechs.kilomorph.data.Species
@@ -228,7 +230,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Boutique", style = MaterialTheme.typography.headlineMedium.merge(skyHeader()), modifier = Modifier.weight(1f))
                         val shards by animateIntAsState(state.shards, tween(900), label = "éclats")
-                        ShardBadge("${Fmt.int(shards)} éclats")
+                        ShardBadge("${Fmt.int(shards)} éclats", Modifier.guideSpot(GuideSpot.SHARDS))
                     }
                     if (trying.isNotEmpty() || buddy != null) StageButton("Tout enlever", Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 58.dp)) { clear() }
                     val turn by animateFloatAsState(rolls * 360f, tween(700), label = "dé")

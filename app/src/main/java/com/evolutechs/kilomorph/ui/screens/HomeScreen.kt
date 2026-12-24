@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Challenges
 import com.evolutechs.kilomorph.data.Fmt
+import com.evolutechs.kilomorph.data.GuideSpot
+import com.evolutechs.kilomorph.ui.components.guideSpot
 import com.evolutechs.kilomorph.ui.components.VerticalGauges
 import com.evolutechs.kilomorph.ui.components.moodFor
 import com.evolutechs.kilomorph.data.Progression
@@ -163,7 +165,7 @@ fun HomeScreen(state: AppState, scroll: ScrollState, goTo: (Int) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Km.Text).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
-            KmCard(Modifier.fillMaxWidth(), color = Km.Glass, radius = 16.dp) {
+            KmCard(Modifier.fillMaxWidth().guideSpot(GuideSpot.LEVEL), color = Km.Glass, radius = 16.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                     Text(species.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Text(
@@ -193,7 +195,7 @@ fun HomeScreen(state: AppState, scroll: ScrollState, goTo: (Int) -> Unit) {
         }
 
         val spot = state.journey
-        KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }, color = Km.Glass) {
+        KmCard(Modifier.fillMaxWidth().guideSpot(GuideSpot.JOURNEY).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }, color = Km.Glass) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BiomeVignette(spot.biome, Modifier.size(56.dp, 46.dp))
                 Column(Modifier.weight(1f)) {

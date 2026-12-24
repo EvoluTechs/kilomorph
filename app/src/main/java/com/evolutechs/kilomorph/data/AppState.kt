@@ -139,6 +139,18 @@ class AppState(context: Context) {
         private set
     var onboardingStep by mutableStateOf(if (species == null) 0 else 2)
 
+    /** Étape du guide de première visite à montrer (null : pas de guide). */
+    var guide by mutableStateOf(loadGuide())
+        private set
+
+    private fun loadGuide(): Guide? = Guide.entries.getOrNull(prefs.getInt(Guide.STEP, -1))
+
+    /** Passe à l'étape [step], ou termine le guide (null). */
+    fun showGuide(step: Guide?) {
+        guide = step
+        prefs.edit().apply { if (step == null) remove(Guide.STEP) else putInt(Guide.STEP, step.ordinal) }.apply()
+    }
+
     /** L'étape 0 (choix du compagnon) reste ouverte jusqu'à « Continuer », même Strava déjà relié. */
     val onboarded: Boolean get() = species != null && strava != StravaStatus.NONE && onboardingStep > 0
 
@@ -270,6 +282,8 @@ class AppState(context: Context) {
             onDone?.invoke(false)
             return
         }
+        // Tout premier pseudo : nouvelle partie, le guide suivra l'accueil (sauf progression restaurée d'ici là).
+        if (pseudo == null && species == null) showGuide(Guide.entries.first())
         val changed = clean != pseudo
         pseudo = clean
         if (changed) playerTag = null
@@ -783,6 +797,7 @@ class AppState(context: Context) {
         prefs.edit().clear().apply { if (key != null) putString(Players.KEY, key) }
             .apply { if (session != null) putLong(Progress.WIPE, session.athlete) }
             .putString(Players.PSEUDO, pseudo).putString(Players.TAG_CODE, playerTag).apply()
+        showGuide(Guide.entries.first())
         if (session != null) {
             val ctx = app
             scope.launch(Dispatchers.IO) { StravaSync.close(ctx, session) }
@@ -836,6 +851,7 @@ class AppState(context: Context) {
     /** Relit ce que la synchronisation de fond a pu changer (sorties, records, statut). */
     fun reload() {
         strava = loadStatus()
+        guide = loadGuide()
         val fresh = StravaStore.runs(prefs)
         // Nouvelles sorties arrivées en arrière-plan : l'ancien message (import…) n'a plus lieu d'être.
         if (fresh.size != stravaRuns.size && !stravaBusy) stravaMessage = null
@@ -873,6 +889,7 @@ class AppState(context: Context) {
         equipped = CosmeticSlot.entries.mapNotNull { sl -> prefs.getString("eq_" + sl.name, null)?.let { sl to it } }.toMap()
         claimedChallenges = prefs.getStringSet("challenges_claimed", emptySet())!!.toSet()
         performanceMode = prefs.getBoolean("perf", false)
+        guide = loadGuide()
         friends = null
     }
 

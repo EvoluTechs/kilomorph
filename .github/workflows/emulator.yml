@@ -8,7 +8,7 @@ on:
       script:
         description: Vérification à lancer
         type: choice
-        options: [emu-check.sh, emu-reinstall.sh, emu-defis.sh, emu-backdrop.sh, emu-menu.sh, emu-boutique.sh, emu-club.sh, emu-iles.sh, emu-saison.sh]
+        options: [emu-check.sh, emu-reinstall.sh, emu-defis.sh, emu-backdrop.sh, emu-menu.sh, emu-boutique.sh, emu-club.sh, emu-iles.sh, emu-saison.sh, emu-guide.sh]
         default: emu-check.sh
 
 permissions:
