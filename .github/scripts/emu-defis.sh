@@ -51,14 +51,16 @@ PY
 road() {
   tap Saison
   shot $1_1
-  for i in 2 3 4 5; do up; shot $1_$i; done
+  for i in 2 3 4 5 6 7; do up; shot $1_$i; done
 }
 D=$(date -d '-3 days' +%F); W=$(date -d '-7 days' +%G-W%-V); M=$(date -d "$(date +%Y-%m-15) -1 month" +%Y-%-m)
 PAST="<set name=\"challenges_claimed\"><string>jour3:$D</string><string>jourmin:$D</string><string>sem2:$W</string><string>semdplus:$W</string><string>mois40:$M</string></set>"
 adb logcat -c
 start "$PAST"
 shot solo_1_a_faire
+sleep 5
 tap Récupérer; shot solo_2_recupere
+adb shell run-as $PKG cat shared_prefs/kilomorph.xml | grep -q "jour3:$(adb shell date +%F | tr -d '\r')" || { echo "ECHEC : défi non récupéré"; FAILED=1; }
 sleep 3
 tap "Défi réalisé"; shot solo_3_realise
 up; shot solo_4_realise_bas
@@ -67,5 +69,5 @@ start "<boolean name=\"perf\" value=\"true\" /><boolean name=\"debug_pass\" valu
 road passe
 adb shell run-as $PKG cat shared_prefs/kilomorph.xml > $OUT/prefs.xml
 adb logcat -d > $OUT/logcat.txt
-if grep -E "FATAL EXCEPTION|ANR in $PKG" $OUT/logcat.txt; then FAILED=1; fi
+if grep -E "Process: $PKG|ANR in $PKG" $OUT/logcat.txt; then FAILED=1; fi
 exit $FAILED

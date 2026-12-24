@@ -53,6 +53,9 @@ private val MedalSize = 72.dp
 /** Bande du départ, au-dessus de la route, et de l'arrivée, en dessous. */
 private val EndBand = 62.dp
 
+/** Espace entre un nombre et son unité (« 20 h », « 1 h 30 ») : jamais coupé en fin de ligne. */
+private val UNIT_GAP = Regex("""(?<=\d) (?=(h|km|m|D\+)\b)|(?<=\d h) (?=\d)""")
+
 private fun kindIcon(kind: String): ImageVector = when (kind) {
     "Distance" -> Icons.Pin
     "Régularité" -> Icons.Calendar
@@ -181,7 +184,7 @@ private fun StepText(c: Challenge, locked: Boolean, alignEnd: Boolean, modifier:
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(c.title, style = MaterialTheme.typography.titleSmall, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(c.title.replace(UNIT_GAP, "\u00A0"), style = MaterialTheme.typography.titleSmall, textAlign = align, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // La date de fin est la même pour toute la saison : on garde l'avancement seul.
         Text(c.meta.substringBefore(" · "), style = MaterialTheme.typography.bodySmall, textAlign = align, maxLines = 1, overflow = TextOverflow.Ellipsis)
         when {

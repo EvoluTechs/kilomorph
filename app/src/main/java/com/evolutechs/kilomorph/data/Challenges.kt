@@ -380,7 +380,12 @@ object Challenges {
                 // Le mode a pu changer depuis : à défaut, on cherche le défi dans l'autre mode.
                 (list(SOLO, perf, near, claimed, sp.to) + list(SOLO, !perf, near, claimed, sp.to))
                     .filter { it.key in keys }.sortedByDescending { it.done }.distinctBy { it.key }
-                    .map { Achieved(it, sp.label, now in sp.from..sp.to) }
+                    .map { c ->
+                        val current = now in sp.from..sp.to
+                        // « aujourd’hui » ou « cette semaine » serait faux sous une période passée.
+                        val title = if (current) c.title else c.title.replace(" aujourd’hui", "").replace(" cette semaine", "")
+                        Achieved(c.copy(title = title), sp.label, current)
+                    }
             }
             .let { all -> all.filter { it.current }.sortedBy { listOf(TODAY, WEEK, MONTH).indexOf(it.period) } + all.filter { !it.current } }
     }
