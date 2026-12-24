@@ -8,52 +8,40 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.data.WalkRun
+import com.evolutechs.kilomorph.ui.components.FluidNav
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.Landscape
+import com.evolutechs.kilomorph.ui.components.LocalNavSpace
 import com.evolutechs.kilomorph.ui.components.Moment
+import com.evolutechs.kilomorph.ui.components.NavItem
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
 import com.evolutechs.kilomorph.ui.screens.CompanionScreen
 import com.evolutechs.kilomorph.ui.screens.HomeScreen
@@ -75,6 +63,8 @@ private val tabs = listOf(
     Tab("Boutique", Icons.Bag, Moment.SOIR),
     Tab("Profil", Icons.User, Moment.AUBE),
 )
+
+private val navItems = tabs.map { NavItem(it.label, it.icon) }
 
 private val glide = CubicBezierEasing(0.22f, 0.8f, 0.2f, 1f)
 
@@ -125,8 +115,11 @@ private fun MainScaffold(state: AppState) {
         state.openTab?.let { pager.scrollToPage(it.coerceIn(0, tabs.size - 1)); state.openTab = null }
     }
 
-    Column(Modifier.fillMaxSize().background(Km.Bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    // Le contenu passe sous la barre du bas : on le voit dans son creux.
+    var navHeight by remember { mutableIntStateOf(0) }
+    val navSpace = with(LocalDensity.current) { navHeight.toDp() }
+    Box(Modifier.fillMaxSize().background(Km.Bg)) {
+        CompositionLocalProvider(LocalNavSpace provides navSpace) {
             // Paysage fixe en fond : ses plans glissent en parallaxe avec le carrousel.
             Landscape(
                 page = { pager.currentPage + pager.currentPageOffsetFraction },
@@ -154,35 +147,12 @@ private fun MainScaffold(state: AppState) {
                 }
             }
         }
-        BottomNav(pager.currentPage, goTo)
+        FluidNav(
+            navItems, active = pager.targetPage, onPick = goTo,
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { navHeight = it.height },
+        )
     }
 }
 
 private fun pageOffset(pager: PagerState, page: Int): Float =
     (pager.currentPage - page) + pager.currentPageOffsetFraction
-
-@Composable
-private fun BottomNav(active: Int, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Km.Nav).windowInsetsPadding(WindowInsets.navigationBars)) {
-        HorizontalDivider(color = Km.Line, thickness = 1.dp)
-        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 10.dp)) {
-            tabs.forEachIndexed { i, tab ->
-                val sel = i == active
-                val color = if (sel) Km.Lime else Km.Muted
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .selectable(selected = sel, role = Role.Tab) { onPick(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
-                ) {
-                    Box(Modifier.width(28.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (sel) Km.Lime else Color.Transparent))
-                    Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
-                    Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(color = color))
-                }
-            }
-        }
-    }
-}

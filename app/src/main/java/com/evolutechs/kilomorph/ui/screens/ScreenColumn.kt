@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.evolutechs.kilomorph.ui.components.LocalNavSpace
 
 /** Colonne d'écran défilante, posée sur le paysage. */
 @Composable
@@ -28,6 +29,6 @@ fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         content()
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp + LocalNavSpace.current))
     }
 }
