@@ -38,13 +38,13 @@ prefs coureur_trail
 # Midi, le 24 décembre.
 clock 122412002026
 start; shot jour_accueil
-adb shell input swipe 700 1900 300 1900 2500 & sleep 1.4; shot jour_glissement; wait; sleep 3
+adb shell input swipe 950 1900 150 1900 3000 & sleep 1.8; shot jour_glissement; wait; sleep 3
 shot jour_defis
 start; up; shot jour_defile
-# 17 h 04 : le soleil se couche vers 17 h 07, le fond doit changer sans relancer l'app.
-clock 122417042026
+# 17 h 07 : le soleil se couche vers 17 h 08, le fond doit changer sans relancer l'app.
+clock 122417072026
 start; shot coucher_avant
-sleep 220; shot coucher_apres
+sleep 150; shot coucher_apres
 # Nuit.
 clock 122422002026
 start; shot nuit_accueil
