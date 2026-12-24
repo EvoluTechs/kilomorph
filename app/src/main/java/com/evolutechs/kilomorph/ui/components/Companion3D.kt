@@ -84,6 +84,8 @@ fun Companion3D(
     hero: Boolean = false,
     /** Change de valeur (> 0) pour jouer la célébration portée par [look]. */
     cheer: Int = 0,
+    /** Le compagnon est dessiné à l'écran (avant, une photo le manquerait). */
+    onReady: () -> Unit = {},
 ) {
     val label = "${species.label} : ${species.description}"
     val use3D = spin && !Gl3D.failed
@@ -105,12 +107,13 @@ fun Companion3D(
         if (use3D) {
             if (scene != null) key(scene) {
                 AndroidView(
-                    factory = { c -> GlView(c, scene) { Gl3D.failed = true } },
+                    factory = { c -> GlView(c, scene) { Gl3D.failed = true }.also { it.onFirstFrame = onReady } },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         } else {
             CompanionStill(species, spin, Modifier.fillMaxSize())
+            LaunchedEffect(Unit) { onReady() }
         }
         // Calque de gestes au-dessus de la vue 3D.
         Box(
