@@ -48,6 +48,7 @@ import com.evolutechs.kilomorph.ui.components.HomeBackdropHeight
 import com.evolutechs.kilomorph.ui.components.Icons
 import com.evolutechs.kilomorph.ui.components.Landscape
 import com.evolutechs.kilomorph.ui.components.LocalNavSpace
+import com.evolutechs.kilomorph.ui.components.LocalSwipeHold
 import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.components.NavItem
 import com.evolutechs.kilomorph.ui.components.rememberIsDay
@@ -150,8 +151,9 @@ private fun MainScaffold(state: AppState) {
     // Le contenu passe sous la barre du bas : on le voit dans son creux.
     var navHeight by remember { mutableIntStateOf(0) }
     val navSpace = with(LocalDensity.current) { navHeight.toDp() }
+    val swipeHold = remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Km.Bg)) {
-        CompositionLocalProvider(LocalNavSpace provides navSpace) {
+        CompositionLocalProvider(LocalNavSpace provides navSpace, LocalSwipeHold provides swipeHold) {
             // Paysage fixe en fond : ses plans glissent en parallaxe avec le carrousel.
             // L'accueil a le sien, de jour ou de nuit, qui s'efface en changeant d'onglet.
             if (awayFromHome) Landscape(
@@ -163,7 +165,7 @@ private fun MainScaffold(state: AppState) {
                 day, position,
                 Modifier.fillMaxWidth().height(HomeBackdropHeight).graphicsLayer { alpha = 1f - position().coerceIn(0f, 1f) },
             )
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0, userScrollEnabled = !swipeHold.value) { page ->
                 Box(
                     Modifier
                         .fillMaxSize()
