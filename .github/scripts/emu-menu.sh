@@ -49,4 +49,7 @@ adb shell settings put global animator_duration_scale 6
 start; tap 340; sleep 8
 rec ralenti 26 "540 120 960" 7
 adb logcat -d > $OUT/logcat.txt
-if grep -E "FATAL EXCEPTION|ANR in $PKG" $OUT/logcat.txt; then exit 1; fi
+# Seuls les plantages de l'app comptent : ceux du système de l'émulateur sont affichés sans faire échouer.
+grep -A 12 "FATAL EXCEPTION" $OUT/logcat.txt
+if grep -A 2 "FATAL EXCEPTION" $OUT/logcat.txt | grep "Process: $PKG" || grep "ANR in $PKG" $OUT/logcat.txt; then exit 1; fi
+exit 0
