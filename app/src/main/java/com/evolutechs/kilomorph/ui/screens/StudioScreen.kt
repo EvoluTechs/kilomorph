@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.evolutechs.kilomorph.ui.components.DOWNLOAD_URL
 import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Biome
 import com.evolutechs.kilomorph.data.Expedition
@@ -179,7 +180,9 @@ private suspend fun share(ctx: Context, bmp: Bitmap): Boolean = runCatching {
         File(ctx.cacheDir, "share").apply { mkdirs() }.resolve("kilomorph.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.share", file)
-    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, "Mon compagnon sur Kilomorph ! Télécharge l’app sur Google Play : $DOWNLOAD_URL")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri(null, uri)
     ctx.startActivity(Intent.createChooser(send, "Partager la photo"))
 }.isSuccess
