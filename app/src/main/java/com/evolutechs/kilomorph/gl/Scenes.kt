@@ -79,6 +79,23 @@ class CompanionScene(
     /** Le compagnon réagit à un appui. */
     fun poke() { pendingPoke = true }
 
+    @Volatile private var pendingCheer = -1
+
+    /** Joue la célébration [emoteId] (null : la classique), pour la montrer dans la boutique. */
+    fun celebrate(emoteId: String?) { pendingCheer = Accessories.emote(emoteId) }
+
+    // Un familier ou une déco qui vient d'être posé grandit d'un coup, en dépassant un peu sa taille.
+    private var petShown: String? = null
+    private var petAge = 9f
+    private var decoShown: String? = null
+    private var decoAge = 9f
+
+    private fun pop(age: Float): Float {
+        if (age >= 0.6f) return 1f
+        val x = age / 0.6f - 1f
+        return (1f + 2.7f * x * x * x + 1.7f * x * x).coerceAtLeast(0.01f)
+    }
+
     override fun onCreated(program: GlProgram) {
         this.program = program
         mesh = GlMesh(model)
@@ -100,6 +117,13 @@ class CompanionScene(
             life.react(listOf(Expression.JOIE, Expression.SURPRISE, Expression.FIER, Expression.JOIE)[rnd.nextInt(4)], 2.2f)
             yawTarget = -1.05f // se tourne vers toi
             poked = 3.5f // le familier fait la fête aussi
+        }
+        if (pendingCheer >= 0) {
+            life.celebrate(pendingCheer)
+            pendingCheer = -1
+            yawTarget = -1.05f
+            nextTurn = 5f
+            poked = 3.5f
         }
         // De temps en temps, il se retourne pour montrer un autre côté.
         nextTurn -= dt
@@ -168,6 +192,10 @@ class CompanionScene(
         mesh.draw(model.decorStart, model.decorCount)
         program.tint(1f, 1f, 1f, 0f, 0f)
         mesh.draw(model.shadowStart, model.shadowCount)
+        petAge += dt
+        decoAge += dt
+        if (lk.pet != petShown) { petAge = if (last == start) 9f else 0f; petShown = lk.pet }
+        if (lk.deco != decoShown) { decoAge = if (last == start) 9f else 0f; decoShown = lk.deco }
         // Familier (devant, à droite) et déco (derrière, à gauche), posés sur l'île.
         // Un peu plus grand que dans la balade, et rapproché de la caméra pour rester dans le cadre.
         val petScale = pet.scale(lk.pet, (Cosmetics.byId(lk.pet)?.size ?: 0f) * 1.25f, 0.5f)
@@ -184,10 +212,10 @@ class CompanionScene(
                 lk.pet, t, dt, 0.3f, 0.5f, 0f, -0.6f, -0.8f, 0f, 0f, camX, camZ,
                 petScale, 0.22f, flyAlt, 1f, poked > 0f,
             )
-            pet.draw(program, lk.pet, m, petBody, petScale)
+            pet.draw(program, lk.pet, m, petBody, petScale * pop(petAge))
         }
         val decoScale = deco.scale(lk.deco, Cosmetics.byId(lk.deco)?.size ?: 0f, 0.5f)
-        if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale)
+        if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale * pop(decoAge))
     }
 }
 

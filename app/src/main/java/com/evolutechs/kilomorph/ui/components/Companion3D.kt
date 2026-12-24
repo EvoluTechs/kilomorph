@@ -82,6 +82,8 @@ fun Companion3D(
     height: Dp = size,
     /** Cadrage « vedette » : compagnon en grand, debout sur son île comme sur un socle. */
     hero: Boolean = false,
+    /** Change de valeur (> 0) pour jouer la célébration portée par [look]. */
+    cheer: Int = 0,
 ) {
     val label = "${species.label} : ${species.description}"
     val use3D = spin && !Gl3D.failed
@@ -97,6 +99,7 @@ fun Companion3D(
     LaunchedEffect(scene, mood) { scene?.mood = mood }
     LaunchedEffect(scene, look) { scene?.look = look }
     LaunchedEffect(scene, hero) { scene?.hero = hero }
+    LaunchedEffect(cheer) { if (cheer > 0) scene?.celebrate(look.emote) }
 
     Box(modifier.size(size, height).semantics { contentDescription = label }) {
         if (use3D) {

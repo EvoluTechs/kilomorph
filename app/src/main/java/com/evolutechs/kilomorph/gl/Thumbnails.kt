@@ -30,7 +30,7 @@ object Thumbnails {
     private const val RENDER = SIZE * 2
 
     private val dispatcher = Executors.newSingleThreadExecutor { r -> Thread(r, TAG) }.asCoroutineDispatcher()
-    private val cache = LruCache<String, Bitmap>(48)
+    private val cache = LruCache<String, Bitmap>(140)
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE

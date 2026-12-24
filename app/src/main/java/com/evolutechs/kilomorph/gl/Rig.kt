@@ -324,6 +324,7 @@ class Life(private val sk: Skeleton, private val height: Float, private val eyeR
         this.emote = emote
         celebT = 0f
         hopsDone = 0
+        emoteYaw = 0f; emotePitch = 0f; emoteRoll = 0f
         burst = Expression.FIER
         burstLeft = 1.2f
         if (sk.kind == 0) shakeT = 0f

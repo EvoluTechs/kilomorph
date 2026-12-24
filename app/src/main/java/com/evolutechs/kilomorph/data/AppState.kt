@@ -154,13 +154,13 @@ class AppState(context: Context) {
 
     /** Apparence portée, transmise aux scènes 3D. */
     val look: com.evolutechs.kilomorph.gl.Look
-        get() = lookWith(null)
+        get() = lookWith(emptyList())
 
-    /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
-    fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
+    /** Apparence avec des objets essayés en plus (aperçu de la boutique). */
+    fun lookWith(trying: Collection<Cosmetic>): com.evolutechs.kilomorph.gl.Look {
         // Objets portés du temps où le GOD mode débloquait tout : retirés s'ils ne sont pas possédés.
         val worn = equipped.filterValues { id -> Cosmetics.byId(id)?.let { owns(it) } ?: true }
-        val e = if (trying != null) worn + (trying.slot to trying.id) else worn
+        val e = worn + trying.map { it.slot to it.id }
         return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE], e[CosmeticSlot.FAMILIER], e[CosmeticSlot.DECO])
     }
 
@@ -202,6 +202,29 @@ class AppState(context: Context) {
         prefs.edit().putInt("shards", shards).putStringSet("owned", owned).apply()
         equip(c)
         return true
+    }
+
+    /** Prix de ce qui n'est pas encore possédé dans [items]. */
+    fun priceOf(items: Collection<Cosmetic>): Int = items.filter { !owns(it) }.sumOf { it.price }
+
+    /** Achète tout ce qui manque dans [items] et porte l'ensemble ; false (rien d'acheté) s'il manque des éclats. */
+    fun buyAll(items: Collection<Cosmetic>): Boolean {
+        val cost = priceOf(items)
+        if (shards < cost) return false
+        shards -= cost
+        owned = owned + items.filter { !owns(it) }.map { it.id }
+        prefs.edit().putInt("shards", shards).putStringSet("owned", owned).apply()
+        items.forEach { equip(it) }
+        return true
+    }
+
+    /** Jour (epoch) où le familier caché de la boutique a été trouvé pour la dernière fois. */
+    var hiddenFoundDay by mutableStateOf(prefs.getLong("shop_hidden_found", -1L))
+        private set
+
+    fun findHidden(day: Long) {
+        hiddenFoundDay = day
+        prefs.edit().putLong("shop_hidden_found", day).apply()
     }
 
     fun equip(c: Cosmetic) {
@@ -638,6 +661,7 @@ class AppState(context: Context) {
         owned = emptySet()
         ownedSpecies = emptySet()
         equipped = emptyMap()
+        hiddenFoundDay = -1L
         records = Records()
         notificationsOn = true
         referral = null

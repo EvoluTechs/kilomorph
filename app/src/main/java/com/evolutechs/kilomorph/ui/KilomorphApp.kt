@@ -165,7 +165,7 @@ private fun MainScaffold(state: AppState) {
                         0 -> HomeScreen(state, day, homeScroll, goTo)
                         1 -> ChallengesScreen(state, goTo)
                         2 -> CompanionScreen(state)
-                        3 -> ShopScreen(state)
+                        3 -> ShopScreen(state, goTo)
                         else -> ProfileScreen(state)
                     }
                 }
