@@ -54,6 +54,6 @@ start; shot nuit_taureau
 clock 062120002026
 start; shot ete_20h
 adb logcat -d > $OUT/logcat.txt
-grep -E "FATAL|AndroidRuntime" $OUT/logcat.txt | head -40
-if grep -q "FATAL EXCEPTION" $OUT/logcat.txt; then exit 1; fi
+# Seuls les plantages de l'app comptent : l'interface système plante parfois quand on désactive le lanceur.
+if grep -A40 "AndroidRuntime: Process: $PKG" $OUT/logcat.txt; then exit 1; fi
 exit 0
