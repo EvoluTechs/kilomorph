@@ -59,7 +59,7 @@ for m in re.finditer(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read()
         print((a + c) // 2, (b + d) // 2); break
 ' $OUT/ui.xml "$1")
     [ -n "$XY" ] && break
-    sleep 3
+    adb shell am start -n $PKG/.MainActivity > /dev/null; sleep 3 # une fenêtre du système passe parfois devant
   done
   if [ -z "$XY" ]; then echo "ÉCHEC : « $1 » introuvable"; FAILED=1; shot introuvable_$(date +%s); else adb shell input tap $XY; fi
 }
@@ -102,7 +102,7 @@ absent restaure.xml guide_step
 adb shell wm size 720x1280; adb shell wm density 320; sleep 5
 adb shell am force-stop $PKG; start
 tapon "Profil"; sleep 4
-for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 360 1000 360 250 250; done; sleep 2
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do adb shell input swipe 360 950 360 250 200; done; sleep 2
 shot 4_profil
 tapon "Revoir le guide"; sleep 5
 for i in 1 2 3 4; do shot 4_petit$i; tapon "Suivant"; sleep 5; done
