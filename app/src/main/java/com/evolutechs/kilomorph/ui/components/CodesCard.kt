@@ -144,13 +144,13 @@ private fun copy(ctx: Context, code: String) {
     Toast.makeText(ctx, "Code copié", Toast.LENGTH_SHORT).show()
 }
 
-/** Lien de téléchargement de l'APK de test (à remplacer par la fiche Google Play à la sortie). */
-const val DOWNLOAD_URL = "https://github.com/EvoluTechs/kilomorph/releases/download/test-latest/kilomorph.apk"
+/** Fiche Google Play de Kilomorph : le lien que portent tous les partages (parrainage, photo du studio). */
+const val DOWNLOAD_URL = "https://play.google.com/store/apps/details?id=com.evolutechs.kilomorph"
 
 private fun share(ctx: Context, code: String, reward: Int) {
     val text = "Viens courir avec moi sur Kilomorph : tes sorties Strava font évoluer ton compagnon 3D ! " +
         "Entre mon code $code dans Profil › Code promo et reçois $reward éclats.\n" +
-        "Télécharge l’app (Android) : $DOWNLOAD_URL"
+        "Télécharge l’app sur Google Play : $DOWNLOAD_URL"
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     ctx.startActivity(Intent.createChooser(send, "Partager mon code").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
