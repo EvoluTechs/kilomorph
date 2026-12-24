@@ -37,6 +37,20 @@
             android:name=".data.StravaSyncJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Widget de l'écran d'accueil : le compagnon sur son île et l'avancement du défi. -->
+        <receiver
+            android:name=".widget.KilomorphWidget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kilomorph_widget" />
+        </receiver>
         <!-- Partage des images du studio photo (dossier cache/share seulement). -->
         <provider
             android:name="androidx.core.content.FileProvider"

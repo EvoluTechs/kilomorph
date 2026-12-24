@@ -52,6 +52,7 @@ import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ReferralCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.theme.Km
+import com.evolutechs.kilomorph.widget.KilomorphWidget
 
 @Composable
 fun ProfileScreen(state: AppState, scroll: ScrollState) {
@@ -80,6 +81,7 @@ fun ProfileScreen(state: AppState, scroll: ScrollState) {
             BadgesGrid(state.stats)
         }
 
+        WidgetCard()
         NotificationsCard(state)
         SoundCard()
 
@@ -230,6 +232,22 @@ private fun NotificationsCard(state: AppState) {
                 colors = SwitchDefaults.colors(checkedThumbColor = Km.Bg, checkedTrackColor = Km.Lime),
             )
         }
+    }
+}
+
+/** Ajout du widget à l'écran d'accueil du téléphone, si son lanceur le permet. */
+@Composable
+private fun WidgetCard() {
+    val ctx = LocalContext.current
+    val canPin = remember { KilomorphWidget.canPin(ctx) }
+    if (!canPin) return
+    KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
+        Text("Widget", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Ton compagnon sur son île et l’avancement de ton défi, sur l’écran d’accueil de ton téléphone.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlineButton("Ajouter le widget") { KilomorphWidget.pin(ctx) }
     }
 }
 
