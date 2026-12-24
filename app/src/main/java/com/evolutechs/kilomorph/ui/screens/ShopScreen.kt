@@ -96,7 +96,7 @@ private val CosmeticSlot.placed: Boolean get() = this == CosmeticSlot.ILE || thi
 private val CosmeticSlot.wornLabel: String get() = if (placed) "En place" else if (this == CosmeticSlot.CHAPEAU) "Porté" else "Avec toi"
 private val CosmeticSlot.wearLabel: String get() = if (placed) "Installer" else if (this == CosmeticSlot.CHAPEAU) "Porter" else "Choisir"
 
-/** Une étape de la visite : vitrine, tenues, un étal (compagnons si [slot] est null), Passe. */
+/** Une étape de la visite : vitrine, tenues, un étal (compagnons si [slot] est null), Club. */
 private class Stop(val label: String, val color: Color, val slot: CosmeticSlot? = null, val stall: Boolean = false)
 
 private val stops = listOf(
@@ -108,7 +108,7 @@ private val stops = listOf(
     Stop("Compagnons", Color(0xFFA6DB3C), null, true),
     Stop(CosmeticSlot.ILE.label, Color(0xFF5FE0B0), CosmeticSlot.ILE, true),
     Stop(CosmeticSlot.EMOTE.label, Color(0xFFFFC94A), CosmeticSlot.EMOTE, true),
-    Stop("Passe", Km.Lime),
+    Stop("Club", Km.Orange),
 )
 
 /** Ce que montre le plateau sous la scène. */
@@ -181,7 +181,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
         if (c != null) {
             val worn = state.equipped[c.slot] == c.id && state.owns(c)
             return PriceTag(
-                when { worn -> c.slot.wornLabel; state.owns(c) && c.pass -> "Passe"; state.owns(c) -> "Acquis"; else -> "${Fmt.int(c.price)} éclats" },
+                when { worn -> c.slot.wornLabel; c.pass -> c.source; state.owns(c) -> "Acquis"; else -> "${Fmt.int(c.price)} éclats" },
                 state.owns(c), worn,
             )
         }
@@ -414,8 +414,14 @@ private fun Tray(
                 is Focus.Item -> {
                     val c = f.c
                     val worn = state.equipped[c.slot] == c.id && state.owns(c)
-                    Offer(
-                        c.rarity.label + (if (c.pass) " · Passe de saison" else ""), c.rarity.color, c.name, null,
+                    // Ne s'achète pas : le bouton mène là où il se gagne.
+                    if (c.pass && !state.owns(c)) Offer(
+                        "${c.rarity.label} · ${c.source}", c.rarity.color, c.name,
+                        if (c.trophy) "Se gagne au bout d’une Expédition" else "Se gagne avec le Kilomorph Club",
+                        price = 0, shards = state.shards, action = "Voir", onEarn = onEarn,
+                    ) { if (c.trophy) state.expeditionsOpen = true else state.clubOpen = true }
+                    else Offer(
+                        c.rarity.label + (if (c.pass) " · ${c.source}" else ""), c.rarity.color, c.name, null,
                         price = if (state.owns(c)) 0 else c.price, shards = state.shards,
                         action = when { worn -> "Retirer"; state.owns(c) -> c.slot.wearLabel; else -> "Acheter" }, quiet = worn, onEarn = onEarn,
                     ) { if (worn) onRemove(c) else if (state.owns(c)) onWear(c) else onBuy(c) }

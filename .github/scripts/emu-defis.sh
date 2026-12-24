@@ -1,6 +1,6 @@
 #!/bin/sh
 # Onglet Défis dans l'émulateur : Solo (à faire, récupérer, « Défi réalisé »), puis la route de la
-# Saison sans et avec le Passe, en Découverte et en Performance.
+# Saison sans et avec le Club, en Découverte et en Performance.
 set -x
 APK=app/build/outputs/apk/debug/app-debug.apk
 PKG=com.evolutechs.kilomorph

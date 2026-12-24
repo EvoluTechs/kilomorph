@@ -43,6 +43,7 @@ import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.ui.components.BiomeVignette
 import com.evolutechs.kilomorph.ui.components.CompanionStill
+import com.evolutechs.kilomorph.ui.components.ExpeditionCard
 import com.evolutechs.kilomorph.ui.components.JourneyBar
 import com.evolutechs.kilomorph.ui.components.ProgressBar
 import com.evolutechs.kilomorph.ui.theme.Km
@@ -104,6 +105,8 @@ fun JourneyScreen(state: AppState, onClose: () -> Unit) {
                 JourneyBar(spot, height = 8.dp)
             }
         }
+
+        ExpeditionCard(state)
 
         Text("Les étapes", style = MaterialTheme.typography.titleMedium)
         Column {

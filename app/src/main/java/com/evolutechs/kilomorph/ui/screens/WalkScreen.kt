@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.evolutechs.kilomorph.data.Badge
 import com.evolutechs.kilomorph.data.Biome
+import com.evolutechs.kilomorph.data.ExpeditionLeg
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.data.Journey
 import com.evolutechs.kilomorph.data.TrailWindow
@@ -119,12 +120,12 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
     val ctx = LocalContext.current
     val recap = remember(run, perf) { RunRecap(run, perf) }
     val use3D = !Gl3D.failed
-    // Grand Voyage : la balade se déroule dans le biome atteint à la fin de la course.
+    // Expédition en cours : la balade se déroule dans son biome. Sinon, Grand Voyage : la balade se déroule dans le biome atteint à la fin de la course.
     val kmAfter = run.kmBefore + run.km
     // Portion du chemin du biome : la course reprend là où la précédente s'est arrêtée.
-    val window = remember(run) { TrailWindow.of(run.kmBefore, run.km) }
+    val window = remember(run) { run.leg?.let { TrailWindow.of(it) } ?: TrailWindow.of(run.kmBefore, run.km) }
     val biome = window.biome
-    val entered = remember(run) { Journey.entered(run.kmBefore, kmAfter) }
+    val entered = remember(run) { if (run.leg != null) emptyList() else Journey.entered(run.kmBefore, kmAfter) }
     val onSky = if (biome == Biome.VOLCAN) Km.Text else Km.Bg
 
     val models by produceState<Models3D?>(null, species, use3D) {
@@ -243,7 +244,7 @@ fun WalkScreen(species: Species, run: WalkRun, newBadges: List<Badge>, perf: Boo
                     style = MaterialTheme.typography.headlineMedium.copy(color = onSky, fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    "${biome.label} · km ${Fmt.kmShort(window.fromKm)} → ${Fmt.kmShort(window.toKm)}",
+                    "${run.leg?.expedition?.title ?: biome.label} · km ${Fmt.kmShort(window.fromKm)} → ${Fmt.kmShort(window.toKm)}",
                     style = MaterialTheme.typography.titleSmall.copy(color = onSky.copy(alpha = 0.8f), fontWeight = FontWeight.Bold),
                 )
             }
@@ -313,9 +314,10 @@ private fun Recap(
     onReward: () -> Unit, onTick: () -> Unit,
 ) {
     var shown by remember { mutableIntStateOf(0) }
-    val total = 3 + recap.challenges.size + newBadges.size
+    val fixed = if (run.leg != null) 4 else 3
+    val total = fixed + recap.challenges.size + newBadges.size
     val levelUp = recap.levelAfter > recap.levelBefore
-    val firstBadge = 3 + recap.challenges.size
+    val firstBadge = fixed + recap.challenges.size
     LaunchedEffect(Unit) {
         // Une ligne après l'autre ; les badges et le passage de niveau sont fêtés.
         while (shown < total) {
@@ -347,6 +349,8 @@ private fun Recap(
                 )
             }
         }
+        // Expédition en cours.
+        run.leg?.let { leg -> Reveal(shown > i++) { ExpeditionRecap(leg) } }
         // Grand Voyage.
         Reveal(shown > i++) { JourneyRecap(run) }
         // Jauges de forme : elles glissent de leur valeur d'avant à la nouvelle.
@@ -473,6 +477,31 @@ private fun GaugesRecap(run: WalkRun, recap: RunRecap) {
             }
             GaugeRow(k, g[k], delta = recap.gaugeDelta?.get(k), detail = detail)
         }
+    }
+}
+
+/** Avancée dans l'Expédition : km, page du carnet ouverte par cette course, arrivée. */
+@Composable
+private fun ExpeditionRecap(leg: ExpeditionLeg) {
+    val e = leg.expedition
+    var f by remember { mutableFloatStateOf((leg.kmBefore / e.km).toFloat()) }
+    LaunchedEffect(Unit) { delay(300); f = (leg.kmAfter / e.km).toFloat().coerceAtMost(1f) }
+    val anim by animateFloatAsState(f, tween(1200, easing = FastOutSlowInEasing), label = "expédition")
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Km.Selected).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(if (leg.finished) "Expédition terminée !" else "Expédition", style = MaterialTheme.typography.labelMedium.copy(color = Km.Orange))
+        Text(e.title, style = MaterialTheme.typography.titleMedium)
+        ProgressBar(anim, "Expédition ${e.title}", height = 8.dp, track = Km.Line2, color = e.biome.color)
+        Text(
+            when {
+                leg.finished -> "Ton trophée t’attend sur l’écran des Expéditions."
+                !leg.newPages.isEmpty() -> "Nouvelle page du carnet : « ${e.chapters[leg.newPages.last].first} »."
+                else -> "${Fmt.kmShort(leg.kmAfter)} km sur ${Fmt.kmShort(e.km)} km."
+            },
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

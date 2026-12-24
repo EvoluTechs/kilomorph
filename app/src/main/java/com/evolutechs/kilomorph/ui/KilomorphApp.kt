@@ -53,12 +53,15 @@ import com.evolutechs.kilomorph.ui.components.Moment
 import com.evolutechs.kilomorph.ui.components.NavItem
 import com.evolutechs.kilomorph.ui.components.rememberIsDay
 import com.evolutechs.kilomorph.ui.screens.ChallengesScreen
+import com.evolutechs.kilomorph.ui.screens.ClubScreen
 import com.evolutechs.kilomorph.ui.screens.CompanionScreen
+import com.evolutechs.kilomorph.ui.screens.ExpeditionScreen
 import com.evolutechs.kilomorph.ui.screens.HomeScreen
 import com.evolutechs.kilomorph.ui.screens.JourneyScreen
 import com.evolutechs.kilomorph.ui.screens.OnboardingScreen
 import com.evolutechs.kilomorph.ui.screens.ProfileScreen
 import com.evolutechs.kilomorph.ui.screens.ShopScreen
+import com.evolutechs.kilomorph.ui.screens.StudioScreen
 import com.evolutechs.kilomorph.ui.screens.WalkScreen
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.launch
@@ -85,6 +88,16 @@ fun KilomorphApp(state: AppState) {
         // Carte du Grand Voyage.
         AnimatedVisibility(state.journeyOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
             JourneyScreen(state, onClose = { state.journeyOpen = false })
+        }
+        AnimatedVisibility(state.expeditionsOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
+            ExpeditionScreen(state, onClose = { state.expeditionsOpen = false })
+        }
+        AnimatedVisibility(state.studioOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
+            StudioScreen(state, onClose = { state.studioOpen = false })
+        }
+        // Au-dessus des autres : on l'ouvre aussi depuis les Expéditions et le studio.
+        AnimatedVisibility(state.clubOpen, enter = fadeIn(tween(350)), exit = fadeOut(tween(300))) {
+            ClubScreen(state, onClose = { state.clubOpen = false })
         }
         // Balade 3D, ouverte par la notification d'une nouvelle course.
         val run = state.walk
@@ -133,7 +146,7 @@ private fun MainScaffold(state: AppState) {
     // Ciel clair derrière la barre d'état : icônes foncées, sauf si les cartes sombres sont remontées dessous.
     val cardsAt = with(LocalDensity.current) { 420.dp.toPx() }
     val clearSky by remember { derivedStateOf { position() < 0.5f && homeScroll.value < cardsAt } }
-    DarkStatusIcons(day && clearSky && !state.journeyOpen && state.walk == null)
+    DarkStatusIcons(day && clearSky && !state.overlayOpen && state.walk == null)
 
     // Le contenu passe sous la barre du bas : on le voit dans son creux.
     var navHeight by remember { mutableIntStateOf(0) }
@@ -165,7 +178,7 @@ private fun MainScaffold(state: AppState) {
                 ) {
                     when (page) {
                         0 -> HomeScreen(state, day, homeScroll, goTo)
-                        1 -> ChallengesScreen(state, goTo)
+                        1 -> ChallengesScreen(state)
                         2 -> CompanionScreen(state)
                         3 -> ShopScreen(state, goTo)
                         else -> ProfileScreen(state)

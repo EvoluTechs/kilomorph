@@ -55,7 +55,11 @@ object Challenges {
     /** Listes de défis de [list]. */
     const val SOLO = 0
     const val SEASON_FREE = 2
-    const val SEASON_PASS = 3
+    const val SEASON_MORE = 3
+
+    /** Second lot (Club) des 8 premiers défis de saison ; lot gratuit des autres. */
+    private const val CLUB_SHARDS = 150
+    private const val MORE_FREE_SHARDS = 100
 
     private fun hour(epoch: Long): Int = Instant.ofEpochSecond(epoch).atZone(zone).hour
     private fun s(n: Int, word: String = "sortie") = "$n $word${if (n > 1) "s" else ""}"
@@ -67,8 +71,8 @@ object Challenges {
 
     /**
      * Défis d'un onglet : 0 Solo (aujourd'hui, semaine, mois), 2 Saison (saison et journées
-     * spéciales du mois), 3 défis de saison du Passe (autant que de gratuits : un sur deux sur la
-     * route). L'onglet Amis n'a pas de défi calculé. Objectifs plus doux en Découverte.
+     * spéciales du mois), 3 autres défis de saison (même route). Ceux de la route ont deux lots :
+     * un gratuit, un pour le Club. L'onglet Amis n'a pas de défi calculé. Objectifs plus doux en Découverte.
      */
     fun list(tab: Int, perf: Boolean, outings: List<Outing>, claimed: Set<String>, now: LocalDate = LocalDate.now(zone)): List<Challenge> {
         val monday = now.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -85,10 +89,14 @@ object Challenges {
         val monthEnds = now.withDayOfMonth(now.lengthOfMonth()).let { "jusqu’au ${dateLabel(it)}" }
         val out = mutableListOf<Challenge>()
 
-        fun add(id: String, periodKey: String, period: String, kind: String, title: String, shards: Int, value: Double, goal: Double, meta: String) {
+        fun add(id: String, periodKey: String, period: String, kind: String, title: String, reward: Int, value: Double, goal: Double, meta: String) {
             val key = "$id:$periodKey"
+            // Route de saison : le lot gratuit, et le second lot du Club.
+            val shards = if (tab == SEASON_MORE) MORE_FREE_SHARDS else reward
+            val club = when { tab == SEASON_MORE -> reward; tab == SEASON_FREE && period != EVENT -> CLUB_SHARDS; else -> 0 }
             out += Challenge(kind, title, "+$shards éclats", pct(value, goal), meta, id = id, key = key, shards = shards,
-                done = value >= goal, claimed = key in claimed, period = period, pass = tab == SEASON_PASS)
+                done = value >= goal, claimed = key in claimed, period = period,
+                clubShards = club, clubClaimed = club > 0 && "club:$key" in claimed)
         }
         /** Défi « une sortie qui remplit [ok] » : réussi dès qu'une sortie de la liste convient. */
         fun one(id: String, periodKey: String, period: String, kind: String, title: String, shards: Int, list: List<Outing>, ends: String, best: String?, ok: (Outing) -> Boolean) {
@@ -330,10 +338,9 @@ object Challenges {
         }
     }
 
-    /** Défis Solo et Saison (ceux du Passe si [pass]), pour le récapitulatif d'après course. */
-    fun all(perf: Boolean, outings: List<Outing>, claimed: Set<String>, pass: Boolean): List<Challenge> =
-        list(SOLO, perf, outings, claimed) + list(SEASON_FREE, perf, outings, claimed) +
-            if (pass) list(SEASON_PASS, perf, outings, claimed) else emptyList()
+    /** Défis Solo et Saison, pour le récapitulatif d'après course. */
+    fun all(perf: Boolean, outings: List<Outing>, claimed: Set<String>): List<Challenge> =
+        list(SOLO, perf, outings, claimed) + list(SEASON_FREE, perf, outings, claimed) + list(SEASON_MORE, perf, outings, claimed)
 
     /** Un défi Solo dont les éclats ont été récupérés, avec le libellé de sa période. */
     data class Achieved(val challenge: Challenge, val period: String, val current: Boolean)
@@ -370,7 +377,7 @@ object Challenges {
             }
         }.getOrNull()
 
-        return claimed.filter { !it.startsWith("saison") && !it.startsWith("passe") }
+        return claimed.filter { !it.startsWith("saison") && !it.startsWith("passe") && !Club.owns(it) }
             .groupBy({ it.substringAfterLast(':') }, { it })
             .mapNotNull { (period, keys) -> span(period)?.let { it to keys.toSet() } }
             .filter { (sp, _) -> sp.to >= now.minusDays(if (sp.from == sp.to) DAYS_KEPT else 366L) }

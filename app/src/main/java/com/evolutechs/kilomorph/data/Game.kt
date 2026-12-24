@@ -111,8 +111,9 @@ data class Challenge(
     val claimed: Boolean = false,
     /** Période affichée en intertitre dans l'onglet Défis (Aujourd’hui, Cette semaine…). */
     val period: String = "",
-    /** Défi de saison réservé au Passe : visible par tous, éclats récupérables avec le Passe. */
-    val pass: Boolean = false,
+    /** Second lot des défis de saison, réservé au Club (0 : pas de second lot), et s'il est récupéré. */
+    val clubShards: Int = 0,
+    val clubClaimed: Boolean = false,
 )
 
 /** Données de démonstration, utilisées tant que Strava n'est pas relié. */
@@ -120,7 +121,6 @@ object Demo {
     const val totalKm = 218.4
     const val weekKm = 23.4
     const val streakWeeks = 5
-    const val passTier = 9
     const val shards = 340
 
     val lastActivity = Activity("Sortie du matin", 8.2, "Run", "il y a 2 h")
@@ -187,14 +187,4 @@ object Demo {
             )
         }
     }
-
-    data class Tier(val n: Int, val free: String, val premium: String)
-
-    val tiers = listOf(
-        Tier(8, "20 éclats", "Bonnet de Noël"),
-        Tier(9, "—", "Île volcan"),
-        Tier(10, "50 éclats", "Île aurore"),
-        Tier(11, "—", "100 éclats"),
-        Tier(12, "—", "Couronne de givre"),
-    )
 }
