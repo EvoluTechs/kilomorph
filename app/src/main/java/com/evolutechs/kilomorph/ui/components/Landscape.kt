@@ -72,7 +72,7 @@ private fun phase(t: Float, dur: Float, delay: Float): Float {
 }
 
 /** 0..1..0 en douceur, comme les animations « ease-in-out » alternées. */
-private fun wave(t: Float, dur: Float, delay: Float = 0f): Float =
+internal fun wave(t: Float, dur: Float, delay: Float = 0f): Float =
     (1f - cos(phase(t, dur, delay) * 2f * PI.toFloat())) / 2f
 
 /**
@@ -189,13 +189,13 @@ private fun DrawScope.cloud(t: Float, dur: Float, delay: Float, parts: List<Trip
     }
 }
 
-private fun DrawScope.bird(x: Float, y: Float, flap: Float, width: Float) {
+internal fun DrawScope.bird(x: Float, y: Float, flap: Float, width: Float, color: Color = Color(0xFF1E2C3A)) {
     val path = Path().apply {
         moveTo(x, y)
         quadraticTo(x + 5f, y - 5f * flap, x + 10f, y)
         quadraticTo(x + 15f, y - 5f * flap, x + 20f, y)
     }
-    drawPath(path, Color(0xFF1E2C3A), style = Stroke(width = width, cap = StrokeCap.Round))
+    drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round))
 }
 
 private fun DrawScope.shimmer(x1: Float, x2: Float, y: Float, color: Color, w: Float, k: Float) {

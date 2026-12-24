@@ -66,6 +66,19 @@ object Icons {
     val Shard = fillIcon("M12 2l4 8-4 12-4-12z", "eclat")
     val Lock = strokeIcon("M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3", "lock")
     val Search = strokeIcon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5", "recherche")
+    val Check = strokeIcon("M5 13l5 5L20 7", "check", 2.6f)
+    val Runner = fillIcon(
+        "M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.89 19.38l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2z",
+        "coureur",
+    )
+    // Types de défis.
+    val Pin = strokeIcon("M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11zM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0", "distance")
+    val Calendar = strokeIcon("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4", "regularite")
+    val Mountain = strokeIcon("M2 20l7-13 4 7 2-3 7 9z", "denivele")
+    val Clock = strokeIcon("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2", "duree")
+    val Pulse = strokeIcon("M2 12h4l3-7 5 14 3-7h5", "endurance")
+    val Sun = strokeIcon("M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19", "horaire")
+    val Bolt = strokeIcon("M13 2L5 14h6l-1 8 9-12h-6z", "allure")
     val Target = strokeIcon("M12 3v4M12 17v4M3 12h4M17 12h4M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0", "target")
 }
 
