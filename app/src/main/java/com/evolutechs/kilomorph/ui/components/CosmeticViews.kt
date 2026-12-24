@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -42,7 +41,6 @@ import com.evolutechs.kilomorph.ui.theme.Km
  */
 @Composable
 fun CosmeticImage(c: Cosmetic, species: Species, modifier: Modifier = Modifier, size: Dp = 56.dp) {
-    val ctx = LocalContext.current
     Box(
         modifier
             .size(size)
@@ -66,7 +64,7 @@ fun CosmeticImage(c: Cosmetic, species: Species, modifier: Modifier = Modifier, 
                     value = when (c.slot) {
                         CosmeticSlot.CHAPEAU -> Thumbnails.hat(c.id)
                         CosmeticSlot.FAMILIER, CosmeticSlot.DECO -> Thumbnails.prop(c.id)
-                        else -> Thumbnails.island(ctx.applicationContext, species.id, c.id)
+                        else -> Thumbnails.island(c.id)
                     }?.asImageBitmap()
                 }
                 img?.let { Image(it, contentDescription = null, modifier = Modifier.size(size)) }

@@ -20,6 +20,17 @@ object ShopModels {
 
     fun init(ctx: Context) { app = ctx.applicationContext }
 
+    private val isles = LruCache<String, KmmModel>(4)
+
+    /** Île flottante [id] (voir [Isles]) ; null si le modèle n'existe pas. */
+    fun isle(id: String): KmmModel? {
+        synchronized(isles) { isles.get(id)?.let { return it } }
+        val ctx = app ?: return null
+        val m = runCatching { ctx.assets.open("models/isles/$id.kmm").use { KmmModel.parse(it.readBytes()) } }.getOrNull() ?: return null
+        synchronized(isles) { isles.put(id, m) }
+        return m
+    }
+
     fun load(id: String): Shape? {
         synchronized(cache) { cache.get(id)?.let { return it } }
         val ctx = app ?: return null

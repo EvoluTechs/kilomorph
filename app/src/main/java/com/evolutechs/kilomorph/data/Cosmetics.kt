@@ -7,7 +7,7 @@ enum class CosmeticSlot(val label: String, val hint: String) {
     CHAPEAU("Chapeaux", "Sur la tête de ton compagnon, partout dans l’app."),
     FAMILIER("Familiers", "Un petit compagnon qui vit sur ton île et te suit pendant tes balades."),
     DECO("Déco d’île", "Un objet posé sur l’île de ton compagnon."),
-    ILE("Îles", "Le thème de l’île de ton compagnon."),
+    ILE("Îles", "L’île flottante où vit ton compagnon."),
     EMOTE("Célébrations", "Sa façon de fêter l’arrivée d’une course."),
 }
 
@@ -185,7 +185,7 @@ object Cosmetics {
         t("trophee_canyon", "Arche des échos", L),
         t("trophee_toundra", "Cristaux de l’aurore", L),
         t("trophee_cimes", "Étoile décrochée", L),
-        // Îles.
+        // Îles (modèles : tools/isles, voir gl/Isles.kt).
         c("ile_automne", CosmeticSlot.ILE, "Île d’automne", Rarity.COMMUN, 100, 0xFFE08A3C),
         c("ile_desert", CosmeticSlot.ILE, "Île du désert", Rarity.COMMUN, 100, 0xFFE8C77A),
         c("ile_hiver", CosmeticSlot.ILE, "Île enneigée", Rarity.RARE, 160, 0xFFE6F0FA),
@@ -199,6 +199,22 @@ object Cosmetics {
         c("ile_lagon", CosmeticSlot.ILE, "Île du lagon", Rarity.RARE, 170, 0xFF5EC8E0),
         c("ile_sakura", CosmeticSlot.ILE, "Île des cerisiers", Rarity.EPIQUE, 240, 0xFFFFB0CC),
         c("ile_or", CosmeticSlot.ILE, "Île dorée", Rarity.LEGENDAIRE, 420, 0xFFF2C230),
+        c("ile_potager", CosmeticSlot.ILE, "Île potager", Rarity.COMMUN, 110, 0xFF86D04A),
+        c("ile_arche", CosmeticSlot.ILE, "Île de l’arche", Rarity.COMMUN, 110, 0xFFA9B99C),
+        c("ile_jungle", CosmeticSlot.ILE, "Île jungle", Rarity.RARE, 160, 0xFF6FBE34),
+        c("ile_banquise", CosmeticSlot.ILE, "Île banquise", Rarity.RARE, 160, 0xFF8FD4FA),
+        c("ile_glacier", CosmeticSlot.ILE, "Pic des glaces", Rarity.RARE, 170, 0xFFCDE2F2),
+        c("ile_cristal", CosmeticSlot.ILE, "Île de cristal", Rarity.RARE, 170, 0xFF7CB8F0),
+        c("ile_ambre", CosmeticSlot.ILE, "Île d’ambre", Rarity.RARE, 170, 0xFFF7A440),
+        c("ile_turquoise", CosmeticSlot.ILE, "Île aux turquoises", Rarity.RARE, 170, 0xFF3FC8C8),
+        c("ile_cascades", CosmeticSlot.ILE, "Île aux cascades", Rarity.EPIQUE, 240, 0xFF35B4DC),
+        c("ile_miel", CosmeticSlot.ILE, "Île de miel", Rarity.EPIQUE, 240, 0xFFFFB52E),
+        c("ile_epines", CosmeticSlot.ILE, "Île aux épines", Rarity.EPIQUE, 240, 0xFFB63A48),
+        c("ile_braise", CosmeticSlot.ILE, "Île de braise", Rarity.EPIQUE, 260, 0xFFE8501E),
+        c("ile_temple", CosmeticSlot.ILE, "Temple oublié", Rarity.EPIQUE, 280, 0xFF8E948A),
+        c("ile_sanctuaire", CosmeticSlot.ILE, "Sanctuaire de la forêt", Rarity.LEGENDAIRE, 420, 0xFF4E9A3A),
+        c("ile_cite", CosmeticSlot.ILE, "Cité du ciel", Rarity.LEGENDAIRE, 450, 0xFF5FF0FF),
+        c("ile_archipel", CosmeticSlot.ILE, "Archipel lumineux", Rarity.LEGENDAIRE, 450, 0xFF7CE0A8),
         // Célébrations.
         c("emote_danse", CosmeticSlot.EMOTE, "Petite danse", Rarity.COMMUN, 120, 0xFFC6F432),
         c("emote_toupie", CosmeticSlot.EMOTE, "Toupie", Rarity.RARE, 180, 0xFF6CCBF2),

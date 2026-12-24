@@ -47,6 +47,9 @@ class CompanionScene(
     private val petBody = PetBody(seed + 3)
     private var poked = 0f
     private val deco = PropSlot()
+    private val isle = IsleSlot()
+    private var isleShown: String? = null
+    private var isleAge = 9f
     private lateinit var program: GlProgram
     private lateinit var mesh: GlMesh
     private val skeleton = Skeleton(model)
@@ -147,11 +150,13 @@ class CompanionScene(
         program.begin(width, height)
         val aspect = width.toFloat() / max(1, height)
         Matrix.perspectiveM(proj, 0, 30f, aspect, 0.1f, 100f)
+        val camDist: Float
         if (hero) {
             // Le compagnon occupe ~60 % de la hauteur, pieds aux ~3/4 : le bas montre l'île en socle.
             val tanH = 0.2679f // tan(15°)
             val h = model.height
             val dist = max(h / (0.6f * 2f * tanH), 2f * reach / (0.9f * 2f * tanH * aspect))
+            camDist = dist
             val targetY = h * 0.5f - 0.1f * dist * tanH
             val l = sqrt(0.1f * 0.1f + 0.24f * 0.24f + 1f)
             Matrix.setLookAtM(
@@ -163,6 +168,7 @@ class CompanionScene(
         } else {
             val l = sqrt(0.12f * 0.12f + 0.38f * 0.38f + 1f)
             val dist = model.dist
+            camDist = dist
             Matrix.setLookAtM(
                 view, 0,
                 0.12f / l * dist, model.lookY + 0.38f / l * dist, 1f / l * dist,
@@ -182,15 +188,19 @@ class CompanionScene(
         mesh.draw(0, model.creatureCount)
         val lk = look
         hats.draw(lk.hat)
-        // Île (avec son thème) et ombre, immobiles.
-        mesh.bind()
+        // Île et ombre, immobiles. L'île tient dans la largeur de la vue, sans devenir plus étroite que le
+        // compagnon (0,2679 : tan 15°, demi-champ de la caméra).
         program.bones(skeleton.identityRows)
         Matrix.setIdentityM(m, 0)
         Matrix.rotateM(m, 0, angle * DEG, 0f, 1f, 0f)
         program.model(m)
-        program.tint(Accessories.island(lk.island))
-        mesh.draw(model.decorStart, model.decorCount)
-        program.tint(1f, 1f, 1f, 0f, 0f)
+        val fit = (camDist * 0.2679f * aspect / Isles.REACH).coerceIn(max(0.74f, min(1f, reach + 0.25f)), 1f)
+        isleAge += dt
+        if (lk.island != isleShown) { isleAge = if (last == start) 9f else 0f; isleShown = lk.island }
+        val drawn = isle.draw(program, lk.island, m, fit * (0.82f + 0.18f * pop(isleAge)), t)
+        mesh.bind()
+        program.model(m)
+        if (!drawn) mesh.draw(model.decorStart, model.decorCount)
         mesh.draw(model.shadowStart, model.shadowCount)
         petAge += dt
         decoAge += dt
@@ -209,13 +219,13 @@ class CompanionScene(
             val camZ = 0.4f * sa + 4f * ca
             poked = max(0f, poked - dt)
             petBody.update(
-                lk.pet, t, dt, 0.3f, 0.5f, 0f, -0.6f, -0.8f, 0f, 0f, camX, camZ,
+                lk.pet, t, dt, 0.3f * fit, 0.5f * fit, 0f, -0.6f, -0.8f, 0f, 0f, camX, camZ,
                 petScale, 0.22f, flyAlt, 1f, poked > 0f,
             )
             pet.draw(program, lk.pet, m, petBody, petScale * pop(petAge))
         }
         val decoScale = deco.scale(lk.deco, Cosmetics.byId(lk.deco)?.size ?: 0f, 0.5f)
-        if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f, 0f, -0.32f, 0.35f, decoScale * pop(decoAge))
+        if (decoScale > 0f) deco.draw(program, lk.deco, m, -0.5f * fit, 0f, -0.32f * fit, 0.35f, decoScale * pop(decoAge))
     }
 }
 
