@@ -16,7 +16,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +93,9 @@ class Good(val cosmetic: Cosmetic? = null, val species: Species? = null) {
 /** Étiquette d'un article : prix à payer, ou état s'il est déjà possédé. */
 class PriceTag(val text: String, val owned: Boolean, val worn: Boolean = false)
 
+/** Vrai tant qu'un doigt est posé sur une rangée : le carrousel des onglets ne bouge pas. */
+val LocalSwipeHold = staticCompositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }
+
 /** Au bout d'un étal, le glissement s'arrête là au lieu de changer d'onglet. */
 private object StayInRow : NestedScrollConnection {
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = Offset(available.x, 0f)
@@ -95,8 +103,21 @@ private object StayInRow : NestedScrollConnection {
 }
 
 /** Garde pour la rangée tous les glissements horizontaux faits sur elle, même arrivée au bout. */
-fun Modifier.keepSwipesInside(): Modifier = nestedScroll(StayInRow)
-    .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume() } }
+@Composable
+fun Modifier.keepSwipesInside(): Modifier {
+    val hold = LocalSwipeHold.current
+    return nestedScroll(StayInRow).pointerInput(hold) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            hold.value = true
+            try {
+                do { val e = awaitPointerEvent(PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+            } finally {
+                hold.value = false
+            }
+        }
+    }
+}
 
 /** Distance parcourue par une rangée d'articles, en pixels (approchée : articles de même largeur). */
 private fun LazyListState.travelled(): Float {

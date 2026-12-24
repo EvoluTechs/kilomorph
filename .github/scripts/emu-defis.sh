@@ -11,6 +11,9 @@ adb install -r $APK
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell settings put global hide_error_dialogs 1
 adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher || true
+# Couper le lanceur relance l'interface système : sans attendre, la barre d'état revient en cours
+# de test, décale l'écran et les touches tombent à côté.
+sleep 25
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 up() { adb shell input swipe 540 1800 540 ${1:-500} 900; sleep 2; }
 # start <préférences en plus> : app relancée sur l'onglet Défis, mode démo.

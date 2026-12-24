@@ -59,6 +59,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.evolutechs.kilomorph.data.AppState
@@ -89,6 +91,10 @@ import com.evolutechs.kilomorph.ui.components.shadowed
 import com.evolutechs.kilomorph.ui.theme.Km
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private val CosmeticSlot.placed: Boolean get() = this == CosmeticSlot.ILE || this == CosmeticSlot.DECO
+private val CosmeticSlot.wornLabel: String get() = if (placed) "En place" else if (this == CosmeticSlot.CHAPEAU) "Porté" else "Avec toi"
+private val CosmeticSlot.wearLabel: String get() = if (placed) "Installer" else if (this == CosmeticSlot.CHAPEAU) "Porter" else "Choisir"
 
 /** Une étape de la visite : vitrine, tenues, un étal (compagnons si [slot] est null), Passe. */
 private class Stop(val label: String, val color: Color, val slot: CosmeticSlot? = null, val stall: Boolean = false)
@@ -175,7 +181,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
         if (c != null) {
             val worn = state.equipped[c.slot] == c.id && state.owns(c)
             return PriceTag(
-                when { worn -> "Porté"; state.owns(c) && c.pass -> "Passe"; state.owns(c) -> "Acquis"; else -> "${Fmt.int(c.price)} éclats" },
+                when { worn -> c.slot.wornLabel; state.owns(c) && c.pass -> "Passe"; state.owns(c) -> "Acquis"; else -> "${Fmt.int(c.price)} éclats" },
                 state.owns(c), worn,
             )
         }
@@ -199,6 +205,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            val narrow = maxWidth < 390.dp
             val stageHeight = (maxHeight * 0.28f).coerceIn(140.dp, 250.dp)
             Column(Modifier.fillMaxSize()) {
                 val f = focus
@@ -225,7 +232,7 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                     }
                     if (trying.isNotEmpty() || buddy != null) StageButton("Tout enlever", Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 58.dp)) { clear() }
                     val turn by animateFloatAsState(rolls * 360f, tween(700), label = "dé")
-                    StageButton("Surprends-moi", Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 58.dp), dice = { turn }) {
+                    StageButton("Surprends-moi", iconOnly = narrow, modifier = Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 58.dp), dice = { turn }) {
                         rolls++
                         view.buzz(false)
                         scope.launch {
@@ -322,7 +329,7 @@ private fun Spotlight(color: Color) {
 }
 
 @Composable
-private fun StageButton(text: String, modifier: Modifier = Modifier, dice: (() -> Float)? = null, onClick: () -> Unit) {
+private fun StageButton(text: String, modifier: Modifier = Modifier, dice: (() -> Float)? = null, iconOnly: Boolean = false, onClick: () -> Unit) {
     Row(
         modifier
             .heightIn(min = 44.dp)
@@ -330,6 +337,7 @@ private fun StageButton(text: String, modifier: Modifier = Modifier, dice: (() -
             .background(Km.Glass)
             .border(1.dp, if (dice != null) Km.Lime else Km.Line2, RoundedCornerShape(22.dp))
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (iconOnly) contentDescription = text }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -340,7 +348,7 @@ private fun StageButton(text: String, modifier: Modifier = Modifier, dice: (() -
                 drawCircle(Km.Bg, size.width * 0.095f, Offset(size.width * x, size.height * y))
             }
         }
-        Text(text, style = MaterialTheme.typography.titleSmall)
+        if (!iconOnly) Text(text, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -409,7 +417,7 @@ private fun Tray(
                     Offer(
                         c.rarity.label + (if (c.pass) " · Passe de saison" else ""), c.rarity.color, c.name, null,
                         price = if (state.owns(c)) 0 else c.price, shards = state.shards,
-                        action = when { worn -> "Retirer"; state.owns(c) -> "Porter"; else -> "Acheter" }, quiet = worn, onEarn = onEarn,
+                        action = when { worn -> "Retirer"; state.owns(c) -> c.slot.wearLabel; else -> "Acheter" }, quiet = worn, onEarn = onEarn,
                     ) { if (worn) onRemove(c) else if (state.owns(c)) onWear(c) else onBuy(c) }
                 }
                 is Focus.Buddy -> {
@@ -427,7 +435,7 @@ private fun Tray(
                         if (f.items.size > 1) "${f.items.size} objets" else f.items.first().rarity.label,
                         f.items.maxOf { it.rarity }.color, f.name, f.pitch,
                         price = cost, shards = state.shards,
-                        done = if (f.items.size > 1) "Tenue portée" else "Porté", action = when { worn -> null; cost == 0 -> "Porter"; f.items.size > 1 -> "Tout prendre"; else -> "Acheter" }, onEarn = onEarn,
+                        done = if (f.items.size > 1) "Tenue portée" else f.items.first().slot.wornLabel, action = when { worn -> null; cost == 0 -> "Porter"; f.items.size > 1 -> "Tout prendre"; else -> "Acheter" }, onEarn = onEarn,
                     ) { onTakeAll(f.items) }
                 }
             }
