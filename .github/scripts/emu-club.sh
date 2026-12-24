@@ -98,6 +98,15 @@ start "$REAL" ""; up 900; shot 30_serie_sans_joker
 start "$REAL" "--es kilomorph.club club"; up; up; up; tap "Version de test"; saved joker "joker:s[0-9]"; shot 31_club_active
 adb shell input keyevent 4; sleep 2; up 900; shot 32_serie_avec_joker
 
+# 3 bis. GOD mode (préférence posée directement, le code reste secret) : tout est ouvert, puis rendu.
+GOD='<boolean name="god_mode" value="true" />'
+start "$REAL$GOD<string name=\"eq_CHAPEAU\">hat_couronne_givre</string>" ""; shot 33_god_accueil
+start "$REAL$GOD" "--es kilomorph.club club"; shot 34_god_club
+start "$REAL$GOD" "--es kilomorph.club expeditions"; up; up; shot 35_god_expeditions
+start "$REAL$GOD" "--ei kilomorph.tab 3 --es kilomorph.shop CHAPEAU"; shot 36_god_boutique
+start "$REAL$GOD" "--ei kilomorph.tab 2"; up; shot 37_god_compagnons; tap "Dragonnet"; saved god_choix 'name="species">dragonnet'; saved god_choix2 'name="owned_species"' absent
+start "$REAL$GOD<string name=\"species_own\">coureur_trail</string>" "--ei kilomorph.tab 4"; up 300; up 300; shot 38_god_profil; tap "Désactiver le GOD mode"; saved god_fin 'name="god_mode" value="false"'
+
 # 4. Petit écran.
 adb shell wm size 720x1280; adb shell wm density 320
 start "$DEMO$RUNS" "--es kilomorph.club club"; shot 40_petit_club

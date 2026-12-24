@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -31,7 +33,10 @@ fun PassSection(state: AppState) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(Club.NAME, style = MaterialTheme.typography.titleLarge.copy(color = Km.Orange))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(Club.NAME, style = MaterialTheme.typography.titleLarge.copy(color = Km.Orange))
+            if (!state.hasClub) Pill("À venir", Km.Orange, Km.Card2)
+        }
         Text(
             when {
                 state.monthlyShardsReady -> "Tes ${Club.MONTHLY_SHARDS} éclats du mois sont arrivés."

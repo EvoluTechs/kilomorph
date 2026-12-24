@@ -138,7 +138,7 @@ private fun Diary(e: Expedition, pages: Int) {
 @Composable
 private fun Destination(state: AppState, e: Expedition, busy: Boolean, open: Boolean, onRead: () -> Unit) {
     val done = state.expeditionDone(e)
-    val isOpen = e.isOpen()
+    val isOpen = state.isOpen(e)
     KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(contentAlignment = Alignment.Center) {

@@ -112,9 +112,10 @@ class AppState(context: Context) {
         get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } + generatedRuns else demoRuns
 
     /**
-     * GOD mode (code « promo » secret) : seul le bouton « Générer une course » apparaît, dans le
-     * Profil (rien n'est débloqué). Les courses générées s'ajoutent aux sorties Strava, toujours
-     * marquées comme générées.
+     * GOD mode (code « promo » secret de l'administrateur) : tout est ouvert (Club, objets, trophées,
+     * compagnons, Expéditions, paysages du studio), et « Générer une course » apparaît dans le Profil.
+     * Rien n'est ajouté aux achats : en le quittant, on retrouve ce qu'on possède vraiment. Les
+     * courses générées restent marquées comme générées.
      */
     var godMode by mutableStateOf(prefs.getBoolean("god_mode", false))
         private set
@@ -130,6 +131,9 @@ class AppState(context: Context) {
     fun setGod(on: Boolean) {
         godMode = on
         prefs.edit().putBoolean("god_mode", on).apply()
+        val s = species ?: return
+        // Compagnon prêté par le GOD mode : on reprend le dernier qui est vraiment à soi.
+        if (!on && !ownsSpecies(s)) chooseSpecies(Species.fromId(prefs.getString(Progress.OWN_SPECIES, null))?.takeIf { ownsSpecies(it) } ?: Species.COUREUSE_ROUTE)
     }
     var performanceMode by mutableStateOf(prefs.getBoolean("perf", false))
         private set
@@ -173,12 +177,13 @@ class AppState(context: Context) {
         prefs.getStringSet("owned_species", emptySet())!!.toSet().let { set ->
             // Versions précédentes : le compagnon déjà choisi reste acquis.
             val cur = species
-            if (cur != null && !cur.free && cur.id !in set) (set + cur.id).also { prefs.edit().putStringSet("owned_species", it).apply() } else set
+            if (!godMode && cur != null && !cur.free && cur.id !in set) (set + cur.id).also { prefs.edit().putStringSet("owned_species", it).apply() } else set
         },
     )
         private set
 
-    fun ownsSpecies(s: Species): Boolean = s.free || s.id in ownedSpecies
+    private fun reallyOwns(s: Species): Boolean = s.free || s.id in ownedSpecies
+    fun ownsSpecies(s: Species): Boolean = godMode || reallyOwns(s)
 
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
@@ -191,10 +196,10 @@ class AppState(context: Context) {
         return true
     }
 
-    /** Objets possédés (achetés, ou gagnés avec le Club et les Expéditions). */
+    /** Objets possédés (achetés, ou gagnés avec le Club et les Expéditions) ; tous en GOD mode. */
     val inventory: List<Cosmetic> get() = Cosmetics.all.filter { owns(it) }
 
-    fun owns(c: Cosmetic): Boolean = c.id in owned
+    fun owns(c: Cosmetic): Boolean = godMode || c.id in owned
 
     /** Achète avec les éclats ; renvoie false s'il n'y en a pas assez. */
     fun buy(c: Cosmetic): Boolean {
@@ -369,7 +374,7 @@ class AppState(context: Context) {
         if (c.isEmpty() || bonusBusy) return
         if (isGodCode(c)) {
             setGod(true)
-            bonusMessage = "GOD mode activé : le bouton « Générer une course » apparaît dans le Profil." to true
+            bonusMessage = "GOD mode activé : tout est débloqué. « Générer une course » est dans le Profil." to true
             return
         }
         if (!bonusReady) {
@@ -478,16 +483,16 @@ class AppState(context: Context) {
     /**
      * Club actif : jamais dans la version du Play Store pour l'instant, l'abonnement n'est pas encore
      * ouvert. Le jour venu, le statut viendra de Google Play, vérifié par le serveur. Dans la version
-     * de test, un bouton l'active pour l'essayer ([setTestClub]).
+     * de test, un bouton l'active pour l'essayer ([setTestClub]) ; le GOD mode l'ouvre partout.
      */
-    var hasClub by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false))
-        private set
-    /** Le Club peut être essayé sans payer (version de test seulement). */
-    val canTestClub: Boolean get() = BuildConfig.DEBUG
+    val hasClub: Boolean get() = godMode || testClub
+    private var testClub by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false))
+    /** Le Club peut être essayé sans payer (version de test seulement, inutile en GOD mode). */
+    val canTestClub: Boolean get() = BuildConfig.DEBUG && !godMode
 
     fun setTestClub(on: Boolean) {
         if (!canTestClub) return
-        hasClub = on
+        testClub = on
         prefs.edit().putBoolean("debug_pass", on).apply()
         useJokers()
     }
@@ -543,7 +548,9 @@ class AppState(context: Context) {
         get() = Club.started(claimedChallenges)?.let { (e, at) -> ExpeditionRun(e, at, outings.filter { it.start >= at }.sumOf { it.km }) }
 
     fun expeditionDone(e: Expedition): Boolean = Club.doneKey(e) in claimedChallenges
-    fun canStart(e: Expedition): Boolean = e.isOpen() && (e.free || hasClub) && !expeditionDone(e)
+    /** Date d'ouverture passée (le GOD mode n'attend pas). */
+    fun isOpen(e: Expedition): Boolean = godMode || e.isOpen()
+    fun canStart(e: Expedition): Boolean = isOpen(e) && (e.free || hasClub) && !expeditionDone(e)
 
     /** Part en Expédition ; celle en cours, s'il y en a une, est abandonnée. */
     fun startExpedition(e: Expedition) {
@@ -730,6 +737,9 @@ class AppState(context: Context) {
 
     fun chooseSpecies(s: Species) {
         if (!ownsSpecies(s)) return
+        // La sauvegarde ne garde pas un compagnon prêté par le GOD mode.
+        val own = if (reallyOwns(s)) s else species?.takeIf { reallyOwns(it) }
+        if (own != null) prefs.edit().putString(Progress.OWN_SPECIES, own.id).apply()
         species = s
         prefs.edit().putString("species", s.id).putBoolean("player_dirty", true).apply()
         if (playerTag != null) syncPlayer()
@@ -755,7 +765,8 @@ class AppState(context: Context) {
         demoRuns = emptyList()
         demoTimes = emptyList()
         claimedChallenges = emptySet()
-        hasClub = false
+        godMode = false
+        testClub = false
         walk = null
         newBadges = emptyList()
         shards = Cosmetics.DEMO_SHARDS

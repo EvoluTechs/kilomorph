@@ -1,7 +1,10 @@
 # Kilomorph Club et Expéditions
 
 Abonnement, pas encore ouvert : `AppState.hasClub` est toujours faux dans la version du Play Store.
+L'écran du Club affiche « À venir » à la place du bouton d'achat.
 Dans la version de test, un bouton en bas de l'écran du Club l'active gratuitement.
+Le GOD mode (code de l'administrateur) ouvre tout, dans toutes les versions : Club, objets, trophées,
+compagnons, Expéditions, paysages. Rien n'est ajouté aux achats : on retrouve les siens en le quittant.
 
 ## Règle à garder
 

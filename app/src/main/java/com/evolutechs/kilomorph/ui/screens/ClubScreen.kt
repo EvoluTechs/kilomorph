@@ -51,7 +51,7 @@ fun ClubScreen(state: AppState, onClose: () -> Unit) {
     val species = state.species ?: return
     val waiting = state.clubLotsWaiting
     val waitingShards = waiting.sumOf { it.clubShards }
-    OverlayScreen(Club.NAME, if (state.hasClub) "Ton Club est actif" else "Le jeu complet reste gratuit. Le Club en ajoute.", onClose) {
+    OverlayScreen(Club.NAME, if (state.godMode) "GOD mode : tout est débloqué" else if (state.hasClub) "Ton Club est actif" else "Le jeu complet reste gratuit. Le Club en ajoute.", onClose) {
         // Ce qu'on a déjà gagné sans l'avoir.
         if (waiting.isNotEmpty()) KmCard(Modifier.fillMaxWidth(), color = Km.Selected, radius = 18.dp) {
             Text(if (state.hasClub) "À récupérer" else "Déjà gagné, en attente", style = MaterialTheme.typography.labelMedium.copy(color = Km.Orange))
@@ -59,7 +59,7 @@ fun ClubScreen(state: AppState, onClose: () -> Unit) {
             if (state.hasClub) PrimaryButton("Tout récupérer", color = Km.Orange) {
                 val (shards, objects) = state.claimClubLots(waiting)
                 Toast.makeText(ctx, clubGain(shards, objects), Toast.LENGTH_LONG).show()
-            } else Text("Tes défis réussis cette saison ont un second lot. Il se récupère dès que tu rejoins le Club.", style = MaterialTheme.typography.bodySmall)
+            } else Text("Tes défis réussis cette saison ont un second lot. Il se récupérera avec le Club, qui ouvre bientôt.", style = MaterialTheme.typography.bodySmall)
         }
         if (state.monthlyShardsReady) KmCard(Modifier.fillMaxWidth(), color = Km.Selected, radius = 18.dp) {
             Text("Tes éclats du mois sont là", style = MaterialTheme.typography.titleMedium)
@@ -111,16 +111,16 @@ fun ClubScreen(state: AppState, onClose: () -> Unit) {
 
 @Composable
 private fun Plans() {
-    val ctx = LocalContext.current
     var yearly by remember { mutableStateOf(true) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Plan("${Club.MONTHLY} par mois", "Renouvelé chaque mois", !yearly, Modifier.weight(1f)) { yearly = false }
         Plan("${Club.YEARLY} par an", "Renouvelé chaque année", yearly, Modifier.weight(1f)) { yearly = true }
     }
-    PrimaryButton("Rejoindre · ${if (yearly) "${Club.YEARLY} par an" else "${Club.MONTHLY} par mois"}", color = Km.Orange) {
-        Toast.makeText(ctx, "Les abonnements ne sont pas encore ouverts.", Toast.LENGTH_SHORT).show()
+    // Paiement pas encore branché : rien à toucher, rien n'est débité.
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(Km.Card2), contentAlignment = Alignment.Center) {
+        Text("À venir", style = MaterialTheme.typography.titleMedium.copy(color = Km.Muted))
     }
-    Text("Renouvellement automatique, résiliable à tout moment dans Google Play.", style = MaterialTheme.typography.bodySmall)
+    Text("Le Club n’est pas encore en vente. Il sera résiliable à tout moment dans Google Play.", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

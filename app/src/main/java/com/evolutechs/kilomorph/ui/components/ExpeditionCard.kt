@@ -25,7 +25,7 @@ import com.evolutechs.kilomorph.ui.theme.Km
 fun ExpeditionCard(state: AppState) {
     val run = state.expedition
     // Prochaine à proposer : celle qu'on peut commencer, sinon une qu'on n'a pas encore faite.
-    val next = Expedition.entries.firstOrNull { state.canStart(it) } ?: Expedition.entries.firstOrNull { it.isOpen() && !state.expeditionDone(it) }
+    val next = Expedition.entries.firstOrNull { state.canStart(it) } ?: Expedition.entries.firstOrNull { state.isOpen(it) && !state.expeditionDone(it) }
     val e = run?.expedition ?: next ?: return
     KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.expeditionsOpen = true }, color = Km.Glass) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
