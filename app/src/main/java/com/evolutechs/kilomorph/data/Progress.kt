@@ -30,6 +30,8 @@ object Progress {
     private const val SENT = "progress_sent"
     /** Athlète qui a « recommencé » : sa sauvegarde doit être effacée, pas restaurée. */
     const val WIPE = "progress_wipe"
+    /** Dernier compagnon vraiment possédé, quand le GOD mode en prête un autre. */
+    const val OWN_SPECIES = "species_own"
     /** Records remis à zéro : seules les courses à partir de cette date (secondes epoch) comptent. */
     const val RECORDS_FROM = "records_from"
 
@@ -156,7 +158,7 @@ object Progress {
         val worn = JSONObject()
         CosmeticSlot.entries.forEach { s -> p.getString(EQUIPPED + s.name, null)?.let { worn.put(s.name, it) } }
         return JSONObject()
-            .put("species", p.getString("species", null))
+            .put("species", p.getString(OWN_SPECIES, null)?.takeIf { p.getBoolean("god_mode", false) } ?: p.getString("species", null))
             .put("shards", p.getInt("shards", Cosmetics.DEMO_SHARDS))
             .put("owned", JSONArray(list("owned")))
             .put("owned_species", JSONArray(list("owned_species")))

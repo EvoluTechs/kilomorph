@@ -45,11 +45,12 @@ import com.evolutechs.kilomorph.ui.components.FriendsSearch
 import com.evolutechs.kilomorph.ui.components.PseudoCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
 import com.evolutechs.kilomorph.ui.components.SeasonRoad
+import com.evolutechs.kilomorph.ui.components.clubGain
 import com.evolutechs.kilomorph.ui.components.shadowed
 import com.evolutechs.kilomorph.ui.theme.Km
 
 @Composable
-fun ChallengesScreen(state: AppState, goTo: (Int) -> Unit) {
+fun ChallengesScreen(state: AppState) {
     var tab by remember { mutableIntStateOf(0) }
     val perf = state.performanceMode
     val labels = listOf("Solo", "Amis", "Saison")
@@ -85,7 +86,7 @@ fun ChallengesScreen(state: AppState, goTo: (Int) -> Unit) {
         when (tab) {
             0 -> SoloTab(state)
             1 -> FriendsTab(state)
-            else -> SeasonTab(state, goTo)
+            else -> SeasonTab(state)
         }
     }
 }
@@ -184,22 +185,28 @@ private fun AchievedList(list: List<Challenges.Achieved>) {
 
 private const val MAX_ACHIEVED = 80
 
-/** Saison : la route des défis (gratuits à gauche, Passe à droite), puis les journées spéciales du mois. */
+/** Saison : la route des défis (un lot gratuit et un lot Club par défi), puis les journées spéciales du mois. */
 @Composable
-private fun SeasonTab(state: AppState, goTo: (Int) -> Unit) {
+private fun SeasonTab(state: AppState) {
     val ctx = LocalContext.current
-    val free = state.challenges(Challenges.SEASON_FREE)
-    val pass = state.challenges(Challenges.SEASON_PASS)
-    val (events, road) = free.partition { it.period == Challenges.EVENT }
+    val road = state.seasonRoad
+    val events = state.challenges(Challenges.SEASON_FREE).filter { it.period == Challenges.EVENT }
+    val waiting = state.clubLotsWaiting
+    val takeClub = { list: List<Challenge> ->
+        val (shards, objects) = state.claimClubLots(list)
+        if (shards > 0) Toast.makeText(ctx, clubGain(shards, objects), Toast.LENGTH_LONG).show()
+    }
     DemoNote(state)
-    ReadyNote((free + if (state.hasPass) pass else emptyList()).count { it.done && !it.claimed })
+    ReadyNote((road + events).count { it.done && !it.claimed })
     Text(road.first().period, style = MaterialTheme.typography.titleMedium.merge(shadowed))
+    if (state.hasClub && waiting.size > 1) PrimaryButton("Récupérer mes ${waiting.size} lots du Club", color = Km.Orange) { takeClub(waiting) }
     SeasonRoad(
-        free = road, pass = pass, hasPass = state.hasPass,
+        road, state.hasClub,
         onClaim = { c -> if (state.claimChallenge(c)) Toast.makeText(ctx, "${c.reward} ajoutés !", Toast.LENGTH_SHORT).show() },
-        onPass = { goTo(3) },
+        onClaimClub = { c -> takeClub(listOf(c)) },
+        onClub = { state.clubOpen = true },
     )
-    if (!state.hasPass) PrimaryButton("Voir le Passe de saison") { goTo(3) }
+    if (!state.hasClub) PrimaryButton("Découvrir le Kilomorph Club", color = Km.Orange) { state.clubOpen = true }
     ChallengeCards(state, events, Km.Lime, "ajoutés à tes éclats")
     RulesNote()
 }

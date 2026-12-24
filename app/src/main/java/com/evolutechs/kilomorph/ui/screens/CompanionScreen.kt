@@ -64,6 +64,8 @@ fun CompanionScreen(state: AppState) {
             }
         }
 
+        com.evolutechs.kilomorph.ui.components.OutlineButton("Studio photo : prends ${species.label} en photo", Modifier.fillMaxWidth()) { state.studioOpen = true }
+
         KmCard(Modifier.fillMaxWidth(), radius = 16.dp) {
             Text("Jauges de forme", style = MaterialTheme.typography.titleMedium)
             GaugesPanel(gauges, last, previous, if (last != null && previous != null) GaugeRules.delta(previous, last) else null)
@@ -90,11 +92,11 @@ fun CompanionScreen(state: AppState) {
         }
         Text("D’autres compagnons t’attendent dans la boutique.", style = MaterialTheme.typography.bodySmall)
 
-        // Objets achetés en boutique ou gagnés avec le Passe : touche pour le porter ou le retirer.
+        // Objets achetés en boutique ou gagnés (Club, Expéditions) : touche pour le porter ou le retirer.
         Text("Mes objets", style = MaterialTheme.typography.titleMedium)
         val inv = state.inventory
         if (inv.isEmpty()) {
-            Text("Rien pour l’instant : les objets achetés en boutique et ceux du Passe de saison apparaîtront ici.", style = MaterialTheme.typography.bodySmall)
+            Text("Rien pour l’instant : les objets achetés en boutique et ceux que tu gagnes apparaîtront ici.", style = MaterialTheme.typography.bodySmall)
         }
         CosmeticSlot.entries.forEach { sl ->
             val items = inv.filter { it.slot == sl }
@@ -105,7 +107,7 @@ fun CompanionScreen(state: AppState) {
                         val worn = state.equipped[c.slot] == c.id
                         CosmeticTile(
                             c, species, worn,
-                            when { worn -> "Porté · retirer"; c.pass -> "Passe · porter"; else -> "Acheté · porter" },
+                            when { worn -> "Porté · retirer"; c.pass -> "${c.source} · porter"; else -> "Acheté · porter" },
                             if (worn) Km.Lime else Km.Muted,
                             Modifier.weight(1f),
                         ) { if (worn) state.unequip(c.slot) else state.equip(c) }

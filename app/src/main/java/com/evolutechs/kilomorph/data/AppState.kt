@@ -32,6 +32,8 @@ data class WalkRun(
     val challengesBefore: List<Challenge> = emptyList(), val challengesAfter: List<Challenge> = emptyList(),
     /** Balade rejouée à la demande (« Revoir ma dernière course »), pas une course qui vient d'arriver. */
     val replay: Boolean = false,
+    /** Expédition que cette course a fait avancer : la balade se passe alors dans son biome. */
+    val leg: ExpeditionLeg? = null,
 )
 
 const val DEMO_RUN_KM = 10.0
@@ -60,6 +62,8 @@ const val EXTRA_JOURNEY = "kilomorph.journey"
 /** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
 const val EXTRA_TAB = "kilomorph.tab"
 const val EXTRA_SHOP = "kilomorph.shop"
+/** Ouvre un écran du Club au lancement : club, expeditions ou studio (vérifications sur émulateur). */
+const val EXTRA_CLUB = "kilomorph.club"
 /** Rejoue la dernière course au lancement (vérifications sur émulateur). */
 const val EXTRA_REPLAY = "kilomorph.replay"
 
@@ -108,9 +112,10 @@ class AppState(context: Context) {
         get() = if (real) stravaRuns.filter { it.counted && it.running }.map { it.metrics } + generatedRuns else demoRuns
 
     /**
-     * GOD mode (code « promo » secret) : seul le bouton « Générer une course » apparaît, dans le
-     * Profil (rien n'est débloqué). Les courses générées s'ajoutent aux sorties Strava, toujours
-     * marquées comme générées.
+     * GOD mode (code « promo » secret de l'administrateur) : tout est ouvert (Club, objets, trophées,
+     * compagnons, Expéditions, paysages du studio), et « Générer une course » apparaît dans le Profil.
+     * Rien n'est ajouté aux achats : en le quittant, on retrouve ce qu'on possède vraiment. Les
+     * courses générées restent marquées comme générées.
      */
     var godMode by mutableStateOf(prefs.getBoolean("god_mode", false))
         private set
@@ -126,6 +131,9 @@ class AppState(context: Context) {
     fun setGod(on: Boolean) {
         godMode = on
         prefs.edit().putBoolean("god_mode", on).apply()
+        val s = species ?: return
+        // Compagnon prêté par le GOD mode : on reprend le dernier qui est vraiment à soi.
+        if (!on && !ownsSpecies(s)) chooseSpecies(Species.fromId(prefs.getString(Progress.OWN_SPECIES, null))?.takeIf { ownsSpecies(it) } ?: Species.COUREUSE_ROUTE)
     }
     var performanceMode by mutableStateOf(prefs.getBoolean("perf", false))
         private set
@@ -154,13 +162,13 @@ class AppState(context: Context) {
 
     /** Apparence portée, transmise aux scènes 3D. */
     val look: com.evolutechs.kilomorph.gl.Look
-        get() = lookWith(null)
+        get() = lookWith(emptyList())
 
-    /** Apparence avec un objet essayé en plus (aperçu de la boutique). */
-    fun lookWith(trying: Cosmetic?): com.evolutechs.kilomorph.gl.Look {
+    /** Apparence avec des objets essayés en plus (aperçu de la boutique). */
+    fun lookWith(trying: Collection<Cosmetic>): com.evolutechs.kilomorph.gl.Look {
         // Objets portés du temps où le GOD mode débloquait tout : retirés s'ils ne sont pas possédés.
         val worn = equipped.filterValues { id -> Cosmetics.byId(id)?.let { owns(it) } ?: true }
-        val e = if (trying != null) worn + (trying.slot to trying.id) else worn
+        val e = worn + trying.map { it.slot to it.id }
         return com.evolutechs.kilomorph.gl.Look(e[CosmeticSlot.CHAPEAU], e[CosmeticSlot.ILE], e[CosmeticSlot.EMOTE], e[CosmeticSlot.FAMILIER], e[CosmeticSlot.DECO])
     }
 
@@ -169,12 +177,13 @@ class AppState(context: Context) {
         prefs.getStringSet("owned_species", emptySet())!!.toSet().let { set ->
             // Versions précédentes : le compagnon déjà choisi reste acquis.
             val cur = species
-            if (cur != null && !cur.free && cur.id !in set) (set + cur.id).also { prefs.edit().putStringSet("owned_species", it).apply() } else set
+            if (!godMode && cur != null && !cur.free && cur.id !in set) (set + cur.id).also { prefs.edit().putStringSet("owned_species", it).apply() } else set
         },
     )
         private set
 
-    fun ownsSpecies(s: Species): Boolean = s.free || s.id in ownedSpecies
+    private fun reallyOwns(s: Species): Boolean = s.free || s.id in ownedSpecies
+    fun ownsSpecies(s: Species): Boolean = godMode || reallyOwns(s)
 
     /** Achète un compagnon avec les éclats et le choisit ; false s'il n'y en a pas assez. */
     fun buySpecies(s: Species): Boolean {
@@ -187,21 +196,43 @@ class AppState(context: Context) {
         return true
     }
 
-    /** Objets possédés (achetés ou gagnés avec le Passe), par emplacement. */
+    /** Objets possédés (achetés, ou gagnés avec le Club et les Expéditions) ; tous en GOD mode. */
     val inventory: List<Cosmetic> get() = Cosmetics.all.filter { owns(it) }
 
-    /** Les objets du Passe sont débloqués d'office en mode démo (palier atteint). */
-    fun owns(c: Cosmetic): Boolean = c.pass || c.id in owned
+    fun owns(c: Cosmetic): Boolean = godMode || c.id in owned
 
     /** Achète avec les éclats ; renvoie false s'il n'y en a pas assez. */
     fun buy(c: Cosmetic): Boolean {
         if (owns(c)) return true
-        if (shards < c.price) return false
+        if (c.pass || shards < c.price) return false
         shards -= c.price
         owned = owned + c.id
         prefs.edit().putInt("shards", shards).putStringSet("owned", owned).apply()
         equip(c)
         return true
+    }
+
+    /** Prix de ce qui n'est pas encore possédé dans [items]. */
+    fun priceOf(items: Collection<Cosmetic>): Int = items.filter { !owns(it) }.sumOf { it.price }
+
+    /** Achète tout ce qui manque dans [items] et porte l'ensemble ; false (rien d'acheté) s'il manque des éclats. */
+    fun buyAll(items: Collection<Cosmetic>): Boolean {
+        val cost = priceOf(items)
+        if (shards < cost || items.any { it.pass && !owns(it) }) return false
+        shards -= cost
+        owned = owned + items.filter { !owns(it) }.map { it.id }
+        prefs.edit().putInt("shards", shards).putStringSet("owned", owned).apply()
+        items.forEach { equip(it) }
+        return true
+    }
+
+    /** Jour (epoch) où le familier caché de la boutique a été trouvé pour la dernière fois. */
+    var hiddenFoundDay by mutableStateOf(prefs.getLong("shop_hidden_found", -1L))
+        private set
+
+    fun findHidden(day: Long) {
+        hiddenFoundDay = day
+        prefs.edit().putLong("shop_hidden_found", day).apply()
     }
 
     fun equip(c: Cosmetic) {
@@ -343,7 +374,7 @@ class AppState(context: Context) {
         if (c.isEmpty() || bonusBusy) return
         if (isGodCode(c)) {
             setGod(true)
-            bonusMessage = "GOD mode activé : le bouton « Générer une course » apparaît dans le Profil." to true
+            bonusMessage = "GOD mode activé : tout est débloqué. « Générer une course » est dans le Profil." to true
             return
         }
         if (!bonusReady) {
@@ -417,8 +448,12 @@ class AppState(context: Context) {
     var openTab by mutableStateOf<Int?>(null)
     /** Rayon de la boutique à ouvrir : nom d'un emplacement (CHAPEAU, ILE, EMOTE), sinon les compagnons. */
     var shopSlot: String? = null
-    /** Carte du Grand Voyage ouverte. */
+    /** Écrans posés par-dessus les onglets : carte du Grand Voyage, Club, Expéditions, studio photo. */
     var journeyOpen by mutableStateOf(false)
+    var clubOpen by mutableStateOf(false)
+    var expeditionsOpen by mutableStateOf(false)
+    var studioOpen by mutableStateOf(false)
+    val overlayOpen: Boolean get() = journeyOpen || clubOpen || expeditionsOpen || studioOpen
     val weekKm: Double
         get() = Weeks.mondayEpoch().let { m -> outings.filter { it.start >= m }.sumOf { it.km } }
 
@@ -446,10 +481,99 @@ class AppState(context: Context) {
         private set
 
     /**
-     * Passe de saison actif : jamais pour l'instant, l'abonnement n'est pas encore ouvert. Le jour
-     * venu, le statut viendra de Google Play. Préférence de test pour les vérifications sur émulateur.
+     * Club actif : jamais dans la version du Play Store pour l'instant, l'abonnement n'est pas encore
+     * ouvert. Le jour venu, le statut viendra de Google Play, vérifié par le serveur. Dans la version
+     * de test, un bouton l'active pour l'essayer ([setTestClub]) ; le GOD mode l'ouvre partout.
      */
-    val hasPass: Boolean = BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false)
+    val hasClub: Boolean get() = godMode || clubTrial
+    private var clubTrial by mutableStateOf(BuildConfig.DEBUG && prefs.getBoolean("debug_pass", false))
+    /** Le Club peut être essayé sans payer (version de test seulement, inutile en GOD mode). */
+    val canTestClub: Boolean get() = BuildConfig.DEBUG && !godMode
+
+    fun setTestClub(on: Boolean) {
+        if (!canTestClub) return
+        clubTrial = on
+        prefs.edit().putBoolean("debug_pass", on).apply()
+        useJokers()
+    }
+
+    /** Enregistre des clés (défis, lots du Club, Expéditions) et ce qu'elles rapportent. */
+    private fun record(add: Set<String>, remove: Set<String> = emptySet(), gain: Int = 0, objects: Set<String> = emptySet()) {
+        claimedChallenges = claimedChallenges - remove + add
+        shards += gain
+        owned = owned + objects
+        prefs.edit().putInt("shards", shards).putStringSet("challenges_claimed", claimedChallenges).putStringSet("owned", owned).apply()
+    }
+
+    // Kilomorph Club : second lot des défis de saison, objets, éclats du mois, jokers.
+    private val seasonKey: String get() = Challenges.season(java.time.LocalDate.now()).key
+    /** Lots Club récupérés cette saison (ils débloquent les objets du Club). */
+    val clubLots: Int get() = Club.lots(claimedChallenges, seasonKey)
+    /** Défis de la route de saison. */
+    val seasonRoad: List<Challenge>
+        get() = challenges(Challenges.SEASON_FREE).filter { it.period != Challenges.EVENT } + challenges(Challenges.SEASON_MORE)
+    /** Défis réussis dont le lot Club attend (même sans le Club : c'est ce qu'on récupère en s'abonnant). */
+    val clubLotsWaiting: List<Challenge> get() = seasonRoad.filter { it.done && !it.clubClaimed }
+    val monthlyShardsReady: Boolean get() = hasClub && Club.monthKey() !in claimedChallenges
+
+    /** Récupère le lot Club de chaque défi réussi de [list] ; renvoie les éclats et objets gagnés. */
+    fun claimClubLots(list: List<Challenge>): Pair<Int, List<Cosmetic>> {
+        val ready = list.filter { it.done && it.clubShards > 0 && Club.lotKey(it) !in claimedChallenges }
+        if (!hasClub || ready.isEmpty()) return 0 to emptyList()
+        val keys = ready.map { Club.lotKey(it) }.toSet()
+        val lots = Club.lots(claimedChallenges + keys, seasonKey)
+        val won = Club.objects.filter { it.first <= lots && it.second !in owned }.mapNotNull { Cosmetics.byId(it.second) }
+        val gain = ready.sumOf { it.clubShards }
+        record(keys, gain = gain, objects = won.map { it.id }.toSet())
+        return gain to won
+    }
+
+    fun claimMonthlyShards(): Boolean {
+        if (!monthlyShardsReady) return false
+        record(setOf(Club.monthKey()), gain = Club.MONTHLY_SHARDS)
+        return true
+    }
+
+    /** Pose les jokers de série : une semaine déjà pardonnée le reste, même après la fin du Club. */
+    private fun useJokers() {
+        if (!hasClub || !real) return
+        val weeks = stravaRuns.filter { it.counted }.map { Weeks.weekIndex(it.start) }.toSet()
+        val fresh = Club.newJokers(weeks, Club.jokerWeeks(claimedChallenges), Weeks.weekIndex(System.currentTimeMillis() / 1000))
+        if (fresh.isNotEmpty()) record(fresh.map { Club.jokerKey(it) }.toSet())
+    }
+
+    // Expéditions.
+    /** Expédition en cours (null : aucune). Compte les sorties qui commencent après son départ. */
+    val expedition: ExpeditionRun?
+        get() = Club.started(claimedChallenges)?.let { (e, at) -> ExpeditionRun(e, at, outings.filter { it.start >= at }.sumOf { it.km }) }
+
+    fun expeditionDone(e: Expedition): Boolean = Club.doneKey(e) in claimedChallenges
+    /** Date d'ouverture passée (le GOD mode n'attend pas). */
+    fun isOpen(e: Expedition): Boolean = godMode || e.isOpen()
+    fun canStart(e: Expedition): Boolean = isOpen(e) && (e.free || hasClub) && !expeditionDone(e)
+
+    /** Part en Expédition ; celle en cours, s'il y en a une, est abandonnée. */
+    fun startExpedition(e: Expedition) {
+        if (canStart(e)) record(setOf(Club.startKey(e, System.currentTimeMillis() / 1000)), remove = claimedChallenges.filter { Club.isStart(it) }.toSet())
+    }
+
+    fun abandonExpedition() = record(emptySet(), remove = claimedChallenges.filter { Club.isStart(it) }.toSet())
+
+    /** Arrivée : trophée (posé sur l'île) et éclats. Renvoie le trophée, null si ce n'est pas fini. */
+    fun finishExpedition(): Cosmetic? {
+        val x = expedition?.takeIf { it.done } ?: return null
+        val trophy = Cosmetics.byId(x.expedition.trophy) ?: return null
+        record(
+            setOf(Club.doneKey(x.expedition)), remove = claimedChallenges.filter { Club.isStart(it) }.toSet(),
+            gain = x.expedition.shards, objects = setOf(trophy.id),
+        )
+        equip(trophy)
+        return trophy
+    }
+
+    /** Paysages du studio photo : ceux du Grand Voyage déjà atteints et des Expéditions finies ; tous avec le Club. */
+    fun studioOpenFor(b: Biome): Boolean =
+        hasClub || journey.lap > 1 || b.ordinal <= journey.biome.ordinal || Expedition.entries.any { it.biome == b && expeditionDone(it) }
 
     fun challenges(tab: Int): List<Challenge> = Challenges.list(tab, performanceMode, outings, claimedChallenges)
 
@@ -458,7 +582,7 @@ class AppState(context: Context) {
 
     /** Récupère les éclats d'un défi réussi, une seule fois par période. */
     fun claimChallenge(c: Challenge): Boolean {
-        if (!c.done || c.key.isEmpty() || c.key in claimedChallenges || (c.pass && !hasPass)) return false
+        if (!c.done || c.key.isEmpty() || c.key in claimedChallenges) return false
         claimedChallenges = claimedChallenges + c.key
         shards += c.shards
         prefs.edit().putInt("shards", shards).putStringSet("challenges_claimed", claimedChallenges).apply()
@@ -466,7 +590,7 @@ class AppState(context: Context) {
     }
 
     /** Défis réussis dont les éclats attendent d'être récupérés. */
-    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges, hasPass).count { it.done && !it.claimed }
+    val challengesToClaim: Int get() = Challenges.all(performanceMode, outings, claimedChallenges).count { it.done && !it.claimed }
     /**
      * Récap des dernières sorties comptées, de la plus récente à la plus ancienne : vraies sorties
      * Strava (avec leur nom) ou, en mode démo, les courses simulées puis l'historique d'exemple.
@@ -487,9 +611,11 @@ class AppState(context: Context) {
                 Demo.recent.map { RecentRun(it.title, it.whenLabel, it.km, null, null, it.xp, it.sport != "Run", manual = it.manual) }
         }
 
-    /** Semaines d'affilée avec au moins une sortie. */
+    /** Semaines d'affilée avec au moins une sortie (les semaines pardonnées par un joker ne la cassent pas). */
     val streakWeeks: Int
-        get() = if (real) Weeks.streak(stravaRuns.filter { it.counted }.map { it.start }) else Demo.streakWeeks
+        get() = if (real) Weeks.streak(stravaRuns.filter { it.counted }.map { it.start }, Club.jokerWeeks(claimedChallenges)) else Demo.streakWeeks
+    /** Série sans joker : un badge ne s'achète pas. */
+    private val honestStreak: Int get() = Weeks.streak(stravaRuns.filter { it.counted }.map { it.start })
     /** Dernière sortie (null si aucune sortie Strava récente). */
     val lastActivity: Activity?
         get() = if (real) {
@@ -523,7 +649,7 @@ class AppState(context: Context) {
     /** Statistiques utilisées pour les badges (courses à pied seulement, hors saisies manuelles). */
     val stats: RunStats
         get() {
-            if (real) return RunStats(totalKm, stravaRuns.filter { it.counted && it.running }.map { it.km } + generatedRuns.map { it.km }, streakWeeks)
+            if (real) return RunStats(totalKm, stravaRuns.filter { it.counted && it.running }.map { it.km } + generatedRuns.map { it.km }, honestStreak)
             val past = Demo.history.filter { !it.manual && (it.sport == "Run" || it.sport == "TrailRun") }.map { it.km }
             return RunStats(totalKm, past + demoRuns.map { it.km }, Demo.streakWeeks)
         }
@@ -573,16 +699,20 @@ class AppState(context: Context) {
         val weekBefore = (weekKm - km).coerceAtLeast(0.0)
         // Défis avant et après : sans la sortie la plus récente, puis avec.
         val all = outings.sortedBy { it.start }
-        val cAfter = Challenges.all(performanceMode, all, claimedChallenges, hasPass)
-        val cBefore = Challenges.all(performanceMode, all.dropLast(1), claimedChallenges, hasPass)
+        val cAfter = Challenges.all(performanceMode, all, claimedChallenges)
+        val cBefore = Challenges.all(performanceMode, all.dropLast(1), claimedChallenges)
+        // Course faite pendant une Expédition : la balade la montre dans son biome.
+        val leg = expedition?.let { x ->
+            all.lastOrNull()?.takeIf { it.start >= x.startedAt }?.let { ExpeditionLeg(x.expedition, (x.km - it.km).coerceAtLeast(0.0), it.km) }
+        }
         if (last == null || kotlin.math.abs(last.km - km) > 0.05) {
-            return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges, challengesBefore = cBefore, challengesAfter = cAfter)
+            return WalkRun(km, xp, before, weekBefore, gaugesBefore = gauges, gaugesAfter = gauges, challengesBefore = cBefore, challengesAfter = cAfter, leg = leg)
         }
         val hist = GaugeRules.history(runs)
         return WalkRun(
             km, xp, before, weekBefore, run = last, previous = runs.getOrNull(runs.size - 2),
             gaugesBefore = hist.getOrNull(hist.size - 2) ?: Gauges.FULL, gaugesAfter = hist.last(),
-            challengesBefore = cBefore, challengesAfter = cAfter,
+            challengesBefore = cBefore, challengesAfter = cAfter, leg = leg,
         )
     }
 
@@ -607,6 +737,9 @@ class AppState(context: Context) {
 
     fun chooseSpecies(s: Species) {
         if (!ownsSpecies(s)) return
+        // La sauvegarde ne garde pas un compagnon prêté par le GOD mode.
+        val own = if (reallyOwns(s)) s else species?.takeIf { reallyOwns(it) }
+        if (own != null) prefs.edit().putString(Progress.OWN_SPECIES, own.id).apply()
         species = s
         prefs.edit().putString("species", s.id).putBoolean("player_dirty", true).apply()
         if (playerTag != null) syncPlayer()
@@ -632,12 +765,15 @@ class AppState(context: Context) {
         demoRuns = emptyList()
         demoTimes = emptyList()
         claimedChallenges = emptySet()
+        godMode = false
+        clubTrial = false
         walk = null
         newBadges = emptyList()
         shards = Cosmetics.DEMO_SHARDS
         owned = emptySet()
         ownedSpecies = emptySet()
         equipped = emptyMap()
+        hiddenFoundDay = -1L
         records = Records()
         notificationsOn = true
         referral = null
@@ -664,6 +800,13 @@ class AppState(context: Context) {
         if (intent?.getBooleanExtra(EXTRA_JOURNEY, false) == true) {
             intent.removeExtra(EXTRA_JOURNEY)
             journeyOpen = true
+            return
+        }
+        intent?.getStringExtra(EXTRA_CLUB)?.let { screen ->
+            intent.removeExtra(EXTRA_CLUB)
+            clubOpen = screen == "club"
+            expeditionsOpen = screen == "expeditions"
+            studioOpen = screen == "studio"
             return
         }
         if (intent?.getBooleanExtra(EXTRA_REPLAY, false) == true) {
@@ -817,6 +960,8 @@ class AppState(context: Context) {
                 announceBadges(initial = true)
             }
             reload()
+            // Après la synchronisation : une sortie pas encore lue ne doit pas coûter un joker.
+            if (r.error == null) useJokers()
             stravaMessage = r.error ?: if (r.initial) "Ta progression sauvegardée est de retour." else if (manual) {
                 if (r.added.isEmpty()) "Aucune nouvelle sortie." else "${r.added.size} nouvelle(s) sortie(s) !"
             } else null

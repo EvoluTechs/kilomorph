@@ -117,6 +117,10 @@ data class TrailWindow(val biome: Biome, val fromKm: Double, val toKm: Double) {
     val markerKms: List<Int> get() = (ceil(fromKm + 0.05).toInt()..floor(toKm - 0.05).toInt()).toList()
 
     companion object {
+        /** Balade d'une course faite pendant une Expédition : dans le biome et aux km de l'Expédition. */
+        fun of(leg: ExpeditionLeg): TrailWindow =
+            TrailWindow(leg.expedition.biome, (leg.kmAfter - minOf(leg.km, STAGE_KM)).coerceAtLeast(0.0), leg.kmAfter)
+
         const val STAGES = 4
         const val STAGE_KM = 10.0
         /** Longueur d'une étape dans les modèles (STAGE_LZ de tools/companion-render/trail.js). */
