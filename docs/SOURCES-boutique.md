@@ -10,7 +10,10 @@ Récupérés le 2026-12-09. Copies des GLB d'origine : dossier du projet `boutiq
 Conversion : `python3 tools/glb-import/shop.py <dossier GLB> app/src/main/assets/models/shop tools/glb-import/shop-items.tsv`.
 
 Les 10 chapeaux « dessinés » (casquettes, sombrero, cowboy, béret, toque, canotier, oreilles de lapin,
-bicorne, casque de chantier) et les 6 nouvelles îles sont modélisés dans le code (gl/Accessories.kt).
+bicorne, casque de chantier) sont modélisés dans le code (gl/Accessories.kt).
+
+Les îles flottantes (assets/models/isles) sont des créations originales, modélisées par `tools/isles/isles.py`
+à partir de formes simples ; aucun modèle ni image tiers n'y est repris.
 
 | Objet | Modèle source |
 |---|---|

@@ -1,6 +1,5 @@
 package com.evolutechs.kilomorph.gl
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.EGL14
 import android.opengl.EGLConfig
@@ -40,19 +39,20 @@ object Thumbnails {
     /** Chapeau seul, vu de trois quarts, légèrement d'en haut. */
     suspend fun hat(id: String): Bitmap? = render("hat:$id") {
         val m = Accessories.hat(id, HatAnchor(0f, 0f, 0f, 1f), 0) ?: return@render null
-        draw(m, 0, m.count, null, floatArrayOf(0.55f, 0.75f, 1f), 1.02f)
+        draw(m, 0, m.count, floatArrayOf(0.55f, 0.75f, 1f), 1.02f)
     }
 
     /** Objet de boutique tiré d'un GLB (familier, déco), vu de trois quarts face. */
     suspend fun prop(id: String): Bitmap? = render("prop:$id") {
         val sh = ShopModels.load(id) ?: return@render null
-        draw(sh.model, 0, sh.model.count, null, floatArrayOf(0.6f, 0.45f, 1f), 0.95f)
+        draw(sh.model, 0, sh.model.count, floatArrayOf(0.6f, 0.45f, 1f), 0.95f)
     }
 
-    /** Île de [speciesId] avec le thème [islandId] (sans le compagnon). */
-    suspend fun island(ctx: Context, speciesId: String, islandId: String): Bitmap? = render("ile:$speciesId:$islandId") {
-        val m = Models.load(ctx, speciesId)
-        draw(m, m.decorStart, m.decorCount, Accessories.island(islandId), floatArrayOf(0.3f, 0.9f, 1f), 0.68f)
+    /** Île flottante [id], vue d'un peu plus haut que le compagnon : le dessus et la falaise. */
+    suspend fun island(id: String): Bitmap? = render("ile:$id") {
+        val m = Isles.load(id) ?: return@render null
+        // Cadrée sur l'île seule : ce qui flotte autour peut dépasser un peu.
+        draw(m, 0, m.creatureCount, floatArrayOf(0.3f, 0.6f, 1f), 0.76f)
     }
 
     private suspend fun render(key: String, block: () -> Bitmap?): Bitmap? {
@@ -66,7 +66,7 @@ object Thumbnails {
     }
 
     /** Dessine les sommets [first, first + count) de [model], cadrés sur leur boîte englobante. */
-    private fun draw(model: KmmModel, first: Int, count: Int, tint: FloatArray?, dir: FloatArray, zoom: Float): Bitmap {
+    private fun draw(model: KmmModel, first: Int, count: Int, dir: FloatArray, zoom: Float): Bitmap {
         val p = program!!
         // Boîte englobante des sommets dessinés.
         val v = model.vertices.duplicate().order(ByteOrder.nativeOrder())
@@ -92,7 +92,6 @@ object Thumbnails {
         p.fog(0f, 0f, 0f)
         p.model(m)
         p.bones(identity)
-        if (tint != null) p.tint(tint)
         val mesh = GlMesh(model)
         mesh.bind()
         mesh.draw(first, count)

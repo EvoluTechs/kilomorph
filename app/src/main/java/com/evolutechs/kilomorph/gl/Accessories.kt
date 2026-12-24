@@ -9,7 +9,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Apparence choisie dans la boutique : chapeau, thème de l'île, célébration.
+ * Apparence choisie dans la boutique : chapeau, île, célébration.
  * Les valeurs sont les identifiants des cosmétiques (voir data/Cosmetics.kt) ; null = aucun.
  */
 data class Look(
@@ -50,24 +50,6 @@ object Accessories {
     )
 
     fun anchor(speciesId: String): HatAnchor = anchors[speciesId] ?: HatAnchor(0f, 1f, 0f, 0.35f)
-
-    /** Thème de l'île : teinte (r, g, b, part), puis neige sur les faces tournées vers le ciel. */
-    fun island(id: String?): FloatArray = when (id) {
-        "ile_automne" -> floatArrayOf(1.5f, 0.85f, 0.4f, 0.85f, 0f)
-        "ile_hiver" -> floatArrayOf(0.9f, 0.95f, 1.1f, 0.5f, 0.85f)
-        "ile_volcan" -> floatArrayOf(0.55f, 0.38f, 0.36f, 0.9f, 0f)
-        "ile_desert" -> floatArrayOf(1.45f, 1.15f, 0.65f, 0.85f, 0f)
-        "ile_nuit" -> floatArrayOf(0.5f, 0.55f, 1.05f, 0.8f, 0f)
-        "ile_fee" -> floatArrayOf(1.4f, 0.8f, 1.25f, 0.8f, 0f)
-        "ile_aurore" -> floatArrayOf(0.55f, 1.3f, 1.05f, 0.75f, 0.35f)
-        "ile_sakura" -> floatArrayOf(1.45f, 0.95f, 1.1f, 0.8f, 0f)
-        "ile_lagon" -> floatArrayOf(0.6f, 1.2f, 1.3f, 0.75f, 0f)
-        "ile_menthe" -> floatArrayOf(0.8f, 1.4f, 1.0f, 0.75f, 0f)
-        "ile_or" -> floatArrayOf(1.5f, 1.25f, 0.45f, 0.85f, 0f)
-        "ile_cendre" -> floatArrayOf(0.62f, 0.62f, 0.66f, 0.9f, 0.15f)
-        "ile_corail" -> floatArrayOf(1.5f, 0.75f, 0.65f, 0.8f, 0f)
-        else -> floatArrayOf(1f, 1f, 1f, 0f, 0f)
-    }
 
     /** Numéro de célébration (voir [Life.celebrate]). */
     fun emote(id: String?): Int = when (id) {
