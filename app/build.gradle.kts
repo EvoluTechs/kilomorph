@@ -15,8 +15,8 @@ android {
         applicationId = "com.evolutechs.kilomorph"
         minSdk = 26 // Health Connect et SceneView
         targetSdk = 36
-        versionCode = 48
-        versionName = "0.38.0-alpha.1"
+        versionCode = 50
+        versionName = "0.40.0-alpha.1"
 
         // Connexion Strava (vide = mode démo) : identifiant public de l'appli développeur Strava
         // et adresse du serveur Kilomorph qui garde le Client Secret. Le CI les fournit par

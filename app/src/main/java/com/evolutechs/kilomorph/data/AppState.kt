@@ -62,7 +62,7 @@ const val EXTRA_JOURNEY = "kilomorph.journey"
 /** Ouvre un onglet (0 à 4) au lancement, et dans la boutique un rayon (vérifications sur émulateur). */
 const val EXTRA_TAB = "kilomorph.tab"
 const val EXTRA_SHOP = "kilomorph.shop"
-/** Ouvre un écran du Club au lancement : club, expeditions ou studio (vérifications sur émulateur). */
+/** Ouvre un écran au lancement : club, expeditions, studio ou bilan (vérifications sur émulateur). */
 const val EXTRA_CLUB = "kilomorph.club"
 /** Rejoue la dernière course au lancement (vérifications sur émulateur). */
 const val EXTRA_REPLAY = "kilomorph.replay"
@@ -453,7 +453,9 @@ class AppState(context: Context) {
     var clubOpen by mutableStateOf(false)
     var expeditionsOpen by mutableStateOf(false)
     var studioOpen by mutableStateOf(false)
-    val overlayOpen: Boolean get() = journeyOpen || clubOpen || expeditionsOpen || studioOpen
+    /** Bilan de la semaine à partager. */
+    var weekRecapOpen by mutableStateOf(false)
+    val overlayOpen: Boolean get() = journeyOpen || clubOpen || expeditionsOpen || studioOpen || weekRecapOpen
     val weekKm: Double
         get() = Weeks.mondayEpoch().let { m -> outings.filter { it.start >= m }.sumOf { it.km } }
 
@@ -574,6 +576,21 @@ class AppState(context: Context) {
     /** Paysages du studio photo : ceux du Grand Voyage déjà atteints et des Expéditions finies ; tous avec le Club. */
     fun studioOpenFor(b: Biome): Boolean =
         hasClub || journey.lap > 1 || b.ordinal <= journey.biome.ordinal || Expedition.entries.any { it.biome == b && expeditionDone(it) }
+
+    /** Bilan de la semaine qui commence le [monday]. */
+    fun weekRecap(monday: java.time.LocalDate): WeekRecap = WeekRecap.of(
+        monday, performanceMode, outings, claimedChallenges,
+        if (real) generatedRuns.indices.map { demoTimes.getOrNull(it) ?: System.currentTimeMillis() / 1000 } else emptyList(),
+    )
+
+    /** Km écrits sur l'image du bilan (choix du joueur, gardé d'une semaine à l'autre). */
+    var recapKm by mutableStateOf(prefs.getBoolean("recap_km", true))
+        private set
+
+    fun showRecapKm(on: Boolean) {
+        recapKm = on
+        prefs.edit().putBoolean("recap_km", on).apply()
+    }
 
     fun challenges(tab: Int): List<Challenge> = Challenges.list(tab, performanceMode, outings, claimedChallenges)
 
@@ -807,6 +824,7 @@ class AppState(context: Context) {
             clubOpen = screen == "club"
             expeditionsOpen = screen == "expeditions"
             studioOpen = screen == "studio"
+            weekRecapOpen = screen == "bilan"
             return
         }
         if (intent?.getBooleanExtra(EXTRA_REPLAY, false) == true) {

@@ -187,10 +187,12 @@ fun HomeScreen(state: AppState, scroll: ScrollState, goTo: (Int) -> Unit) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f))
+            Stat("Cette semaine", Fmt.km(state.weekKm), Modifier.weight(1f)) { state.weekRecapOpen = true }
             Stat("Série", "${state.streakWeeks} sem.", Modifier.weight(1f))
             Stat("Club", if (state.hasClub) "Actif" else "Découvrir", Modifier.weight(1f)) { state.clubOpen = true }
         }
+
+        OutlineButton("Partager mon bilan de la semaine", Modifier.fillMaxWidth()) { state.weekRecapOpen = true }
 
         val spot = state.journey
         KmCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { state.journeyOpen = true }, color = Km.Glass) {
