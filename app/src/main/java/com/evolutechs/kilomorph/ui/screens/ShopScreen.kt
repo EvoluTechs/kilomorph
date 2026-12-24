@@ -35,7 +35,6 @@ import com.evolutechs.kilomorph.data.AppState
 import com.evolutechs.kilomorph.data.Cosmetic
 import com.evolutechs.kilomorph.data.CosmeticSlot
 import com.evolutechs.kilomorph.data.Cosmetics
-import com.evolutechs.kilomorph.data.Demo
 import com.evolutechs.kilomorph.data.Species
 import com.evolutechs.kilomorph.ui.components.CosmeticTile
 import com.evolutechs.kilomorph.ui.components.SpeciesTile
@@ -43,6 +42,7 @@ import com.evolutechs.kilomorph.ui.components.KmCard
 import com.evolutechs.kilomorph.ui.components.OutlineButton
 import com.evolutechs.kilomorph.data.Fmt
 import com.evolutechs.kilomorph.ui.components.Companion3D
+import com.evolutechs.kilomorph.ui.components.PassSection
 import com.evolutechs.kilomorph.ui.components.PrimaryButton
 import com.evolutechs.kilomorph.ui.components.PromoCodeCard
 import com.evolutechs.kilomorph.ui.components.ScreenHeader
@@ -51,9 +51,7 @@ import com.evolutechs.kilomorph.ui.theme.Km
 
 @Composable
 fun ShopScreen(state: AppState) {
-    var yearly by remember { mutableStateOf(true) }
     val ctx = LocalContext.current
-    val soon = { Toast.makeText(ctx, "Paiements pas encore activés dans cette version de test.", Toast.LENGTH_SHORT).show() }
     val species = state.species ?: return
     // Onglet : null = compagnons, sinon un emplacement de cosmétique.
     var slot by remember { mutableStateOf(CosmeticSlot.entries.firstOrNull { it.name == state.shopSlot }) }
@@ -158,77 +156,9 @@ fun ShopScreen(state: AppState) {
             }
         }
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, Color(0xFF4B5E1C), RoundedCornerShape(20.dp))
-                .background(Color(0xF0142418))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Saison Hiver · 8 semaines", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
-                Text("Passe de saison", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "+20 % d’XP sur chaque km couru et la piste premium : 20 paliers de plus que les 10 gratuits.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFFC2CBB4), fontSize = MaterialTheme.typography.bodyMedium.fontSize),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Plan("4,99 €/mois", "Sans engagement", !yearly, Modifier.weight(1f)) { yearly = false }
-                Plan("34,99 €/an", "Soit 2,92 €/mois", yearly, Modifier.weight(1f)) { yearly = true }
-            }
-            PrimaryButton("S’abonner · ${if (yearly) "34,99 €/an" else "4,99 €/mois"}", onClick = soon)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("Progression du Passe", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("1 palier = 10 km", style = MaterialTheme.typography.bodySmall)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Demo.tiers.forEach { t ->
-                    val done = t.n <= Demo.passTier
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${t.n}", style = MaterialTheme.typography.labelSmall.copy(color = if (done) Km.Lime else Km.Muted), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                        Tier(t.free, if (done) Color(0xFF2F3A20) else Km.Card, Km.Text)
-                        Tier(t.premium, if (done) Color(0xFF4B5E1C) else Color(0xFF1A2E35), if (done) Km.Text else Color(0xFFC2CBB4))
-                    }
-                }
-            }
-            Text("Ligne du haut gratuite, ligne du bas avec le Passe", style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
-        }
+        PassSection(state)
 
         // Codes promo : les mêmes que dans le Profil, pour gagner des éclats sans quitter la boutique.
         PromoCodeCard(state)
-    }
-}
-
-@Composable
-private fun Plan(price: String, note: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .border(2.dp, if (selected) Km.Lime else Km.Line2, RoundedCornerShape(12.dp))
-            .background(Km.Bg)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(price, style = MaterialTheme.typography.titleSmall.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
-        Text(note, style = MaterialTheme.typography.bodySmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize))
-    }
-}
-
-@Composable
-private fun Tier(text: String, bg: Color, fg: Color) {
-    Box(
-        Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(bg),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelSmall.copy(color = fg, fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.9f), textAlign = TextAlign.Center)
     }
 }
