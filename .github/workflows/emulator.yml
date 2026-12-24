@@ -45,7 +45,7 @@ jobs:
         with:
           name: emu-out
           path: emu-out/
-      - name: Publier les captures (une Release par vérification : emu-shots, emu-widget…)
+      - name: Publier les captures (Release « emu-shots », « emu-widget » pour le widget)
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
