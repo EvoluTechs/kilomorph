@@ -223,9 +223,9 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                         val shards by animateIntAsState(state.shards, tween(900), label = "éclats")
                         ShardBadge("${Fmt.int(shards)} éclats")
                     }
-                    if (trying.isNotEmpty() || buddy != null) StageButton("Tout enlever", Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 6.dp)) { clear() }
+                    if (trying.isNotEmpty() || buddy != null) StageButton("Tout enlever", Modifier.align(Alignment.TopStart).padding(start = 20.dp, top = 58.dp)) { clear() }
                     val turn by animateFloatAsState(rolls * 360f, tween(700), label = "dé")
-                    StageButton("Surprends-moi", Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 6.dp), dice = { turn }) {
+                    StageButton("Surprends-moi", Modifier.align(Alignment.TopEnd).padding(end = 20.dp, top = 58.dp), dice = { turn }) {
                         rolls++
                         view.buzz(false)
                         scope.launch {
@@ -250,7 +250,8 @@ fun ShopScreen(state: AppState, goTo: (Int) -> Unit) {
                     derivedStateOf {
                         val info = list.layoutInfo
                         val mid = info.viewportStartOffset + (info.viewportEndOffset - info.viewportStartOffset) / 3
-                        (info.visibleItemsInfo.lastOrNull { it.offset <= mid }?.index ?: 0).coerceAtMost(stops.size - 1)
+                        if (list.canScrollBackward && !list.canScrollForward) stops.size - 1
+                        else (info.visibleItemsInfo.lastOrNull { it.offset <= mid }?.index ?: 0).coerceAtMost(stops.size - 1)
                     }
                 }
                 StopRow(here) { i -> scope.launch { list.animateScrollToItem(i) } }
@@ -315,7 +316,7 @@ private fun Spotlight(color: Color) {
         val w = size.width
         val h = size.height
         val beam = Path().apply { moveTo(w * 0.44f, 0f); lineTo(w * 0.56f, 0f); lineTo(w * 0.82f, h * 0.86f); lineTo(w * 0.18f, h * 0.86f); close() }
-        drawPath(beam, Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.05f))))
+        drawPath(beam, Brush.verticalGradient(0f to Color.Transparent, 0.3f to color.copy(alpha = 0.3f), 1f to color.copy(alpha = 0.06f)))
         drawOval(color.copy(alpha = 0.16f), Offset(w * 0.18f, h * 0.76f), Size(w * 0.64f, h * 0.2f))
     }
 }
@@ -339,7 +340,7 @@ private fun StageButton(text: String, modifier: Modifier = Modifier, dice: (() -
                 drawCircle(Km.Bg, size.width * 0.095f, Offset(size.width * x, size.height * y))
             }
         }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -366,7 +367,7 @@ private fun StopRow(here: Int, onGo: (Int) -> Unit) {
                 val bg by animateColorAsState(if (on) s.color else Km.Glass, tween(250), label = "repère")
                 Text(
                     s.label,
-                    style = MaterialTheme.typography.labelLarge.copy(color = if (on) Km.Bg else Km.Text),
+                    style = MaterialTheme.typography.titleSmall.copy(color = if (on) Km.Bg else Km.Text),
                     modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(bg).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
@@ -416,7 +417,7 @@ private fun Tray(
                     Offer(
                         s.element, s.accent, s.label, s.description,
                         price = if (state.ownsSpecies(s)) 0 else s.price, shards = state.shards,
-                        action = when { s == species -> null; state.ownsSpecies(s) -> "Choisir"; else -> "Adopter" }, onEarn = onEarn,
+                        done = "Avec toi", action = when { s == species -> null; state.ownsSpecies(s) -> "Choisir"; else -> "Adopter" }, onEarn = onEarn,
                     ) { if (state.ownsSpecies(s)) onChoose(s) else onAdopt(s) }
                 }
                 is Focus.Whole -> {
@@ -426,7 +427,7 @@ private fun Tray(
                         if (f.items.size > 1) "${f.items.size} objets" else f.items.first().rarity.label,
                         f.items.maxOf { it.rarity }.color, f.name, f.pitch,
                         price = cost, shards = state.shards,
-                        action = when { worn -> null; cost == 0 -> "Porter"; f.items.size > 1 -> "Tout prendre"; else -> "Acheter" }, onEarn = onEarn,
+                        done = if (f.items.size > 1) "Tenue portée" else "Porté", action = when { worn -> null; cost == 0 -> "Porter"; f.items.size > 1 -> "Tout prendre"; else -> "Acheter" }, onEarn = onEarn,
                     ) { onTakeAll(f.items) }
                 }
             }
@@ -445,6 +446,8 @@ private fun Offer(
     shards: Int,
     action: String?,
     quiet: Boolean = false,
+    /** Affiché à la place du bouton quand il n'y a plus rien à faire. */
+    done: String = "",
     onEarn: () -> Unit,
     onAction: () -> Unit,
 ) {
@@ -461,7 +464,7 @@ private fun Offer(
             }
         }
         if (action == null) {
-            Text("C’est le tien", style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
+            Text(done, style = MaterialTheme.typography.labelMedium.copy(color = Km.Lime))
         } else {
             val solid = short <= 0 && !quiet
             Column(

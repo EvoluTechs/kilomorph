@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -153,16 +155,18 @@ fun Stall(
     val owned = goods.count { tag(it).owned }
     Box(modifier.fillMaxWidth()) {
         if (hidden != null) Peeker(hidden, wearer, onFound, Modifier.align(Alignment.TopEnd).padding(end = 34.dp))
-        Column(Modifier.fillMaxWidth().padding(top = 30.dp)) {
-            Awning(color, { row.travelled() })
+        // Place au-dessus de l'auvent pour le familier caché.
+        val room by animateDpAsState(if (hidden != null) 32.dp else 2.dp, label = "cachette")
+        Box(Modifier.fillMaxWidth().padding(top = room)) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .padding(top = 8.dp)
                     .padding(horizontal = 6.dp)
                     .clip(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp))
                     .background(Brush.verticalGradient(listOf(lerp(Km.Card, color, 0.16f), Km.Card)))
                     .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-                    .padding(vertical = 10.dp),
+                    .padding(top = 28.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +180,7 @@ fun Stall(
                     Box(
                         Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onExpand).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (expanded) "Replier" else "Tout voir", style = MaterialTheme.typography.labelLarge.copy(color = color)) }
+                    ) { Text(if (expanded) "Replier" else "Tout voir", style = MaterialTheme.typography.titleSmall.copy(color = color)) }
                 }
                 if (expanded) {
                     Text(hint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 14.dp))
@@ -199,6 +203,7 @@ fun Stall(
                     }
                 }
             }
+            Awning(color, { row.travelled() })
         }
     }
 }
@@ -222,13 +227,21 @@ private fun Modifier.shelfTilt(row: LazyListState, index: Int): Modifier = graph
 
 /** Un article : visuel sur son halo de rareté, nom, et étiquette de prix. */
 @Composable
-fun GoodTile(g: Good, wearer: Species, selected: Boolean, tag: PriceTag, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun GoodTile(g: Good, wearer: Species, selected: Boolean, tag: PriceTag, modifier: Modifier = Modifier, beam: (() -> Float)? = null, onClick: () -> Unit) {
     val lift by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow), label = "article")
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
             .clip(shape)
             .background(Brush.verticalGradient(listOf(lerp(Km.Card2, g.color, if (selected) 0.34f else 0.14f), Km.Card2)))
+            .drawBehind {
+                // Faisceau du projecteur de la vitrine, de la couleur de la rareté.
+                if (beam != null) {
+                    val end = size.height * 0.6f
+                    val cone = Path().apply { moveTo(size.width * 0.4f, 0f); lineTo(size.width * 0.6f, 0f); lineTo(size.width, end); lineTo(0f, end); close() }
+                    drawPath(cone, Brush.verticalGradient(listOf(g.color.copy(alpha = 0.5f * beam()), Color.Transparent), endY = end))
+                }
+            }
             .border(2.dp, if (selected) g.color else g.color.copy(alpha = 0.18f), shape)
             .selectable(selected = selected, role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 8.dp),
@@ -316,17 +329,7 @@ fun ShopWindow(goods: List<Good>, wearer: Species, selected: (Good) -> Boolean, 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(goods, key = { _, g -> g.key }) { _, g ->
-                Box {
-                    // Faisceau du projecteur, de la couleur de la rareté.
-                    Canvas(Modifier.matchParentSize()) {
-                        val cone = Path().apply {
-                            moveTo(size.width * 0.42f, 0f); lineTo(size.width * 0.58f, 0f)
-                            lineTo(size.width, size.height * 0.62f); lineTo(0f, size.height * 0.62f); close()
-                        }
-                        drawPath(cone, Brush.verticalGradient(listOf(g.color.copy(alpha = 0.55f * glow), Color.Transparent), endY = size.height * 0.62f))
-                    }
-                    GoodTile(g, wearer, selected(g), tag(g), Modifier.width(124.dp).padding(top = 10.dp)) { onPick(g) }
-                }
+                GoodTile(g, wearer, selected(g), tag(g), Modifier.width(124.dp), beam = { glow }) { onPick(g) }
             }
         }
     }
